@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Flag } from './icons';
-import { back, go, Item, Seg, Switch, toast, pickFile } from './kit';
+import { back, go, Item, Seg, Switch, toast } from './kit';
 import { settings, patchSettings } from '../core/settings';
 import { appConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
-import { APP_VERSION, PRIVACY_URL, SUPPORT_EMAIL } from '../core/env';
-import { resStatus, dictReady, lacReady, syncResources, importResourceFile } from '../core/resources';
+import { APP_VERSION, PRIVACY_URL, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
+import { resStatus, dictReady, lacReady, cfgSynced } from '../core/resources';
 import { db } from '../core/db';
 import { isNative } from '../core/platform';
 
@@ -103,7 +103,6 @@ export function SettingsPage() {
               options={[
                 { v: 'next3', label: t('autoNext3') },
                 { v: 'full', label: t('autoFull') },
-                { v: 'off', label: t('autoOff') },
               ]}
             />
           </div>
@@ -130,7 +129,12 @@ export function SettingsPage() {
               onInput={(e) => setKeysText((e.target as HTMLTextAreaElement).value)}
               onBlur={() => patchSettings({ geminiKeys: keysText.split(/\s+/).map((k) => k.trim()).filter(Boolean) })}
             />
-            <span class="tiny faint">{t('geminiKeyHint')}</span>
+            <span class="tiny faint">
+              {t('geminiKeyHint')}{' '}
+              <a href={GEMINI_KEY_URL} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); window.open(GEMINI_KEY_URL, '_system'); }}>
+                {t('geminiKeyGet')}
+              </a>
+            </span>
           </div>
         </div>
 
@@ -151,7 +155,7 @@ export function SettingsPage() {
             <label>
               {t('ttsRate')} · {s.ttsRate.toFixed(1)}×
             </label>
-            <input type="range" min={0.5} max={3} step={0.1} value={s.ttsRate} onInput={(e) => patchSettings({ ttsRate: +(e.target as HTMLInputElement).value })} />
+            <input type="range" min={0.5} max={8} step={0.1} value={s.ttsRate} onInput={(e) => patchSettings({ ttsRate: +(e.target as HTMLInputElement).value })} />
           </div>
           <div class="field">
             <label>
@@ -180,10 +184,11 @@ export function SettingsPage() {
           <Item icon="help" title={t('navGuide')} onClick={() => go({ name: 'guide' })} />
           {isNative && privacyOptionsRequired.value && <Item icon="shield" tone="teal" title={t('adPrivacy')} onClick={() => void showPrivacyOptions()} />}
           <Item icon="shield" title={t('privacyPolicy')} onClick={() => window.open(PRIVACY_URL, '_system')} />
-          <Item icon="mail" title={t('contact')} desc={SUPPORT_EMAIL} onClick={() => window.open(`mailto:${SUPPORT_EMAIL}`, '_system')} />
+          <Item icon="star" tone="gold" title={t('rateApp')} desc={t('rateAppSub')} onClick={() => window.open(PLAY_LISTING_URL, '_system')} />
+          <Item icon="grid" title={t('moreApps')} desc="FWs Studio" onClick={() => window.open(DEVELOPER_URL, '_system')} />
         </div>
         <p class="center tiny faint" style={{ marginTop: 22 }}>
-          Global Book: Read All In One · {t('version', { v: APP_VERSION })} · © FWs
+          Global Book: Read All In One · {t('version', { v: APP_VERSION })} · © FWs Studio
         </p>
       </div>
     </div>
@@ -193,20 +198,8 @@ export function SettingsPage() {
 export function ResourcesPage() {
   const st = resStatus.value;
   const busy = st.state === 'checking' || st.state === 'downloading';
-  const [msg, setMsg] = useState('');
-  const onImport = async () => {
-    const files = await pickFile('.txt,.zip,text/plain,application/zip', true);
-    for (const f of files) {
-      setMsg(`${t('importing')} ${f.name}`);
-      try {
-        await importResourceFile(f.name, await f.arrayBuffer());
-        toast(t('resImported', { name: f.name }));
-      } catch (e) {
-        toast(`${f.name}: ${(e as Error).message}`);
-      }
-    }
-    setMsg('');
-  };
+  const badge = (ok: boolean) => <span class={`badge ${ok ? 'ok' : 'gold'}`}>{ok ? t('resOk') : busy ? t('resSyncing') : t('resNo')}</span>;
+  const cfgOk = cfgSynced.value || !['default', 'cached', ''].includes(appConfig.value.version);
   return (
     <div class="page">
       <div class="page-inner narrow">
@@ -217,15 +210,15 @@ export function ResourcesPage() {
           <h1>{t('resTitle')}</h1>
         </div>
         <div class="list">
-          <Item icon="book" title={t('resDict')} value={<span class={`badge ${dictReady.value ? 'ok' : 'gold'}`}>{dictReady.value ? t('resOk') : t('resNo')}</span>} />
-          <Item icon="userSearch" title={t('resLac')} value={<span class={`badge ${lacReady.value ? 'ok' : 'gold'}`}>{lacReady.value ? t('resOk') : t('resNo')}</span>} />
-          <Item icon="settings" title={t('resConfig')} value={<span class="badge">{appConfig.value.version.slice(0, 16)}</span>} />
+          <Item icon="book" title={t('resDict')} value={badge(dictReady.value)} />
+          <Item icon="userSearch" title={t('resLac')} value={badge(lacReady.value)} />
+          <Item icon="settings" title={t('resConfig')} value={badge(cfgOk)} />
         </div>
         {busy && (
           <div class="card" style={{ marginTop: 14 }}>
             <div class="row small">
               <div class="spinner" />
-              <span class="grow ellipsis">{st.step ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('loading')}</span>
+              <span class="grow ellipsis">{st.step ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('resChecking')}</span>
               <b>{Math.round(st.progress * 100)}%</b>
             </div>
             <div class="progress" style={{ marginTop: 10 }}>
@@ -233,24 +226,9 @@ export function ResourcesPage() {
             </div>
           </div>
         )}
-        {st.state === 'error' && (
-          <div class="notice" style={{ marginTop: 14 }}>
-            <Icon name="cloud" />
-            <span>{st.error === 'NO_PROXY' ? t('resNoProxy') : t('resError', { e: st.error })}</span>
-          </div>
-        )}
-        <div class="stack" style={{ marginTop: 18 }}>
-          <button class="btn btn-gold" disabled={busy} onClick={() => void syncResources()}>
-            <Icon name="download" size={18} /> {t('resDownload')}
-          </button>
-          <button class="btn btn-ghost" disabled={busy} onClick={() => void syncResources(true)}>
-            <Icon name="refresh" size={18} /> {t('resRedownload')}
-          </button>
-          <button class="btn btn-soft" disabled={busy || !!msg} onClick={onImport}>
-            {msg ? <div class="spinner" /> : <Icon name="upload" size={18} />} {msg || t('resImport')}
-          </button>
-          <span class="tiny faint center">{t('resImportSub')}</span>
-        </div>
+        <p class="tiny faint center" style={{ marginTop: 16 }}>
+          {st.state === 'error' ? t('resAutoRetry') : t('resAutoSub')}
+        </p>
       </div>
     </div>
   );

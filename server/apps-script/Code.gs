@@ -2,16 +2,16 @@
  * Global Book — máy chủ trung gian Google Apps Script.
  *
  * Mục đích: ứng dụng KHÔNG biết link/ID thư mục Google Drive của chủ ứng dụng.
- * Mọi ID thư mục và Gemini API key chỉ nằm trong Script Properties (Project Settings → Script Properties):
+ * Mọi ID thư mục chỉ nằm trong Script Properties (Project Settings → Script Properties):
  *
  *   TOKEN              chuỗi ngẫu nhiên dài, phải trùng với GB_PROXY_TOKEN trong GitHub Secrets
  *   DICT_FOLDER        ID thư mục từ điển QT (Names, PhienAm, Pronouns, Rule, VietPhrase)
  *   NER_FOLDER         ID thư mục NER (analyzer.zip)
  *   TRANSLATED_FOLDER  ID thư mục "Translated" chứa bản biên tập
  *   CONFIG_FOLDER      ID thư mục cấu hình (config.json, regex_rules.json, ...)
- *   GEMINI_KEYS        (tuỳ chọn) các Gemini API key, cách nhau bởi dấu phẩy hoặc xuống dòng
  *
  * Triển khai: Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone.
+ * Gemini KHÔNG đi qua đây: người dùng tự nhập API key trong ứng dụng.
  * Xem hướng dẫn chi tiết ở server/apps-script/HUONG-DAN.md.
  */
 
@@ -142,33 +142,6 @@ var ACTIONS = {
     }
   },
 
-  gemini: function (req) {
-    var model = String(req.model || 'gemini-2.5-flash').replace(/[^A-Za-z0-9.\-_]/g, '');
-    var keys = geminiKeys_();
-    if (!keys.length) throw new Error('NO_KEY');
-    var start = Number(CacheService.getScriptCache().get('gk') || 0) % keys.length;
-    var lastErr = '';
-    for (var i = 0; i < keys.length; i++) {
-      var idx = (start + i) % keys.length;
-      var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(keys[idx]), {
-        method: 'post',
-        contentType: 'application/json',
-        payload: JSON.stringify(req.body || {}),
-        muteHttpExceptions: true,
-      });
-      var code = res.getResponseCode();
-      var body = res.getContentText();
-      if (code === 200) {
-        CacheService.getScriptCache().put('gk', String(idx), 21600);
-        return JSON.parse(body);
-      }
-      lastErr = code + ' ' + body.slice(0, 300);
-      if (code === 429 || code === 403 || code === 400 && /API_KEY|API key/i.test(body)) continue; // key khác
-      break;
-    }
-    CacheService.getScriptCache().put('gk', String((start + 1) % keys.length), 21600);
-    throw new Error(lastErr || 'GEMINI_ERROR');
-  },
 };
 
 /* ---------- tiện ích ---------- */
@@ -202,20 +175,6 @@ function stripKeys_(text) {
     return JSON.stringify(obj, null, 2);
   } catch (e) {
     return '{}';
-  }
-}
-
-function geminiKeys_() {
-  var raw = prop_('GEMINI_KEYS');
-  var keys = raw.split(/[\s,;]+/).filter(function (k) { return k.length > 20; });
-  if (keys.length) return keys;
-  try {
-    var f = firstFile_(DriveApp.getFolderById(prop_('CONFIG_FOLDER')), 'config.json');
-    var obj = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
-    var arr = obj.api_keys || (obj.gemini && (obj.gemini.api_keys || [obj.gemini.api_key])) || [];
-    return arr.filter(function (k) { return typeof k === 'string' && k.length > 20; });
-  } catch (e) {
-    return [];
   }
 }
 
@@ -270,6 +229,4 @@ function selfTest() {
   });
   var m = ACTIONS.manifest();
   Logger.log('Từ điển: %s file, NER: %s file, cấu hình: %s file', m.dicts.length, m.ner.length, m.config.length);
-  Logger.log('Gemini keys: %s', geminiKeys_().length);
-  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
 }

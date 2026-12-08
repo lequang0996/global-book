@@ -2,8 +2,9 @@
  * Tải tài nguyên lần đầu từ kho Drive dùng chung (qua Apps Script):
  *  - Cấu hình biên tập (5 file)  -> mỗi lần mở app kiểm tra bản mới
  *  - Từ điển QT (Names, PhienAm, Pronouns, Rule, VietPhrase) -> tải 1 lần, tải lại khi file trên Drive đổi
- *  - Model NER (analyzer.zip)    -> tải 1 lần
- * Có thể nhập file thủ công (Cài đặt -> Tài nguyên) khi không có mạng / chạy bản web.
+ *  - Model NER (analyzer.zip)    -> tải 1 lần, tải lại khi file trên Drive đổi
+ * Chạy ngầm: kiểm tra khi mở app, khi quay lại app (tối đa 30 phút/lần) và tự thử lại khi lỗi.
+ * Chỉ dùng dữ liệu từ kho Drive, không có nhập thủ công.
  */
 import { signal } from '@preact/signals';
 import { Capacitor } from '@capacitor/core';
@@ -28,6 +29,7 @@ export interface ResStatus {
 export const resStatus = signal<ResStatus>({ state: 'idle', step: '', progress: 0, done: 0, total: 0, error: '' });
 export const dictReady = signal(false);
 export const lacReady = signal(false);
+export const cfgSynced = signal(false);
 
 const DICT_FILES: Record<string, 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'> = {
   'names.txt': 'name',
@@ -105,8 +107,27 @@ function setStatus(p: Partial<ResStatus>) {
 }
 
 /** Kiểm tra + tải những gì còn thiếu/đã cũ. force = tải lại tất cả từ điển. */
+let lastCheck = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let retryCount = 0;
+const RETRY_DELAYS = [15_000, 60_000, 180_000, 600_000];
+
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  const d = RETRY_DELAYS[Math.min(retryCount, RETRY_DELAYS.length - 1)];
+  retryCount++;
+  retryTimer = setTimeout(() => void syncResources(), d);
+}
+
+/** Gọi khi app quay lại foreground: kiểm tra bản mới trên Drive nếu đã lâu chưa kiểm tra. */
+export function syncIfStale(maxAgeMs = 30 * 60_000) {
+  if (Date.now() - lastCheck > maxAgeMs) void syncResources();
+}
+
 export async function syncResources(force = false): Promise<void> {
   if (resStatus.value.state === 'checking' || resStatus.value.state === 'downloading') return;
+  clearTimeout(retryTimer);
+  lastCheck = Date.now();
   await refreshReadyFlags();
   if (!remote.available()) {
     setStatus({ state: dictReady.value ? 'ready' : 'error', error: dictReady.value ? '' : 'NO_PROXY' });
@@ -120,6 +141,7 @@ export async function syncResources(force = false): Promise<void> {
       const files: Partial<Record<ConfigFile, string>> = {};
       for (const f of CONFIG_FILES) if (typeof cfg.files[f] === 'string') files[f] = cfg.files[f];
       await saveConfigFiles(files, cfg.version);
+      cfgSynced.value = true;
     } catch {
       /* dùng bản đã lưu */
     }
@@ -132,6 +154,7 @@ export async function syncResources(force = false): Promise<void> {
     const needLac = !!lacFile && (force || lacMeta !== lacFile.updated || !(await blobGet('lac:weights')));
     const total = todo.length + (needLac ? 1 : 0);
     if (!total) {
+      retryCount = 0;
       setStatus({ state: 'ready', step: '', progress: 1 });
       await refreshReadyFlags();
       return;
@@ -158,28 +181,11 @@ export async function syncResources(force = false): Promise<void> {
       done++;
     }
     await refreshReadyFlags();
+    retryCount = 0;
     setStatus({ state: 'ready', step: '', progress: 1, done });
   } catch (e) {
     await refreshReadyFlags();
     setStatus({ state: 'error', error: (e as Error).message || String(e) });
+    scheduleRetry();
   }
-}
-
-/** Nhập thủ công một file từ điển (.txt) hoặc analyzer.zip. */
-export async function importResourceFile(name: string, buf: ArrayBuffer): Promise<string> {
-  if (/\.zip$/i.test(name)) {
-    await runWorker({ type: 'lac', buf }, [buf], () => {});
-    await kvSet('res:lac', `manual:${Date.now()}`);
-    await refreshReadyFlags();
-    return 'lac';
-  }
-  const table = dictTableFor(name);
-  if (!table) throw new Error('UNKNOWN_FILE');
-  await runWorker({ type: 'dict', table, buf }, [buf], (p) => setStatus({ progress: p }));
-  const meta = await kvGet<Record<string, string>>('res:dicts', {});
-  meta[name] = `manual:${Date.now()}`;
-  await kvSet('res:dicts', meta);
-  dictStore.invalidate();
-  await refreshReadyFlags();
-  return table;
 }

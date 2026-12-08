@@ -4,7 +4,7 @@
  * Script Properties của Apps Script. Ứng dụng chỉ biết địa chỉ Apps Script (đã niêm phong lúc build).
  *
  * Các thao tác: manifest (danh sách file từ điển/NER/cấu hình), config, configAppend,
- * findStory, getChapter, putChapter, gemini (gọi Gemini bằng key của chủ ứng dụng).
+ * findStory, getChapter, putChapter.
  */
 import { httpJson } from './http';
 import { proxyInfo, hasProxy } from './env';
@@ -48,7 +48,6 @@ export const remote = {
     call<{ name: string; text: string } | null>('getChapter', { folder, key, number }),
   putChapter: (folder: string, key: string, number: string, title: string, text: string) =>
     call<{ name: string }>('putChapter', { folder, key, number, title, text }),
-  gemini: (model: string, body: object, timeoutMs: number) => call<any>('gemini', { model, body }, timeoutMs),
 };
 
 /** Đường dẫn tải trực tiếp file công khai trên Drive (dùng cho file từ điển/model lớn). */

@@ -28,7 +28,7 @@ Global Book là tủ sách thông minh dành cho người mê đọc truyện: n
 • Nhận diện tên riêng (NER) chạy hoàn toàn trên máy: gợi ý tên Hán Việt và pinyin không dấu, lưu vào từ điển riêng của từng truyện.
 
 ✨ BIÊN TẬP BẰNG AI
-• Biên tập văn phong mượt mà với Gemini, tự động cho 3 chương tiếp theo khi bạn đọc hoặc cho cả truyện.
+• Biên tập văn phong mượt mà với Gemini (dùng API key Gemini miễn phí của bạn), tự động cho 3 chương tiếp theo khi bạn đọc hoặc cho cả truyện.
 • Dọn rác bằng quy tắc regex, cụm từ thay thế và cụm từ ngoại lệ.
 • Viết hoa đầu câu và sau dấu chấm.
 • Bước kiểm tra tự động: câu tiếng Anh sót được dịch lại, chữ Hán sót được dịch theo nghĩa phù hợp nhất và bổ sung vào cụm từ thay thế.
@@ -87,7 +87,7 @@ Global Book is a smart bookshelf for story lovers: import files, read online, co
 • On-device name recognition (NER) suggests Sino-Vietnamese names and plain pinyin, saved per book.
 
 ✨ AI EDITING
-• Smooth, natural prose with Gemini, automatically for the next 3 chapters as you read, or for the whole book.
+• Smooth, natural prose with Gemini (using your own free Gemini API key), automatically for the next 3 chapters as you read, or for the whole book.
 • Clean-up with regex rules, replacement phrases and exception phrases.
 • Capitalisation at the start of sentences and after full stops.
 • Automatic quality check: leftover English sentences are re-translated; leftover Chinese is translated with the best-fitting meaning and added to the replacement list.

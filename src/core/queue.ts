@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Hàng đợi biên tập/dịch chạy nền (từng chương một).
  * Tự động: khi mở chương N -> xếp chương N và 3 chương tiếp theo (hoặc toàn bộ truyện nếu cấu hình "full").
@@ -80,7 +81,7 @@ async function pump() {
           log('⏹');
           break;
         }
-        lastError.value = msg;
+        lastError.value = (e as any).code === 'nokey' ? t('geminiNoKey') : msg;
         log(`✗ ${msg}`);
         if ((e as any).code === 'quota' || (e as any).code === 'nokey' || (e as any).code === 'key') {
           queue.value = [];
@@ -99,7 +100,7 @@ async function pump() {
 /** Tự động xếp hàng sau khi mở chương idx. */
 export async function autoQueue(story: Story, idx: number) {
   const mode = settings.value.autoEdit;
-  if (mode === 'off') return;
+  if (!settings.value.geminiKeys.some((k) => k.trim())) return; // chưa có API key -> không tự biên tập
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';

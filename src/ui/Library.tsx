@@ -5,7 +5,7 @@ import { Icon } from './icons';
 import { Cover, go, Sheet, toast, pickFile } from './kit';
 import { stories, importText, importEpub, importUrl } from '../core/library';
 import { settings } from '../core/settings';
-import { resStatus, dictReady, syncResources } from '../core/resources';
+import { resStatus, dictReady } from '../core/resources';
 import { bookIdFromUrl } from '../core/sto9';
 import { isNative } from '../core/platform';
 import type { Story } from '../core/db';
@@ -19,45 +19,18 @@ function greeting() {
 
 export const storyTitle = (s: Story) => (s.lang === 'zh' ? s.viName || s.name : s.name);
 
+/** Tài nguyên tải ngầm: chỉ hiện thanh tiến trình gọn khi đang tải lần đầu. */
 function ResourceBanner() {
   const st = resStatus.value;
-  const hasZh = stories.value.some((s) => s.lang === 'zh');
-  if (st.state === 'downloading' || st.state === 'checking') {
-    return (
-      <div class="card glass" style={{ marginTop: 14 }}>
-        <div class="row">
-          <div class="spinner" />
-          <div class="grow">
-            <b>{t('resPreparing')}</b>
-            <div class="small faint ellipsis">{st.step ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('loading')}</div>
-          </div>
-        </div>
-        <div class="progress" style={{ marginTop: 12 }}>
-          <i style={{ width: `${Math.round(((st.done + st.progress) / Math.max(1, st.total)) * 100)}%` }} />
-        </div>
-      </div>
-    );
-  }
-  if (!dictReady.value && (hasZh || st.state === 'error')) {
-    return (
-      <div class="notice" style={{ marginTop: 14 }}>
-        <Icon name="download" />
-        <div class="grow">
-          <b>{t('resMissing')}</b>
-          <div class="small muted">{st.error === 'NO_PROXY' ? t('resNoProxy') : st.error ? t('resError', { e: st.error }) : t('resMissingSub')}</div>
-          <div class="row" style={{ marginTop: 10 }}>
-            <button class="btn btn-sm btn-gold" onClick={() => void syncResources()}>
-              {t('resDownload')}
-            </button>
-            <button class="btn btn-sm btn-ghost" onClick={() => go({ name: 'resources' })}>
-              {t('resImport')}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return null;
+  if (st.state !== 'downloading') return null;
+  const pct = Math.round(((st.done + st.progress) / Math.max(1, st.total)) * 100);
+  return (
+    <div class="res-strip" role="status">
+      <div class="spinner" />
+      <span class="grow ellipsis small">{dictReady.value ? t('resUpdating') : t('resPreparing')} · {pct}%</span>
+      <div class="progress"><i style={{ width: `${pct}%` }} /></div>
+    </div>
+  );
 }
 
 export function Library() {

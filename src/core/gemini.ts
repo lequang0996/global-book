@@ -2,14 +2,13 @@
  * Gemini: biên tập, kiểm tra câu sót (Anh/Trung), dịch sang ngôn ngữ khác.
  *
  * Nguồn key:
- *  - Người dùng nhập key riêng ở Cài đặt -> gọi thẳng Gemini API, tự xoay vòng key khi hết quota.
- *  - Không có key riêng -> gọi qua Apps Script (key của chủ ứng dụng nằm trong Script Properties).
+ *  - Người dùng nhập API key ở Cài đặt (mỗi project Google Cloud một key) -> gọi thẳng Gemini API,
+ *    tự xoay vòng key khi hết quota. Không có key -> báo lỗi 'nokey' (ứng dụng không có key mặc định).
  * Lỗi: hết quota -> đổi key/model; lỗi khác -> thử lại tối đa max_retries lần, cách nhau retry_delay giây;
  * lệch số dòng -> chia đôi đoạn rồi biên tập lại; một dòng vẫn lỗi -> giữ nguyên dòng gốc.
  */
 import { appConfig } from './config';
 import { settings } from './settings';
-import { remote, RemoteError } from './remote';
 import { HttpError, httpText } from './http';
 import { sleep } from './platform';
 
@@ -54,19 +53,7 @@ async function callOnce(model: string, keyIdx: number, system: string, text: str
   };
   const timeout = Number(g.request_timeout ?? 180) * 1000;
   let data: any;
-  if (keyIdx < 0) {
-    try {
-      data = await remote.gemini(model, body, timeout + 20000);
-    } catch (e) {
-      if (e instanceof RemoteError) {
-        const m = e.message;
-        if (/quota|RESOURCE_EXHAUSTED|429/i.test(m)) throw new GeminiError(m, 'quota');
-        if (m === 'NO_PROXY') throw new GeminiError(m, 'nokey');
-        if (/not found|404/i.test(m)) throw new GeminiError(m, 'model');
-      }
-      throw new GeminiError(String((e as Error).message || e));
-    }
-  } else {
+  {
     const key = settings.value.geminiKeys[keyIdx];
     let raw: string;
     try {
@@ -114,7 +101,8 @@ export async function generate(
   const maxRetries = Number(g.max_retries ?? 2);
   const delay = Number(g.retry_delay_seconds ?? 10) * 1000;
   const keys = settings.value.geminiKeys.filter((k) => k.trim());
-  const keyIdxs = keys.length ? keys.map((_, i) => i) : [-1];
+  if (!keys.length) throw new GeminiError('NO_KEY', 'nokey');
+  const keyIdxs = keys.map((_, i) => i);
   const failures = new Map<string, number>();
   const gaveUp = new Set<string>();
   const badModels = new Set<string>();

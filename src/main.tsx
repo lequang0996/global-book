@@ -10,7 +10,7 @@ import { back } from './ui/kit';
 import { loadSettings, settings, patchSettings } from './core/settings';
 import { loadCachedConfig } from './core/config';
 import { refreshStories } from './core/library';
-import { refreshReadyFlags, syncResources } from './core/resources';
+import { refreshReadyFlags, syncResources, syncIfStale } from './core/resources';
 import { initAds } from './core/ads';
 import { initBilling } from './core/billing';
 import { checkFlexibleUpdate } from './core/update';
@@ -48,7 +48,10 @@ async function boot() {
   if (isNative) {
     // màn hình luôn sáng khi đang mở ứng dụng
     void KeepAwake.keepAwake().catch(() => {});
-    CapApp.addListener('resume', () => void KeepAwake.keepAwake().catch(() => {}));
+    CapApp.addListener('resume', () => {
+      void KeepAwake.keepAwake().catch(() => {});
+      if (servicesStarted) syncIfStale();
+    });
     CapApp.addListener('backButton', () => {
       if (!back()) void CapApp.minimizeApp();
     });

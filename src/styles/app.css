@@ -1530,3 +1530,19 @@ input[type='range'] {
     display: none;
   }
 }
+
+/* Thanh tiến trình tải dữ liệu ngầm */
+.res-strip {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.res-strip .spinner { width: 16px; height: 16px; }
+.res-strip .progress { grid-column: 1 / -1; height: 4px; }

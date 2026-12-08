@@ -16,10 +16,9 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    | `NER_FOLDER` | ID thư mục NER (chứa `analyzer.zip`) |
    | `TRANSLATED_FOLDER` | ID thư mục `Translated` |
    | `CONFIG_FOLDER` | ID thư mục cấu hình |
-   | `GEMINI_KEYS` | (tuỳ chọn) các Gemini API key, cách nhau bằng dấu phẩy. Nếu bỏ trống, script đọc `api_keys` trong `config.json` (không bao giờ gửi key cho ứng dụng). |
 
    ID thư mục là phần sau `/folders/` trong link Drive.
-4. Chọn hàm `selfTest` → **Run** → cấp quyền (Drive, gọi URL bên ngoài). Nhật ký phải in ra số file từ điển/NER/cấu hình.
+4. Chọn hàm `selfTest` → **Run** → cấp quyền Drive. Nhật ký phải in ra số file từ điển/NER/cấu hình.
 5. **Deploy → New deployment** → loại **Web app** → *Execute as*: **Me** → *Who has access*: **Anyone** → **Deploy**.
    Sao chép **Web app URL** (dạng `https://script.google.com/macros/s/.../exec`).
 6. Khi sửa `Code.gs`: **Deploy → Manage deployments → Edit → Version: New version** để giữ nguyên URL.

@@ -47,6 +47,9 @@ export const AD_IDS = ADS_TEST
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
 export const PRIVACY_URL = 'https://lequang0996.github.io/global-book/privacy-policy.html';
 export const SUPPORT_EMAIL = '17eathday@gmail.com';
+export const PLAY_LISTING_URL = 'https://play.google.com/store/apps/details?id=com.fws.globalbook';
+export const DEVELOPER_URL = 'https://play.google.com/store/apps/developer?id=FWs+Studio';
+export const GEMINI_KEY_URL = 'https://aistudio.google.com/apikey';
 export const PLAY_PRODUCTS = {
   plus: { id: 'premium_plus', plan: 'monthly' },
   pro: { id: 'premium_pro', plan: 'monthly' },

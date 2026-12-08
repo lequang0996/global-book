@@ -13,7 +13,7 @@ export interface Settings {
   lineHeight: number;
   fontFamily: 'serif' | 'sans';
   paper: boolean; // nền giấy ngà ở chế độ sáng
-  autoEdit: 'next3' | 'full' | 'off';
+  autoEdit: 'next3' | 'full';
   geminiKeys: string[]; // key riêng của người dùng (tuỳ chọn)
   geminiModel: string; // '' = theo cấu hình trên Drive
   ttsRate: number;
@@ -66,7 +66,12 @@ export const settingsReady = signal(false);
 export async function loadSettings(): Promise<void> {
   try {
     const { value } = await Preferences.get({ key: KEY });
-    if (value) settings.value = { ...DEFAULTS, ...JSON.parse(value) };
+    if (value) {
+      const v = { ...DEFAULTS, ...JSON.parse(value) };
+      if (v.autoEdit !== 'full') v.autoEdit = 'next3';
+      v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
+      settings.value = v;
+    }
   } catch {
     /* giữ mặc định */
   }
