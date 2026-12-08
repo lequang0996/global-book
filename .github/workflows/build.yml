@@ -75,6 +75,21 @@ jobs:
       - name: Seal proxy address
         run: node scripts/seal.mjs
 
+      - name: Verify Apps Script proxy
+        if: env.GB_PROXY_URL != ''
+        run: |
+          RES=$(curl -sSL --max-time 90 -H 'Content-Type: text/plain'             -d "{\"t\":\"$GB_PROXY_TOKEN\",\"a\":\"manifest\"}" "$GB_PROXY_URL")
+          echo "$RES" | node -e '
+            let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+              let j; try { j = JSON.parse(s) } catch { console.log("::error::Proxy không trả JSON (kiểm tra quyền truy cập: Bất kỳ ai)"); process.exit(1) }
+              if (!j.ok) { console.log("::error::Proxy lỗi: " + j.error); process.exit(1) }
+              const d = j.data;
+              console.log(`Proxy OK: từ điển ${d.dicts.length} file, NER ${d.ner.length} file, cấu hình ${d.config.length} file`);
+              const names = d.dicts.map(f => f.name).join(", ");
+              console.log("Từ điển: " + names);
+              if (!d.ner.some(f => /analyzer\.zip$/i.test(f.name))) console.log("::warning::Không thấy analyzer.zip trong thư mục NER");
+            })'
+
       - name: Typecheck
         run: npx tsc --noEmit
 
@@ -95,6 +110,8 @@ jobs:
             -PadmobAppId=ca-app-pub-3940256099942544~3347511713
           mkdir -p ../out/apk
           cp app/build/outputs/apk/release/*.apk ../out/apk/globalbook-$VERSION_NAME-test-ads.apk
+          echo "Chứng chỉ ký APK:"
+          keytool -printcert -jarfile ../out/apk/*.apk | grep -E "Owner|SHA256" || true
 
       # ---------- AAB: quảng cáo THẬT ----------
       - name: Build web (real ads)
