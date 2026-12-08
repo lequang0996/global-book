@@ -396,4 +396,7 @@ export const en: Record<keyof typeof vi, string> = {
   sleepOff: 'No timer set. Pick a time to stop reading automatically.',
   storyIntro: 'Synopsis',
   ttsBackgroundHint: 'You can turn off the screen or switch apps and the story keeps playing. Use the notification to control it.',
+  navOnline: 'Online',
+  onlineSoonTitle: 'Coming soon',
+  onlineSoonSub: 'Online reading will arrive in a future update. You can still read EPUB, TXT or sto9 links from your Library.',
 };

@@ -14,7 +14,8 @@ export type Route =
   | { name: 'premium' }
   | { name: 'guide' }
   | { name: 'stones' }
-  | { name: 'resources' };
+  | { name: 'resources' }
+  | { name: 'online' };
 
 export const stack = signal<Route[]>([{ name: 'library' }]);
 export const route = () => stack.value[stack.value.length - 1];

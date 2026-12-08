@@ -11,6 +11,7 @@ import { SettingsPage, ResourcesPage, ResourceGate } from './Settings';
 import { essentialsReady } from '../core/resources';
 import { PremiumPage, StonesPage } from './Premium';
 import { GuidePage, LanguagePicker, Intro } from './Onboarding';
+import { OnlinePage } from './Online';
 import { settings } from '../core/settings';
 import { current, queue } from '../core/queue';
 import { updateState, updateProgress, completeUpdate } from '../core/update';
@@ -45,6 +46,9 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
     case 'resources':
       page = <ResourcesPage />;
       break;
+    case 'online':
+      page = <OnlinePage />;
+      break;
     default:
       page = <Library />;
   }
@@ -71,6 +75,9 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
           <button class="btn btn-primary rail-add" onClick={() => (addOpen.value = true)}>
             <Icon name="plus" size={20} /> {t('addStory')}
           </button>
+          <button class={`rail-item ${activeTab === 'online' ? 'on' : ''}`} onClick={() => goTab({ name: 'online' })}>
+            <Icon name="compass" /> {t('navOnline')}
+          </button>
           {tabs.map((tb) => (
             <button key={tb.name} class={`rail-item ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>
               <Icon name={tb.icon} /> {tb.label}
@@ -89,8 +96,8 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
               {tb.label}
             </button>
           ))}
-          <button class="tab-add" onClick={() => (addOpen.value = true)} aria-label={t('addStory')}>
-            <Icon name="plus" size={26} stroke={2.2} />
+          <button class="tab-add" onClick={() => goTab({ name: 'online' })} aria-label={t('navOnline')}>
+            <Icon name="compass" size={26} stroke={2} />
           </button>
           {tabs.slice(2).map((tb) => (
             <button key={tb.name} class={`tab ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>

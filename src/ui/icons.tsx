@@ -4,6 +4,12 @@ import { useState } from 'preact/hooks';
 import { logoSvgInner } from '../assets/logo-mark.js';
 
 const P: Record<string, JSX.Element> = {
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m15.6 8.4-2.2 5-5 2.2 2.2-5 5-2.2Z" />
+    </>
+  ),
   library: (
     <>
       <path d="M4 19.5V5a2 2 0 0 1 2-2h3v16.5" />

@@ -154,7 +154,8 @@ export function gbDevProxy(env) {
             const body = req.method === 'POST' ? await new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); }) : undefined;
             const r = await fetch(target, { method: req.method, body, headers: { 'User-Agent': UA, ...(req.headers['content-type'] ? { 'Content-Type': req.headers['content-type'] } : {}) } });
             res.statusCode = r.status;
-            for (const h of ['content-type', 'content-length']) if (r.headers.get(h)) res.setHeader(h, r.headers.get(h));
+            // fetch đã giải nén: chỉ giữ content-length khi trang gốc không nén (tránh cắt cụt nội dung)
+            for (const h of r.headers.get('content-encoding') ? ['content-type'] : ['content-type', 'content-length']) if (r.headers.get(h)) res.setHeader(h, r.headers.get(h));
             if (!r.body) return res.end();
             return Readable.fromWeb(r.body).pipe(res);
           }

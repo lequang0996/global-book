@@ -408,4 +408,7 @@ export const vi = {
   sleepOff: 'Chưa hẹn giờ. Chọn thời gian để tự dừng đọc.',
   storyIntro: 'Giới thiệu',
   ttsBackgroundHint: 'Có thể tắt màn hình hoặc chuyển ứng dụng khác, truyện vẫn được đọc tiếp. Điều khiển trong thanh thông báo.',
+  navOnline: 'Đọc online',
+  onlineSoonTitle: 'Đang phát triển',
+  onlineSoonSub: 'Tính năng đọc online sẽ ra mắt trong bản cập nhật sau. Hiện bạn vẫn đọc được truyện EPUB, TXT hoặc link sto9 từ Thư viện.',
 };
