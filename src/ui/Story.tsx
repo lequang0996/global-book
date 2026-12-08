@@ -186,7 +186,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   const dl = async (list: Chapter[]) => {
     if (await ensureAccess()) downloadChapters(story, list);
   };
-  // tải lẻ 1 chương: gói Plus/Pro hoặc truyện đã mở khoá -> miễn phí; gói miễn phí -> 5 linh thạch / chương
+  // tải lẻ 1 chương: gói Plus/Pro hoặc truyện đã mở khoá -> miễn phí; gói miễn phí -> 1 linh thạch / chương
   const dlOne = async (c: Chapter) => {
     if (canDownload(story)) return downloadChapters(story, [c]);
     if (isQueued(story.id, c.idx)) return;
