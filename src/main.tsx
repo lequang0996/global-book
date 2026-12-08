@@ -4,6 +4,12 @@ import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
+// Font đóng gói trong app (đọc offline): Literata cho nội dung truyện/tiêu đề, Be Vietnam Pro cho giao diện
+import '@fontsource-variable/literata';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
 import './styles/app.css';
 import { App } from './ui/App';
 import { back } from './ui/kit';

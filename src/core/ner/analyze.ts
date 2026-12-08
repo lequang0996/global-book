@@ -5,7 +5,7 @@
  *  2. Cộng dồn theo thứ tự chương; "loại đầu tiên" = loại gặp đầu tiên ở chương xuất hiện đầu tiên.
  *  3. Lọc độ dài (số chữ), tổng số lần của các loại đang chọn ≥ tần suất tối thiểu.
  *  4. Hán Việt: âm đầu tiên trong PhienAm của từ điển QT (names.ts), viết hoa từng âm tiết, hậu tố viết thường.
- *  5. Đánh dấu đã có trong Names (từ điển QT) / từ điển riêng của truyện; tick sẵn tên chưa có và đủ phiên âm.
+ *  5. Đánh dấu đã có trong từ điển riêng của truyện / Names chung; tick sẵn tên chưa có trong từ điển riêng và đủ phiên âm.
  *  6. Sắp theo mã Unicode của chữ Hán; xuất file `Hán=Hán Việt` giống hệt file Name_<truyện>_<ngày giờ>.txt.
  */
 import { blobGet, getText, kvGet, kvSet, listChapters, listNames, putNames, type Chapter, type Story } from '../db';
@@ -30,7 +30,8 @@ export interface NameCandidate {
   type: NerType; // loại chiếm nhiều nhất
   count: number;
   complete: boolean; // đủ phiên âm
-  exists: string | null; // nghĩa đã có trong Names / từ điển truyện
+  exists: string | null; // nghĩa đã có trong TỪ ĐIỂN RIÊNG của truyện
+  inNames: string | null; // nghĩa đã có trong Names (từ điển QT chung) — chỉ để tham khảo
   current: string; // convert hiện tại
   sample: string; // ngữ cảnh ở chương xuất hiện đầu tiên
   chapter: number; // vị trí chương xuất hiện đầu tiên (0-based)
@@ -67,9 +68,12 @@ let idleTimer: ReturnType<typeof setTimeout> | null = null;
 const pending = new Map<number, { resolve: (v: ChapterEnts) => void; reject: (e: Error) => void; slot: Slot }>();
 const waiters: (() => void)[] = [];
 
+/** Số worker LAC: theo số nhân CPU và RAM (~80 MB/worker), tối đa 8. */
 function poolSize(): number {
-  const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
-  return Math.max(1, Math.min(4, hc - 1));
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : undefined;
+  const hc = nav?.hardwareConcurrency || 2;
+  const ramCap = nav?.deviceMemory ? Math.max(1, Math.floor(nav.deviceMemory)) : 4;
+  return Math.max(1, Math.min(8, hc - 1, ramCap));
 }
 
 function ensurePool() {
@@ -139,23 +143,31 @@ function sigOf(lines: string[]): string {
 
 const cacheKey = (storyId: string, idx: number) => `ner3:${storyId}:${idx}`;
 
-/** Nguyên văn đã xoá rác (bản dùng để hiển thị/convert) — null nếu chương chưa có nguyên văn. */
-async function bodyOf(story: Story, ch: Chapter, fetch: boolean): Promise<string[] | null> {
-  let src: string[] = [];
+// Bộ xoá rác dùng chung (biên dịch regex một lần cho mỗi bản cấu hình) + chữ ký của bộ mẫu
+let junkMemo: { cfg: unknown; cleaner: JunkCleaner; sig: string } | null = null;
+function junk() {
+  const cfg = appConfig.value;
+  if (!junkMemo || junkMemo.cfg !== cfg) junkMemo = { cfg, cleaner: new JunkCleaner(cfg), sig: sigOf([JSON.stringify(cfg.junk)]) };
+  return junkMemo;
+}
+
+/** Nguyên văn đã lưu của chương (tải về nếu cần) — null nếu chương chưa có nguyên văn. */
+async function srcOf(story: Story, ch: Chapter, fetch: boolean): Promise<string[] | null> {
   try {
-    src = fetch ? await ensureSource(story, ch) : (await getText(story.id, ch.idx, 'src')) || [];
+    const src = fetch ? await ensureSource(story, ch) : (await getText(story.id, ch.idx, 'src')) || [];
+    return src.length ? src : null;
   } catch {
     return null;
   }
-  if (!src.length) return null;
-  return new JunkCleaner(appConfig.value).apply(src);
 }
 
-async function chapterEnts(story: Story, ch: Chapter, body: string[]): Promise<{ ents: ChapterEnts; cached: boolean }> {
-  const sig = sigOf(body);
+/** LAC một chương: nhớ theo chữ ký (nguyên văn + bộ mẫu xoá rác); chỉ xoá rác + chạy model khi chưa có. */
+async function chapterEnts(story: Story, ch: Chapter, src: string[]): Promise<{ ents: ChapterEnts; cached: boolean }> {
+  const j = junk();
+  const sig = `${sigOf(src)}|${j.sig}`;
   const hit = await kvGet<{ sig: string; ents: ChapterEnts } | null>(cacheKey(story.id, ch.idx), null);
   if (hit && hit.sig === sig) return { ents: hit.ents, cached: true };
-  const ents = await tag(body);
+  const ents = await tag(j.cleaner.apply(src));
   await kvSet(cacheKey(story.id, ch.idx), { sig, ents });
   return { ents, cached: false };
 }
@@ -188,21 +200,21 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
   const bodies = new Map<number, string[]>();
   let next = 0, done = 0, analyzed = 0, cached = 0, skipped = 0;
   let failure: Error | null = null;
-  const conc = poolSize() + 2; // vài luồng tải nguyên văn chạy trước LAC
+  const conc = poolSize() + (fetchMissing ? 6 : 2); // vài luồng tải nguyên văn chạy trước LAC
   const runOne = async () => {
     while (next < total && !failure) {
       if (opts.cancel?.cancelled) return;
       const i = next++;
       const ch = chs[positions[i]];
-      const body = await bodyOf(story, ch, fetchMissing);
+      const src = await srcOf(story, ch, fetchMissing);
       if (opts.cancel?.cancelled) return;
-      if (!body) skipped++;
+      if (!src) skipped++;
       else {
         try {
-          const r = await chapterEnts(story, ch, body);
+          const r = await chapterEnts(story, ch, src);
           results[i] = r.ents;
           r.cached ? cached++ : analyzed++;
-          if (total <= 50) bodies.set(i, body); // giữ để lấy ngữ cảnh (phạm vi nhỏ)
+          if (total <= 50) bodies.set(i, src); // giữ để lấy ngữ cảnh (phạm vi nhỏ)
         } catch (e) {
           failure = e as Error;
           return;
@@ -243,7 +255,7 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
     need.set(c.chapter, arr);
   }
   for (const [i, list] of need) {
-    const body = bodies.get(i) || (await bodyOf(story, chs[positions[i]], false)) || [];
+    const body = bodies.get(i) || (await srcOf(story, chs[positions[i]], false)) || [];
     for (const c of list) {
       const line = body.find((l) => l.includes(c.han));
       c.sample = line ? snippet(line.trim(), c.han) : '';
@@ -292,10 +304,11 @@ async function buildCandidates(
     const dictKey = toSimplified(k.key);
     const person = firstType.get(k.key) === 'PER';
     const { vi, complete } = hanVietName(k.key, readings, person);
-    const exists = (await dictStore.get('name', dictKey)) ?? storyNames.get(dictKey) ?? null;
+    const exists = storyNames.get(dictKey) ?? null;
+    const inNames = await dictStore.get('name', dictKey);
     const type = (Object.entries(k.sel).sort((a, b) => b[1] - a[1])[0][0] || 'PER') as NerType;
     out.push({
-      han: k.key, dictKey, vi, pinyin: pinyinName(k.key, person), type, count: k.count, complete, exists,
+      han: k.key, dictKey, vi, pinyin: pinyinName(k.key, person), type, count: k.count, complete, exists, inNames,
       current: '', sample: '', chapter: firstCh.get(k.key) ?? 0, checked: exists === null && complete,
     });
   }
@@ -330,7 +343,7 @@ export function exportFileName(story: Story, now = new Date()): string {
 
 /**
  * Tự động phân tích các chương idxs (chương đang đọc + 3 chương sau) và lưu tên được tick sẵn
- * (chưa có trong Names/từ điển truyện, đủ phiên âm) vào từ điển riêng của truyện. Trả về số tên mới.
+ * (chưa có trong từ điển riêng của truyện, đủ phiên âm) vào từ điển riêng của truyện. Trả về số tên mới.
  */
 const autoRunning = new Set<string>();
 export async function autoNames(story: Story, idxs: number[]): Promise<number> {

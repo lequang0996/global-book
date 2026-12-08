@@ -1,31 +1,33 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { t } from '../i18n';
+import { t, lang } from '../i18n';
 import { Icon } from './icons';
 import { go, toast, Sheet } from './kit';
 import { putNames, type Story } from '../core/db';
-import { settings, patchSettings } from '../core/settings';
+import { settings, patchSettings, isPro } from '../core/settings';
 import { lacReady } from '../core/resources';
 import { analyzeStory, exportFileName, exportNames, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
 import { isNative } from '../core/platform';
 
-const PAGE = 150;
+const PAGE = 120;
 const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('nerLoc') : t('nerOrg'));
 
 /**
  * Phân tích tên (LAC). positions bỏ trống = CẢ TRUYỆN (mở từ trang truyện);
  * truyền vị trí chương = chỉ các chương đó (mở từ trình đọc).
+ * Tên được chọn lưu vào TỪ ĐIỂN RIÊNG của truyện (Hán Việt + pinyin không dấu cho ngôn ngữ khác).
  */
 export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }: { story: Story; onClose: () => void; positions?: number[]; autoRun?: boolean; onSaved?: () => void }) {
   const [prog, setProg] = useState<{ phase: string; done: number; total: number } | null>(null);
   const [res, setRes] = useState<NamesResult | null>(null);
   const [cands, setCands] = useState<NameCandidate[]>([]);
   const [q, setQ] = useState('');
-  const [showExisting, setShowExisting] = useState(true);
+  const [hideExisting, setHideExisting] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [cancel] = useState({ cancelled: false });
   const s = settings.value;
+  const types = NER_TYPES.filter((x) => (s.nerTypes?.length ? s.nerTypes : NER_TYPES).includes(x));
   useEffect(() => () => void (cancel.cancelled = true), []);
   useEffect(() => {
     if (autoRun && lacReady.value) void run();
@@ -37,6 +39,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
       const r = await analyzeStory(story, { positions, onProgress: (p) => setProg(p), cancel });
       setRes(r);
       setCands(r.candidates);
+      setLimit(PAGE);
     } catch (e) {
       const m = (e as Error).message;
       if (m !== 'cancelled') toast(m === 'LAC_MISSING' ? t('nerNeedModel') : m);
@@ -49,12 +52,12 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     const qq = q.trim().toLowerCase();
     const out: number[] = [];
     cands.forEach((c, i) => {
-      if (c.exists !== null && !showExisting) return;
-      if (qq && !`${c.han} ${c.vi} ${typeLabel(c.type)} ${c.current}`.toLowerCase().includes(qq)) return;
+      if (hideExisting && c.exists !== null) return;
+      if (qq && !`${c.han} ${c.vi} ${c.pinyin} ${typeLabel(c.type)} ${c.current}`.toLowerCase().includes(qq)) return;
       out.push(i);
     });
     return out;
-  }, [cands, q, showExisting]);
+  }, [cands, q, hideExisting]);
   const nExist = cands.filter((c) => c.exists !== null).length;
   const checked = visible.filter((i) => cands[i].checked);
 
@@ -68,12 +71,17 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     if (pick.some((c) => !c.vi.trim() || c.vi.includes('='))) return toast(t('nerBadValue'));
     const byKey = new Map<string, NameCandidate>();
     for (const c of pick) if (!byKey.has(c.dictKey)) byKey.set(c.dictKey, c);
-    await putNames([...byKey.values()].map((c) => ({ storyId: story.id, han: c.dictKey, vi: c.vi.trim(), pinyin: c.pinyin, type: c.type, count: c.count })));
+    await putNames([...byKey.values()].map((c) => ({ storyId: story.id, han: c.dictKey, vi: c.vi.trim(), pinyin: c.pinyin.trim(), type: c.type, count: c.count })));
     toast(t('nerSaved', { n: byKey.size }));
     onSaved?.();
     onClose();
   };
   const exportTxt = async () => {
+    if (!isPro()) {
+      toast(t('nerExportPro'));
+      go({ name: 'premium' });
+      return;
+    }
     const text = exportNames(cands);
     const name = exportFileName(story);
     try {
@@ -93,10 +101,16 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     }
   };
   const toggleType = (x: NerType) => {
-    const cur = new Set(s.nerTypes?.length ? s.nerTypes : NER_TYPES);
+    const cur = new Set(types);
     cur.has(x) ? cur.delete(x) : cur.add(x);
     if (cur.size) patchSettings({ nerTypes: NER_TYPES.filter((y) => cur.has(y)) });
   };
+  const num = (key: 'nerMinLen' | 'nerMaxLen' | 'nerMinFreq', label: string, min: number, max?: number) => (
+    <label class="ner-num">
+      <span>{label}</span>
+      <input class="input" type="number" inputMode="numeric" min={min} max={max} value={s[key]} onInput={(e) => patchSettings({ [key]: Math.max(min, +(e.target as HTMLInputElement).value || min) } as any)} />
+    </label>
+  );
 
   const scope = !res
     ? ''
@@ -105,10 +119,10 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
         ? t('nerScopeOne', { a: res.first + 1 })
         : t('nerScopeRange', { a: res.first + 1, b: res.last + 1 })
       : t('nerScopeRange', { a: 1, b: res.chapters });
-  const types = NER_TYPES.filter((x) => (s.nerTypes?.length ? s.nerTypes : NER_TYPES).includes(x));
+  const pct = prog ? (prog.phase === 'build' ? 100 : Math.round((prog.done / Math.max(1, prog.total)) * 100)) : 0;
 
   return (
-    <Sheet onClose={onClose} title={t('nerTitle')} wide>
+    <Sheet onClose={onClose} title={t('nerTitle')} wide={!!res}>
       {!lacReady.value && (
         <div class="notice" style={{ marginBottom: 12 }}>
           <Icon name="download" />
@@ -120,106 +134,133 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
           </div>
         </div>
       )}
+
       {!res && (
-        <div class="stack">
-          <div class="small faint">{positions ? t('nerChapterHint', { n: positions.length }) : t('nerFullHint', { n: story.chapterCount })}</div>
-          <div class="row wrap small">
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMinLen')}
-              <input class="input" type="number" min={1} max={8} style={{ width: 64 }} value={s.nerMinLen} onInput={(e) => patchSettings({ nerMinLen: +(e.target as HTMLInputElement).value || 2 })} />
-            </label>
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMaxLen')}
-              <input class="input" type="number" min={1} max={8} style={{ width: 64 }} value={s.nerMaxLen} onInput={(e) => patchSettings({ nerMaxLen: +(e.target as HTMLInputElement).value || 5 })} />
-            </label>
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMinFreq')}
-              <input class="input" type="number" min={1} style={{ width: 64 }} value={s.nerMinFreq} onInput={(e) => patchSettings({ nerMinFreq: +(e.target as HTMLInputElement).value || 2 })} />
-            </label>
+        <div class="ner-setup">
+          <p class="small faint">{positions ? t('nerChapterHint', { n: positions.length }) : t('nerFullHint', { n: story.chapterCount })}</p>
+          <div class="ner-nums">
+            {num('nerMinLen', t('nerMinLen'), 1, 8)}
+            {num('nerMaxLen', t('nerMaxLen'), 1, 8)}
+            {num('nerMinFreq', t('nerMinFreq'), 1)}
           </div>
-          <div class="chips">
+          <div class="ner-types">
             {NER_TYPES.map((x) => (
-              <button key={x} class={`chip-btn ${types.includes(x) ? 'on' : ''}`} onClick={() => toggleType(x)}>
-                {typeLabel(x)}
+              <button key={x} class={`ner-type ${types.includes(x) ? 'on' : ''}`} onClick={() => toggleType(x)} aria-pressed={types.includes(x)}>
+                <Icon name="check" size={13} stroke={3} /> {typeLabel(x)}
               </button>
             ))}
           </div>
           {prog ? (
-            <div>
-              <div class="row small" style={{ marginBottom: 8 }}>
-                <div class="spinner" /> {prog.phase === 'build' ? t('nerBuilding') : t('nerRunning', { d: prog.done, t: prog.total })}
+            <div class="ner-prog">
+              <div class="row small" style={{ justifyContent: 'space-between' }}>
+                <span>{prog.phase === 'build' ? t('nerBuilding') : t('nerRunning', { d: prog.done, t: prog.total })}</span>
+                <b>{pct}%</b>
               </div>
               <div class="progress">
-                <i style={{ width: `${prog.phase === 'build' ? 100 : (prog.done / Math.max(1, prog.total)) * 100}%` }} />
+                <i style={{ width: `${pct}%` }} />
               </div>
             </div>
           ) : (
-            <button class="btn btn-primary" onClick={run} disabled={!lacReady.value}>
+            <button class="btn btn-primary btn-block" onClick={run} disabled={!lacReady.value}>
               <Icon name="userSearch" size={19} /> {t('nerRun')}
             </button>
           )}
         </div>
       )}
+
       {res && (
         <div class="ner-result">
-          <div class="small faint">
-            {t('nerSummary', { scope, a: Math.min(s.nerMinLen, s.nerMaxLen), b: Math.max(s.nerMinLen, s.nerMaxLen), c: s.nerMinFreq, types: types.map(typeLabel).join(', '), n: cands.length, nNew: cands.length - nExist, nExist })}
+          <div class="ner-stats">
+            <div>
+              <b>{res.chapters}</b>
+              <span>{t('nerStatChapters')}</span>
+            </div>
+            <div>
+              <b>{cands.length}</b>
+              <span>{t('nerStatNames')}</span>
+            </div>
+            <div>
+              <b>{cands.length - nExist}</b>
+              <span>{t('nerStatNew')}</span>
+            </div>
+            <div>
+              <b>{nExist}</b>
+              <span>{t('nerStatExisting')}</span>
+            </div>
+          </div>
+          <div class="tiny faint ner-scope">
+            {scope} · {t('nerLenFreq', { a: Math.min(s.nerMinLen, s.nerMaxLen), b: Math.max(s.nerMinLen, s.nerMaxLen), c: s.nerMinFreq })} · {types.map(typeLabel).join(', ')}
             {res.cached > 0 && ` · ${t('nerCached', { n: res.cached })}`}
             {res.skipped > 0 && ` · ${t('nerSkipped', { n: res.skipped })}`}
           </div>
+
           {cands.length === 0 ? (
             <div class="empty">{t('nerEmpty')}</div>
           ) : (
             <>
-              <div class="row wrap" style={{ gap: 8, margin: '10px 0' }}>
+              <div class="ner-tools">
                 <div class="search grow">
                   <Icon name="search" size={18} />
                   <input class="input" value={q} placeholder={t('nerFilter')} onInput={(e) => (setQ((e.target as HTMLInputElement).value), setLimit(PAGE))} />
                 </div>
                 {nExist > 0 && (
-                  <label class="row small" style={{ gap: 6 }}>
-                    <input type="checkbox" checked={showExisting} onChange={(e) => setShowExisting((e.target as HTMLInputElement).checked)} />
-                    {t('nerShowExisting', { n: nExist })}
-                  </label>
+                  <button class={`ner-type ${hideExisting ? 'on' : ''}`} onClick={() => setHideExisting(!hideExisting)}>
+                    <Icon name="check" size={13} stroke={3} /> {t('nerHideExisting', { n: nExist })}
+                  </button>
                 )}
               </div>
-              <div class="ner-list">
+
+              <div class="ner-table">
+                <div class="ner-head">
+                  <span />
+                  <span>{t('nerColName')}</span>
+                  <span>{t('hanviet')}</span>
+                  <span>{t('nerColPinyin')}</span>
+                  <span class="r">{t('nerColCount')}</span>
+                  <span>{t('nerColType')}</span>
+                </div>
                 {visible.slice(0, limit).map((i) => {
                   const c = cands[i];
                   return (
-                    <div class="name-row" key={c.han}>
-                      <button class={`check ${c.checked ? 'on' : ''}`} onClick={() => upd(i, { checked: !c.checked })} aria-label={c.han}>
+                    <div class={`ner-row ${c.checked ? 'on' : ''}`} key={c.han}>
+                      <button class={`check ${c.checked ? 'on' : ''}`} onClick={() => upd(i, { checked: !c.checked })} aria-label={c.han} aria-pressed={c.checked}>
                         <Icon name="check" size={14} stroke={3} />
                       </button>
-                      <div class="stack" style={{ gap: 4, minWidth: 0 }}>
-                        <div class="row wrap" style={{ gap: 8 }}>
-                          <span class="han">{c.han}</span>
-                          <input class="input ner-vi" value={c.vi} aria-label={t('hanviet')} onInput={(e) => upd(i, { vi: (e.target as HTMLInputElement).value })} />
-                        </div>
-                        <div class="tiny faint ner-meta">
-                          <b>{c.count}</b> · {typeLabel(c.type)} · {t('nerCurrent', { v: c.current })}
-                          {c.exists !== null && <span class="ok"> · {t('nerExistsIn', { v: c.exists })}</span>}
-                          {!c.complete && <span class="warn"> · {t('nerIncomplete')}</span>}
-                        </div>
-                        {c.sample && <div class="tiny faint ner-ctx">{c.sample}</div>}
+                      <span class="ner-han">{c.han}</span>
+                      <input class="ner-in" value={c.vi} aria-label={t('hanviet')} onInput={(e) => upd(i, { vi: (e.target as HTMLInputElement).value })} />
+                      <input class="ner-in py" value={c.pinyin} aria-label={t('nerColPinyin')} onInput={(e) => upd(i, { pinyin: (e.target as HTMLInputElement).value })} />
+                      <span class="ner-count">{c.count.toLocaleString(lang.value)}</span>
+                      <span class={`ner-badge t-${c.type}`}>{typeLabel(c.type)}</span>
+                      <div class="ner-sub">
+                        {c.current && c.current !== c.vi && <span>{t('nerCurrent', { v: c.current })}</span>}
+                        {c.exists !== null && <span class="ok">{t('nerInStory', { v: c.exists })}</span>}
+                        {c.exists === null && c.inNames && <span>{t('nerInNames', { v: c.inNames })}</span>}
+                        {!c.complete && <span class="warn">{t('nerIncomplete')}</span>}
+                        {c.sample && <span class="ctx">{c.sample}</span>}
                       </div>
                     </div>
                   );
                 })}
               </div>
               {visible.length > limit && (
-                <button class="btn btn-ghost btn-block" onClick={() => setLimit(limit + PAGE * 2)}>
+                <button class="btn btn-ghost btn-block" style={{ marginTop: 8 }} onClick={() => setLimit(limit + PAGE * 3)}>
                   {t('nerShowMore', { n: visible.length - limit })}
                 </button>
               )}
+
               <div class="ner-actions">
-                <button class="btn btn-sm" onClick={() => setAll(true)}>{t('nerSelectAll')}</button>
-                <button class="btn btn-sm" onClick={() => setAll(false)}>{t('nerSelectNone')}</button>
+                <div class="row" style={{ gap: 4 }}>
+                  <button class="link-btn" onClick={() => setAll(true)}>{t('nerSelectAll')}</button>
+                  <span class="faint">·</span>
+                  <button class="link-btn" onClick={() => setAll(false)}>{t('nerSelectNone')}</button>
+                </div>
+                <div class="grow" />
                 <button class="btn btn-sm" onClick={exportTxt}>
-                  <Icon name="download" size={16} /> {t('nerExportTxt')}
+                  <Icon name={isPro() ? 'download' : 'lock'} size={16} /> {t('nerExportTxt')}
+                  {!isPro() && <span class="badge gold">Pro</span>}
                 </button>
-                <button class="btn btn-sm btn-primary grow" onClick={save} disabled={!checked.length}>
-                  {checked.length ? t('nerAdd', { n: checked.length }) : t('nerAddNone')}
+                <button class="btn btn-sm btn-primary" onClick={save} disabled={!checked.length}>
+                  {checked.length ? t('nerAdd', { n: checked.length.toLocaleString(lang.value) }) : t('nerAddNone')}
                 </button>
               </div>
             </>

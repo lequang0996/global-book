@@ -93,8 +93,9 @@ export async function putStory(s: Story) {
 export async function deleteStory(id: string) {
   const d = await db();
   const chs = await d.getAllFromIndex('chapters', 'byStory', id);
-  const tx = d.transaction(['stories', 'chapters', 'texts', 'names'], 'readwrite');
+  const tx = d.transaction(['stories', 'chapters', 'texts', 'names', 'kv'], 'readwrite');
   await tx.objectStore('stories').delete(id);
+  for (const pre of ['ner:', 'ner3:']) await tx.objectStore('kv').delete(IDBKeyRange.bound(`${pre}${id}:`, `${pre}${id}:￿`)); // kết quả NER từng chương
   for (const c of chs) {
     await tx.objectStore('chapters').delete([id, c.idx]);
   }
