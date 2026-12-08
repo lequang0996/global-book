@@ -113,9 +113,9 @@ export async function importEpub(fileName: string, buf: ArrayBuffer): Promise<St
   const lang: Lang = detectLanguage(sample);
   const name = book.title || fileName.replace(/\.[^.]+$/, '');
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
-  const items = book.chapters.map((c, i) => {
+  const items = book.chapters.map((c) => {
     const h = splitter.matchHeading(c.title);
-    return { num: h ? h[0] : String(i + 1), title: h ? h[1] : c.title, lines: c.lines };
+    return { num: h ? h[0] : '', title: h ? h[1] : c.title, lines: c.lines };
   });
   return saveImported(newStory({ name, lang, kind: 'epub', author: book.author, cover: book.cover, intro: book.intro }), items);
 }
@@ -145,7 +145,7 @@ export async function importUrl(url: string): Promise<Story> {
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
   const chs = book.toc.map((t, i) => {
     const h = splitter.matchHeading(t.title);
-    return chapterFrom(story.id, i, h ? h[0] : String(i + 1), h ? h[1] : t.title, t.url, false);
+    return chapterFrom(story.id, i, h ? h[0] : '', h ? h[1] : t.title, t.url, false);
   });
   story.chapterCount = chs.length;
   story.viName = await viOf(story.name);
@@ -171,7 +171,7 @@ export async function checkNewChapters(story: Story): Promise<number> {
   for (const t of toc) {
     if (known.has(t.url)) continue;
     const h = splitter.matchHeading(t.title);
-    add.push(chapterFrom(story.id, idx++, h ? h[0] : String(idx), h ? h[1] : t.title, t.url, false));
+    add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : t.title, t.url, false));
   }
   if (add.length) {
     await putChapters(add);

@@ -16,6 +16,8 @@ export interface Job {
   storyId: string;
   idx: number;
   kind: 'edit' | 'tr:en';
+  /** Biên tập lại dù đã có bản biên tập (bỏ qua bản trên máy và trên Drive). */
+  force?: boolean;
 }
 export interface JobState extends Job {
   progress: number;
@@ -65,7 +67,7 @@ async function pump() {
     while (queue.value.length) {
       const [job, ...rest] = queue.value;
       queue.value = rest;
-      if (await done(job)) continue;
+      if (!job.force && (await done(job))) continue;
       const story = await getStory(job.storyId);
       const ch = await getChapter(job.storyId, job.idx);
       if (!story || !ch) continue;
@@ -79,7 +81,7 @@ async function pump() {
           const n = await autoNames(story, [ch.idx]);
           if (n) log(`NER +${n}`);
         }
-        if (job.kind === 'edit') await editChapter(story, ch, cancel, log, onP);
+        if (job.kind === 'edit') await editChapter(story, ch, cancel, log, onP, !!job.force);
         else await translateChapter(story, ch, 'en', cancel, log, onP);
         doneJob.value = job;
         doneTick.value++;
@@ -115,6 +117,7 @@ export async function autoQueue(story: Story, idx: number) {
   const targets = mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3);
   const jobs: Job[] = [];
   for (const c of targets) {
+    if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
     if (kind === 'edit' && c.edited) continue;
     jobs.push({ storyId: story.id, idx: c.idx, kind });
   }
@@ -127,7 +130,7 @@ export async function autoQueue(story: Story, idx: number) {
  */
 const pulling = new Set<string>();
 async function pullShared(story: Story, idx: number) {
-  const chs = (await listChapters(story.id)).filter((c) => c.idx >= idx && c.idx <= idx + 3 && !c.edited);
+  const chs = (await listChapters(story.id)).filter((c) => c.idx >= idx && c.idx <= idx + 3 && !c.edited && c.number);
   for (const ch of chs) {
     const k = `${story.id}|${ch.idx}`;
     if (pulling.has(k)) continue;

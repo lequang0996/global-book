@@ -307,13 +307,14 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     toast(t('junkRemoved'));
   };
 
-  const requestJob = (kind: 'edit' | 'tr:en') => {
-    if (!settings.value.geminiKeys.length) {
+  const requestJob = (kind: 'edit' | 'tr:en', force = false) => {
+    if (!settings.value.geminiKeys.some((k) => k.trim())) {
       toast(t('geminiNoKey'));
       return;
     }
     lastError.value = '';
-    enqueue([{ storyId: id, idx, kind }], true);
+    enqueue([{ storyId: id, idx, kind, ...(force ? { force } : {}) }], true);
+    if (force) toast(t('reEditStarted'));
   };
 
   // ---------------------------------------------------------------- hiển thị
@@ -476,6 +477,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             <div class="row" style={{ justifyContent: 'center', marginTop: 24, fontFamily: 'var(--font-ui)' }}>
               <button class="btn btn-sm btn-ghost" onClick={() => setSheet('edit')}>
                 <Icon name="pen" size={16} /> {t('editText')}
+              </button>
+              <button class="btn btn-sm btn-ghost" disabled={!!jobHere || queuedHere} onClick={() => requestJob('edit', true)}>
+                {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
+                {jobHere || queuedHere ? t('editing') : t('reEditChapter')}
               </button>
             </div>
           )}

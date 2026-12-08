@@ -116,7 +116,39 @@ export async function deleteStory(id: string) {
 // ---------------------------------------------------------------- chương
 export async function listChapters(storyId: string): Promise<Chapter[]> {
   const all = await (await db()).getAllFromIndex('chapters', 'byStory', storyId);
-  return all.sort((a, b) => a.idx - b.idx);
+  all.sort((a, b) => a.idx - b.idx);
+  await fixExtraNumbers(all);
+  return all;
+}
+
+/**
+ * Sửa dữ liệu cũ: chương không có số (lời cảm tạ, thông báo…) từng được gán số theo vị trí (idx + 1)
+ * nên trùng số với chương thật -> bản biên tập trên Drive bị lấy nhầm. Bỏ số của chương phụ
+ * và xoá bản biên tập của cả nhóm trùng để lấy/biên tập lại cho đúng.
+ */
+async function fixExtraNumbers(all: Chapter[]) {
+  const groups = new Map<string, Chapter[]>();
+  for (const c of all) if (c.number) groups.set(c.number, [...(groups.get(c.number) || []), c]);
+  const changed: Chapter[] = [];
+  let cleared = 0;
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const extra = g.filter((c) => c.number === String(c.idx + 1));
+    if (!extra.length || extra.length === g.length) continue;
+    for (const c of extra) c.number = '';
+    for (const c of g) {
+      if (c.edited) {
+        await deleteText(c.storyId, c.idx, 'edit');
+        cleared++;
+      }
+      c.edited = false;
+      changed.push(c);
+    }
+  }
+  if (!changed.length) return;
+  await putChapters(changed);
+  const st = cleared ? await getStory(changed[0].storyId) : undefined;
+  if (st) await putStory({ ...st, editedCount: Math.max(0, (st.editedCount || 0) - cleared) });
 }
 export async function getChapter(storyId: string, idx: number) {
   return (await db()).get('chapters', [storyId, idx]);

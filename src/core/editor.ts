@@ -27,9 +27,9 @@ function heading(story: Story, ch: Chapter): string {
 export async function findEdited(story: Story, ch: Chapter, log: Log = () => {}): Promise<string[] | null> {
   const local = await getText(story.id, ch.idx, 'edit');
   if (local && local.length) return local;
-  if (!remote.available()) return null;
+  if (!remote.available() || !driveNo(ch)) return null;
   try {
-    const r = await remote.getChapter(storyFolder(story), storyKey(story), ch.number || String(ch.idx + 1));
+    const r = await remote.getChapter(storyFolder(story), storyKey(story), driveNo(ch));
     if (r && r.text.trim()) {
       log(`☁ ${r.name}`);
       const lines = r.text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -42,6 +42,11 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
   return null;
 }
 
+/** Khoá chương trên Drive = số chương. Chương không có số (lời cảm tạ, thông báo…) không đồng bộ với Drive. */
+function driveNo(ch: Chapter) {
+  return ch.number;
+}
+
 export async function saveEdited(story: Story, ch: Chapter, lines: string[], upload: boolean, log: Log = () => {}) {
   const fixed = ensureHeading(lines, ch.number, story.lang === 'zh' ? ch.viTitle || ch.title : ch.title);
   await putText(story.id, ch.idx, 'edit', fixed);
@@ -52,9 +57,9 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
     await putChapters([ch]);
     await touchStory(story, { editedCount: (story.editedCount || 0) + 1 });
   }
-  if (upload && remote.available()) {
+  if (upload && remote.available() && driveNo(ch)) {
     try {
-      const r = await remote.putChapter(storyFolder(story), storyKey(story), ch.number || String(ch.idx + 1), ch.viTitle || ch.title, fixed.join('\n'));
+      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'));
       log(`☁ ↑ ${r.name}`);
     } catch (e) {
       log(`Drive ↑: ${(e as Error).message}`);
@@ -64,9 +69,11 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
 }
 
 /** Biên tập một chương (đủ quy trình). */
-export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken, log: Log, onProgress?: (p: number) => void): Promise<string[]> {
-  const found = await findEdited(story, ch, log);
-  if (found) return found;
+export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken, log: Log, onProgress?: (p: number) => void, force = false): Promise<string[]> {
+  if (!force) {
+    const found = await findEdited(story, ch, log);
+    if (found) return found;
+  }
   const cfg = appConfig.value;
   onProgress?.(0.05);
   const src = await ensureSource(story, ch);

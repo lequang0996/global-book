@@ -105,6 +105,8 @@ export const en: Record<keyof typeof vi, string> = {
   translateNow: 'Translate now',
   editing: 'Editing…',
   editText: 'Edit text',
+  reEditChapter: 'Re-edit this chapter',
+  reEditStarted: 'Re-editing this chapter with Gemini…',
   saved: 'Saved',
   loadFailed: 'Could not load chapter: {e}',
   needDict: 'Download the dictionaries to convert Chinese stories.',

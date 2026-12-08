@@ -109,6 +109,8 @@ export const vi = {
   translateNow: 'Dịch ngay',
   editing: 'Đang biên tập…',
   editText: 'Sửa văn bản',
+  reEditChapter: 'Biên tập lại chương này',
+  reEditStarted: 'Đang biên tập lại chương này bằng Gemini…',
   saved: 'Đã lưu',
   loadFailed: 'Không tải được chương: {e}',
   needDict: 'Cần tải từ điển để convert truyện tiếng Trung.',
