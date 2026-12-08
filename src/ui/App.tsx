@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Logo } from './icons';
 import { UnlockHost } from './Unlock';
+import { TtsMini } from './TtsMini';
 import { route, goTab, ConfirmHost, Toasts, ProgressRing } from './kit';
 import { Library, AddSheet, addOpen } from './Library';
 import { StoryPage } from './Story';
@@ -100,6 +101,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
         </nav>
       )}
       {!isReader && <JobPill />}
+      <TtsMini />
       <UpdateBar />
       {addOpen.value && <AddSheet />}
       {phase === 'lang' && (

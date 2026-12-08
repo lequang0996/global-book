@@ -3627,3 +3627,17 @@ input[type='range'] {
   margin-top: 1px;
   color: var(--accent);
 }
+.tts-bubble.global {
+  position: fixed;
+  z-index: 30;
+  bottom: calc(var(--tabbar-h) + var(--sab) + var(--banner-h) + 18px);
+}
+.tts-bubble.global.in-reader {
+  bottom: calc(var(--sab) + var(--banner-h) + 34%);
+}
+@media (min-width: 900px) {
+  .tts-bubble.global:not(.in-reader) {
+    left: calc(var(--sal) + 256px);
+    bottom: calc(var(--sab) + var(--banner-h) + 20px);
+  }
+}

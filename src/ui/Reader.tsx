@@ -19,6 +19,7 @@ import { appendLocal } from '../core/config';
 import { junkPatternFor, compileJunk } from '../core/postprocess';
 import { remote } from '../core/remote';
 import * as tts from '../core/tts';
+import { Ring } from './TtsMini';
 import { SUPPORT_EMAIL } from '../core/env';
 import type { Key } from '../i18n';
 
@@ -36,7 +37,13 @@ let pendingAutoPlay = false;
 export function Reader({ id, idx }: { id: string; idx: number }) {
   const [story, setStory] = useState<Story | null>(null);
   const [chs, setChs] = useState<Chapter[]>([]);
-  const [tab, setTab] = useState<Tab>(readingLang() === 'en' ? 'tr' : 'edit');
+  // đang nghe chính chương này (vd. TTS vừa tự sang chương, hoặc mở lại từ bong bóng) -> mở đúng chế độ xem đang đọc
+  const [tab, setTab] = useState<Tab>(() => {
+    const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
+    const [sid, sidx, stab] = k.split('|');
+    if (sid === id && Number(sidx) === idx && stab) return stab as Tab;
+    return readingLang() === 'en' ? 'tr' : 'edit';
+  });
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -83,7 +90,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       c.edit = await getText(story.id, ch.idx, 'edit');
       c.tr = await getText(story.id, ch.idx, 'tr:en');
       const want: Tab = readingLang() === 'en' ? 'tr' : c.edit ? 'edit' : 'convert';
-      setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
+      const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
+      const listeningHere = k.startsWith(`${story.id}|${ch.idx}|`);
+      // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
+      if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
       const src = await ensureSource(story, ch);
       c.raw = [sourceHeading(story, ch), ...src];
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
@@ -162,7 +172,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         const edit = await getText(id, idx, 'edit');
         const tr = await getText(id, idx, 'tr:en');
         setContent((c) => ({ ...c, edit, tr }));
-        if (d.kind === 'edit' && tab === 'convert' && readingLang() !== 'en') setTab('edit');
+        if (d.kind === 'edit' && tab === 'convert' && readingLang() !== 'en' && !tts.ttsSeg.value?.key.startsWith(`${id}|${idx}|`)) setTab('edit');
         const list = await listChapters(id);
         setChs(list);
       })();
@@ -183,13 +193,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     if (tts.ttsState.value === 'stopped') (setFollow(true), setTtsOff(false), setPlayer(false));
   }, [tts.ttsState.value]);
 
-  // dừng TTS khi rời màn hình đọc
-  useEffect(() => () => (rememberTts(), tts.stop()), []);
-  // đổi sang chế độ xem khác (Convert / Biên tập / Nguyên văn / Bản dịch) -> dừng đọc, ẩn bong bóng
-  useEffect(() => {
-    const k = tts.ttsSeg.value?.key;
-    if (tts.ttsState.value !== 'stopped' && k && k.startsWith(`${id}|${idx}|`) && !k.endsWith(`|${tab}`)) tts.stop();
-  }, [tab]);
+  // rời màn hình đọc: vẫn nghe tiếp (bong bóng hiện trên toàn app), chỉ dừng khi bấm ✕ ở bong bóng
 
   const lines: string[] = (() => {
     if (tab === 'raw') return content.raw || [];
@@ -222,9 +226,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const pos = chs.findIndex((c) => c.idx === from);
     const c = chs[pos + d];
     if (!c || !story) return null;
-    const ls = await chapterLines(story, c, tab);
+    // chương sau chưa biên tập -> đọc bản convert (key mang đúng chế độ xem để màn đọc mở theo)
+    const tb: Tab = tab === 'edit' && !(await getText(story.id, c.idx, 'edit'))?.length ? 'convert' : tab;
+    const ls = await chapterLines(story, c, tb);
     if (!ls.length) return null;
-    return { key: `${id}|${c.idx}|${tab}`, lines: ls, title: (story.lang === 'zh' ? c.viTitle || c.title : c.title) || storyTitle(story) };
+    return { key: `${id}|${c.idx}|${tb}`, lines: ls, title: (story.lang === 'zh' ? c.viTitle || c.title : c.title) || storyTitle(story) };
   };
 
   const startTts = (fromLine: number) => {
@@ -394,13 +400,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const openCfg = (p: CfgPane) => (setCfgPane(p), setSheet('config'));
   /** Bắt đầu nghe: tiếp tục từ câu đã tắt lần trước ở chương này, nếu không thì từ dòng đang thấy. */
   const listenHere = () => {
-    const at = resumeLine(id, idx);
+    const at = tts.resumeLine(id, idx);
     startTts(at !== null && at < lines.length ? at : firstVisibleLine());
   };
-  const stopTts = () => {
-    rememberTts();
-    tts.stop();
-  };
+  const stopTts = () => tts.close();
   const togglePlay = () => {
     if (ttsOnHere && ttsState === 'playing') tts.pause();
     else if (ttsOnHere && ttsState === 'paused') tts.resume();
@@ -811,16 +814,6 @@ function sleepLabel() {
 }
 
 /** Viền tiến độ quanh nút phát của bong bóng nghe. */
-function Ring({ p }: { p: number }) {
-  const r = 20;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg class="tb-ring" viewBox="0 0 44 44" aria-hidden="true">
-      <circle cx="22" cy="22" r={r} />
-      <circle cx="22" cy="22" r={r} class="on" stroke-dasharray={c} stroke-dashoffset={c * (1 - p)} />
-    </svg>
-  );
-}
 
 /** Nút phát hình bông (9 cánh) của trình nghe. */
 const WAVE = (() => {
@@ -993,27 +986,6 @@ function srcSpan(r: LineResult, start: number, end: number): string {
   const a = toSrc(start, false);
   const b = toSrc(end, true);
   return (b > a ? r.src.slice(a, b) : r.src).trim();
-}
-
-// ---------------------------------------------------------------- nhớ chỗ đang nghe (tắt rồi bật lại thì đọc tiếp)
-const RESUME_KEY = 'gb.ttsResume';
-function rememberTts() {
-  const seg = tts.ttsSeg.value;
-  if (!seg || tts.ttsState.value === 'stopped') return;
-  const [sid, sidx] = seg.key.split('|');
-  try {
-    localStorage.setItem(RESUME_KEY, JSON.stringify({ k: `${sid}|${sidx}`, line: seg.line }));
-  } catch {
-    /* bỏ qua */
-  }
-}
-function resumeLine(storyId: string, idx: number): number | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
-    return v && v.k === `${storyId}|${idx}` && typeof v.line === 'number' ? v.line : null;
-  } catch {
-    return null;
-  }
 }
 
 function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Story; src: string; initial: string; kind?: Kind; onClose: () => void; onSaved: () => void }) {

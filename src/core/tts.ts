@@ -244,3 +244,30 @@ export async function preview(text: string, language: 'vi' | 'en') {
     ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
   }).catch(() => {});
 }
+
+// ---------------------------------------------------------------- nhớ chỗ đang nghe (tắt rồi bật lại thì đọc tiếp)
+const RESUME_KEY = 'gb.ttsResume';
+/** Lưu câu đang đọc (storyId|idx + dòng). */
+export function remember() {
+  const seg = ttsSeg.value;
+  if (!seg || ttsState.value === 'stopped') return;
+  const [sid, sidx] = seg.key.split('|');
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ k: `${sid}|${sidx}`, line: seg.line }));
+  } catch {
+    /* bỏ qua */
+  }
+}
+export function resumeLine(storyId: string, idx: number): number | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+    return v && v.k === `${storyId}|${idx}` && typeof v.line === 'number' ? v.line : null;
+  } catch {
+    return null;
+  }
+}
+/** Nút tắt (✕) của bong bóng / trình phát: nhớ chỗ rồi dừng. */
+export function close() {
+  remember();
+  stop();
+}
