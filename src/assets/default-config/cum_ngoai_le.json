@@ -1,0 +1,882 @@
+[
+  {
+    "phrase": "Tao nhã",
+    "enabled": true
+  },
+  {
+    "phrase": "thanh Tao",
+    "enabled": true
+  },
+  {
+    "phrase": "Tao đàn",
+    "enabled": true
+  },
+  {
+    "phrase": "Tao nhân",
+    "enabled": true
+  },
+  {
+    "phrase": "Tao bao",
+    "enabled": true
+  },
+  {
+    "phrase": "Tao thủ",
+    "enabled": true
+  },
+  {
+    "phrase": "Tao tình",
+    "enabled": true
+  },
+  {
+    "phrase": "mở Mày mở mặt",
+    "enabled": true
+  },
+  {
+    "phrase": "Mở mặt mở Mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mặt dạn Mày dày",
+    "enabled": true
+  },
+  {
+    "phrase": "mặt dày Mày dạn",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày dày mặt dạn",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày dạn mặt dày",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày nhăn lại",
+    "enabled": true
+  },
+  {
+    "phrase": "nhăn Mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mắt đi Mày lại",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày lại mắt đi",
+    "enabled": true
+  },
+  {
+    "phrase": "mặt ủ Mày chau",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày chau mặt ủ",
+    "enabled": true
+  },
+  {
+    "phrase": "lông Mày",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày lông",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày ngài",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày trắng",
+    "enabled": true
+  },
+  {
+    "phrase": "Mày Lữ Dương",
+    "enabled": true
+  },
+  {
+    "phrase": "còn tao",
+    "enabled": true
+  },
+  {
+    "phrase": "cũng tao",
+    "enabled": true
+  },
+  {
+    "phrase": "hơn tao",
+    "enabled": true
+  },
+  {
+    "phrase": "là tao",
+    "enabled": true
+  },
+  {
+    "phrase": "quá tao",
+    "enabled": true
+  },
+  {
+    "phrase": "quả tao",
+    "enabled": true
+  },
+  {
+    "phrase": "rất tao",
+    "enabled": true
+  },
+  {
+    "phrase": "thật tao",
+    "enabled": true
+  },
+  {
+    "phrase": "vậy tao",
+    "enabled": true
+  },
+  {
+    "phrase": "cau mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chau mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chân mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chặt mày",
+    "enabled": true
+  },
+  {
+    "phrase": "cong mày",
+    "enabled": true
+  },
+  {
+    "phrase": "cuốn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "cái mày",
+    "enabled": true
+  },
+  {
+    "phrase": "dày mày",
+    "enabled": true
+  },
+  {
+    "phrase": "dạn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "dần mày",
+    "enabled": true
+  },
+  {
+    "phrase": "giương mày",
+    "enabled": true
+  },
+  {
+    "phrase": "giữa mày",
+    "enabled": true
+  },
+  {
+    "phrase": "hàng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "khuôn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "khóe mày",
+    "enabled": true
+  },
+  {
+    "phrase": "khướu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "kẻ mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mát mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mình mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mướn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mướt mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mắt mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mặt mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mở mày",
+    "enabled": true
+  },
+  {
+    "phrase": "ngưng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhíu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhướn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhướng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhẹ mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nở mày",
+    "enabled": true
+  },
+  {
+    "phrase": "rưới mày",
+    "enabled": true
+  },
+  {
+    "phrase": "sầu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "to mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tối mày",
+    "enabled": true
+  },
+  {
+    "phrase": "vuông mày",
+    "enabled": true
+  },
+  {
+    "phrase": "vành mày",
+    "enabled": true
+  },
+  {
+    "phrase": "xoan mày",
+    "enabled": true
+  },
+  {
+    "phrase": "xí mày",
+    "enabled": true
+  },
+  {
+    "phrase": "xương mày",
+    "enabled": true
+  },
+  {
+    "phrase": "ăn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "đôi mày",
+    "enabled": true
+  },
+  {
+    "phrase": "đảo mày",
+    "enabled": true
+  },
+  {
+    "phrase": "đấng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "ủ mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Lữ",
+    "enabled": true
+  },
+  {
+    "phrase": "mày cau",
+    "enabled": true
+  },
+  {
+    "phrase": "mày chau",
+    "enabled": true
+  },
+  {
+    "phrase": "mày chuột",
+    "enabled": true
+  },
+  {
+    "phrase": "mày của",
+    "enabled": true
+  },
+  {
+    "phrase": "mày dài",
+    "enabled": true
+  },
+  {
+    "phrase": "mày dày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày dạn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày kiếm",
+    "enabled": true
+  },
+  {
+    "phrase": "mày liễu",
+    "enabled": true
+  },
+  {
+    "phrase": "mày lại",
+    "enabled": true
+  },
+  {
+    "phrase": "mày mò",
+    "enabled": true
+  },
+  {
+    "phrase": "mày mắt",
+    "enabled": true
+  },
+  {
+    "phrase": "mày mở",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nhíu",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nhăn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nhướn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nhướng",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nhỏ",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nở",
+    "enabled": true
+  },
+  {
+    "phrase": "mày râu",
+    "enabled": true
+  },
+  {
+    "phrase": "mày rạng",
+    "enabled": true
+  },
+  {
+    "phrase": "mày rậm",
+    "enabled": true
+  },
+  {
+    "phrase": "mày rủ",
+    "enabled": true
+  },
+  {
+    "phrase": "mày thanh",
+    "enabled": true
+  },
+  {
+    "phrase": "mày tro",
+    "enabled": true
+  },
+  {
+    "phrase": "mày xẻo",
+    "enabled": true
+  },
+  {
+    "phrase": "mày ê",
+    "enabled": true
+  },
+  {
+    "phrase": "mày như kiếm",
+    "enabled": true
+  },
+  {
+    "phrase": "mày hổ",
+    "enabled": true
+  },
+  {
+    "phrase": "mày cao mắt",
+    "enabled": true
+  },
+  {
+    "phrase": "mày như núi",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Thẩm Lạc",
+    "enabled": true
+  },
+  {
+    "phrase": "day day tâm mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tanh tao",
+    "enabled": true
+  },
+  {
+    "phrase": "nghiêng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "dựng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhíu chặt hai mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mắt thấp mày",
+    "enabled": true
+  },
+  {
+    "phrase": "đuôi mày",
+    "enabled": true
+  },
+  {
+    "phrase": "rủ mày",
+    "enabled": true
+  },
+  {
+    "phrase": "trừng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhếch mày",
+    "enabled": true
+  },
+  {
+    "phrase": "trợn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tao ngộ",
+    "enabled": true
+  },
+  {
+    "phrase": "tao khí",
+    "enabled": true
+  },
+  {
+    "phrase": "tao thao tác",
+    "enabled": true
+  },
+  {
+    "phrase": "mảnh tao",
+    "enabled": true
+  },
+  {
+    "phrase": "thế tao",
+    "enabled": true
+  },
+  {
+    "phrase": "thân tao",
+    "enabled": true
+  },
+  {
+    "phrase": "muộn tao",
+    "enabled": true
+  },
+  {
+    "phrase": "tao tội",
+    "enabled": true
+  },
+  {
+    "phrase": "tao loạn",
+    "enabled": true
+  },
+  {
+    "phrase": "phong tao",
+    "enabled": true
+  },
+  {
+    "phrase": "tao động",
+    "enabled": true
+  },
+  {
+    "phrase": "tao đạp",
+    "enabled": true
+  },
+  {
+    "phrase": "tao nạn",
+    "enabled": true
+  },
+  {
+    "phrase": "tao ương",
+    "enabled": true
+  },
+  {
+    "phrase": "thảm tao",
+    "enabled": true
+  },
+  {
+    "phrase": "tao phùng",
+    "enabled": true
+  },
+  {
+    "phrase": "loạn thất bát tao",
+    "enabled": true
+  },
+  {
+    "phrase": "loạn tao tao",
+    "enabled": true
+  },
+  {
+    "phrase": "tao lời nói",
+    "enabled": true
+  },
+  {
+    "phrase": "tao đệ tử",
+    "enabled": true
+  },
+  {
+    "phrase": "mày như",
+    "enabled": true
+  },
+  {
+    "phrase": "tao ngươi",
+    "enabled": true
+  },
+  {
+    "phrase": "mày bay mắt múa",
+    "enabled": true
+  },
+  {
+    "phrase": "khung mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tô mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Viên Thần Dương",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Hồ Tường",
+    "enabled": true
+  },
+  {
+    "phrase": "mày ông nhướng",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Tô Thần",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Tề Du",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Thái Huyền",
+    "enabled": true
+  },
+  {
+    "phrase": "mày thiện mắt",
+    "enabled": true
+  },
+  {
+    "phrase": "rướn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nhước mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chú mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chúng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tâm mày",
+    "enabled": true
+  },
+  {
+    "phrase": "râu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "hắn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "liền mày cũng",
+    "enabled": true
+  },
+  {
+    "phrase": "loạn thất tao tám",
+    "enabled": true
+  },
+  {
+    "phrase": "ta tao",
+    "enabled": true
+  },
+  {
+    "phrase": "biến tao",
+    "enabled": true
+  },
+  {
+    "phrase": "tao thối",
+    "enabled": true
+  },
+  {
+    "phrase": "phát tao",
+    "enabled": true
+  },
+  {
+    "phrase": "mày hớn hở",
+    "enabled": true
+  },
+  {
+    "phrase": "cúi mày",
+    "enabled": true
+  },
+  {
+    "phrase": "tao tai",
+    "enabled": true
+  },
+  {
+    "phrase": "đầu mày cuối mắt",
+    "enabled": true
+  },
+  {
+    "phrase": "mày mảnh",
+    "enabled": true
+  },
+  {
+    "phrase": "mày cao nhạt quét",
+    "enabled": true
+  },
+  {
+    "phrase": "tao bức",
+    "enabled": true
+  },
+  {
+    "phrase": "mày nguyên hàm",
+    "enabled": true
+  },
+  {
+    "phrase": "tao lãng",
+    "enabled": true
+  },
+  {
+    "phrase": "tao mị",
+    "enabled": true
+  },
+  {
+    "phrase": "nhất tao",
+    "enabled": true
+  },
+  {
+    "phrase": "giãn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "chiu mày",
+    "enabled": true
+  },
+  {
+    "phrase": "sơn tao",
+    "enabled": true
+  },
+  {
+    "phrase": "mày khẽ nhíu",
+    "enabled": true
+  },
+  {
+    "phrase": "mày hơi nhíu",
+    "enabled": true
+  },
+  {
+    "phrase": "trắng mày bạc",
+    "enabled": true
+  },
+  {
+    "phrase": "dựng thẳng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "phượng mày tằm",
+    "enabled": true
+  },
+  {
+    "phrase": "mày tiểu sơn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày loa tử",
+    "enabled": true
+  },
+  {
+    "phrase": "dãn mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Từ Phượng Niên",
+    "enabled": true
+  },
+  {
+    "phrase": "mày đi nhãn lại",
+    "enabled": true
+  },
+  {
+    "phrase": "mắt chuột mày",
+    "enabled": true
+  },
+  {
+    "phrase": "cháy mày",
+    "enabled": true
+  },
+  {
+    "phrase": "vẽ mày",
+    "enabled": true
+  },
+  {
+    "phrase": "sưng mặt sưng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày mỹ nhân",
+    "enabled": true
+  },
+  {
+    "phrase": "mày xám mặt",
+    "enabled": true
+  },
+  {
+    "phrase": "mày dãn",
+    "enabled": true
+  },
+  {
+    "phrase": "sưng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày chóng mặt",
+    "enabled": true
+  },
+  {
+    "phrase": "tóc trắng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Úc Loan Đao",
+    "enabled": true
+  },
+  {
+    "phrase": "Mao Thư Lãng mày",
+    "enabled": true
+  },
+  {
+    "phrase": "ngang mày",
+    "enabled": true
+  },
+  {
+    "phrase": "Bắc Lương mày",
+    "enabled": true
+  },
+  {
+    "phrase": "Chu Tao",
+    "enabled": true
+  },
+  {
+    "phrase": "mày ủ mặt ê",
+    "enabled": true
+  },
+  {
+    "phrase": "xám mày xịt mặt",
+    "enabled": true
+  },
+  {
+    "phrase": "mày cong như",
+    "enabled": true
+  },
+  {
+    "phrase": "mày hắn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày bà khẽ",
+    "enabled": true
+  },
+  {
+    "phrase": "mày còn giãn",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Triệu Diệu",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Lâm Trường Phong",
+    "enabled": true
+  },
+  {
+    "phrase": "mày Thiên Huyền",
+    "enabled": true
+  },
+  {
+    "phrase": "mày tặc mắt",
+    "enabled": true
+  },
+  {
+    "phrase": "Tú mày",
+    "enabled": true
+  },
+  {
+    "phrase": "nheo mày",
+    "enabled": true
+  },
+  {
+    "phrase": "giật mày",
+    "enabled": true
+  },
+  {
+    "phrase": "thấp mày",
+    "enabled": true
+  }
+]

@@ -1,0 +1,132 @@
+name: Build Android release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GB_PROXY_URL: ${{ secrets.GB_PROXY_URL }}
+      GB_PROXY_TOKEN: ${{ secrets.GB_PROXY_TOKEN }}
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            {
+              echo "GB_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "GB_KEY_ALIAS=$KEY_ALIAS"
+              echo "GB_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_BASE64 chưa được cấu hình: dùng keystore tạm, KHÔNG tải bản này lên Google Play."
+            TMP_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore "$KS" -alias temp -keyalg RSA -keysize 2048 -validity 365 \
+              -storepass "$TMP_PASS" -keypass "$TMP_PASS" -dname "CN=Temporary, O=FWs" >/dev/null
+            {
+              echo "GB_KEYSTORE_PASSWORD=$TMP_PASS"
+              echo "GB_KEY_ALIAS=temp"
+              echo "GB_KEY_PASSWORD=$TMP_PASS"
+            } >> "$GITHUB_ENV"
+          fi
+          echo "GB_KEYSTORE_FILE=$KS" >> "$GITHUB_ENV"
+
+      - name: Seal proxy address
+        run: node scripts/seal.mjs
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # ---------- APK: quảng cáo TEST ----------
+      - name: Build web (test ads)
+        env:
+          VITE_ADS_TEST: '1'
+          VITE_APP_VERSION: ${{ env.VERSION_NAME }}
+        run: npx vite build
+
+      - name: Sync + assemble APK
+        run: |
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease \
+            -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
+            -PadmobAppId=ca-app-pub-3940256099942544~3347511713
+          mkdir -p ../out/apk
+          cp app/build/outputs/apk/release/*.apk ../out/apk/globalbook-$VERSION_NAME-test-ads.apk
+
+      # ---------- AAB: quảng cáo THẬT ----------
+      - name: Build web (real ads)
+        env:
+          VITE_ADS_TEST: '0'
+          VITE_ADMOB_BANNER: ${{ secrets.ADMOB_BANNER }}
+          VITE_ADMOB_APP_OPEN: ${{ secrets.ADMOB_APP_OPEN }}
+          VITE_ADMOB_REWARDED: ${{ secrets.ADMOB_REWARDED }}
+          VITE_APP_VERSION: ${{ env.VERSION_NAME }}
+        run: npx vite build
+
+      - name: Sync + bundle AAB
+        env:
+          ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+        run: |
+          if [ -z "$ADMOB_APP_ID" ]; then echo "::error::Thiếu secret ADMOB_APP_ID"; exit 1; fi
+          npx cap sync android
+          cd android
+          ./gradlew --no-daemon bundleRelease \
+            -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
+            -PadmobAppId="$ADMOB_APP_ID"
+          mkdir -p ../out/aab
+          cp app/build/outputs/bundle/release/*.aab ../out/aab/globalbook-$VERSION_NAME.aab
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: globalbook-release-aab
+          path: out/aab/*.aab
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: globalbook-release-apk
+          path: out/apk/*.apk
+          if-no-files-found: error
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" .env.production.local

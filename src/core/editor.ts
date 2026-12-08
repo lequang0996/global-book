@@ -1,0 +1,173 @@
+/**
+ * Quy trình biên tập một chương:
+ *  1. Đã có bản biên tập trên máy -> dùng luôn.
+ *  2. Đã có trên Drive (thư mục Translated/<truyện>/) -> tải về, lưu trên máy.
+ *  3. Chưa có: nguyên văn -> xoá rác -> convert (truyện Trung) -> Gemini biên tập
+ *     -> cụm từ thay thế + cụm ngoại lệ + viết hoa đầu câu
+ *     -> Gemini kiểm tra câu sót tiếng Anh/Trung, dịch lại, thêm chữ Hán mới vào "cụm từ thay thế"
+ *     -> chuẩn hoá dòng đầu "Chương X: Tiêu đề" -> lưu trên máy -> tải lên Drive.
+ * Đọc bằng ngôn ngữ khác tiếng Việt: lấy bản tiếng Việt ở trên rồi Gemini dịch sang ngôn ngữ đó,
+ * bản dịch chỉ lưu trên máy người dùng.
+ */
+import { appConfig, appendLocal, type ReplaceEntry } from './config';
+import { getText, putText, putChapters, listNames, type Chapter, type Story } from './db';
+import { convertChapter, ensureSource, touchStory } from './library';
+import { PostProcessor, JunkCleaner, capitalizeSentences } from './postprocess';
+import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
+import { remote, storyFolder, storyKey } from './remote';
+import { ensureHeading, normalizeHeading, formatHeading } from './text';
+
+export type Log = (m: string) => void;
+
+function heading(story: Story, ch: Chapter): string {
+  return formatHeading(ch.number, story.lang === 'zh' ? ch.viTitle || ch.title : ch.title);
+}
+
+/** Lấy bản biên tập có sẵn (máy -> Drive). Không gọi Gemini. */
+export async function findEdited(story: Story, ch: Chapter, log: Log = () => {}): Promise<string[] | null> {
+  const local = await getText(story.id, ch.idx, 'edit');
+  if (local && local.length) return local;
+  if (!remote.available()) return null;
+  try {
+    const r = await remote.getChapter(storyFolder(story), storyKey(story), ch.number || String(ch.idx + 1));
+    if (r && r.text.trim()) {
+      log(`☁ ${r.name}`);
+      const lines = r.text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+      await saveEdited(story, ch, lines, false);
+      return lines;
+    }
+  } catch (e) {
+    log(`Drive: ${(e as Error).message}`);
+  }
+  return null;
+}
+
+export async function saveEdited(story: Story, ch: Chapter, lines: string[], upload: boolean, log: Log = () => {}) {
+  const fixed = ensureHeading(lines, ch.number, story.lang === 'zh' ? ch.viTitle || ch.title : ch.title);
+  await putText(story.id, ch.idx, 'edit', fixed);
+  // bản dịch ngôn ngữ khác của chương này không còn khớp -> xoá để dịch lại
+  if (!ch.edited) {
+    ch.edited = true;
+    ch.error = '';
+    await putChapters([ch]);
+    await touchStory(story, { editedCount: (story.editedCount || 0) + 1 });
+  }
+  if (upload && remote.available()) {
+    try {
+      const r = await remote.putChapter(storyFolder(story), storyKey(story), ch.number || String(ch.idx + 1), ch.viTitle || ch.title, fixed.join('\n'));
+      log(`☁ ↑ ${r.name}`);
+    } catch (e) {
+      log(`Drive ↑: ${(e as Error).message}`);
+    }
+  }
+  return fixed;
+}
+
+/** Biên tập một chương (đủ quy trình). */
+export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken, log: Log, onProgress?: (p: number) => void): Promise<string[]> {
+  const found = await findEdited(story, ch, log);
+  if (found) return found;
+  const cfg = appConfig.value;
+  onProgress?.(0.05);
+  await ensureSource(story, ch);
+  let lines: string[];
+  if (story.lang === 'zh') {
+    log('Convert…');
+    lines = (await convertChapter(story, ch)).map((r) => r.text);
+  } else {
+    const body = new JunkCleaner(cfg).apply((await getText(story.id, ch.idx, 'src')) || []);
+    lines = [heading(story, ch), ...body];
+  }
+  if (!lines.some((l) => l.trim())) throw new Error('EMPTY_CHAPTER');
+  onProgress?.(0.15);
+  log(`Gemini ✎ ${lines.length}`);
+  const pp = new PostProcessor(cfg);
+  // áp cụm thay thế trước khi gửi (giảm lỗi xưng hô), rồi áp lại sau khi biên tập
+  const pre = pp.applyLines(lines);
+  let edited = await processLines(cfg.prompt, pre, {
+    cancel,
+    log,
+    onProgress: (d, t) => onProgress?.(0.15 + 0.65 * (d / t)),
+  });
+  edited = pp.applyLines(edited);
+  onProgress?.(0.82);
+  edited = await fixLeftovers(edited, cancel, log);
+  edited[0] = normalizeHeading(edited[0], ch.number);
+  onProgress?.(0.95);
+  const fixed = await saveEdited(story, ch, edited, true, log);
+  onProgress?.(1);
+  return fixed;
+}
+
+/** Bước kiểm tra: còn câu tiếng Anh / chữ Hán -> Gemini dịch lại; chữ Hán mới -> thêm vào cụm từ thay thế. */
+export async function fixLeftovers(lines: string[], cancel: CancelToken, log: Log): Promise<string[]> {
+  const bad = lines.map((l, i) => (leftoverKind(l) ? i : -1)).filter((i) => i >= 0);
+  if (!bad.length) return lines;
+  log(`Check: ${bad.length}`);
+  const out = [...lines];
+  try {
+    const raw = await generate(CHECK_PROMPT, JSON.stringify({ lines: bad.map((i) => lines[i]) }), {
+      json: true,
+      cancel,
+      log,
+      validate: (o) => {
+        try {
+          const j = JSON.parse(o);
+          return Array.isArray(j.lines) && j.lines.length === bad.length ? null : 'bad json';
+        } catch {
+          return 'bad json';
+        }
+      },
+    });
+    const j = JSON.parse(raw) as { lines: string[]; terms?: { han: string; vi: string }[] };
+    const pp = new PostProcessor(appConfig.value);
+    bad.forEach((i, k) => {
+      const t = String(j.lines[k] || '').trim();
+      if (t) out[i] = capitalizeSentences(pp.apply(t));
+    });
+    const terms = (j.terms || []).filter((t) => t && /[㐀-鿿]/.test(t.han || '') && t.vi && !/[㐀-鿿]/.test(t.vi));
+    if (terms.length) {
+      const entries: ReplaceEntry[] = terms.map((t) => ({ kind: 'han_catchall', han: t.han.trim(), replace: t.vi.trim(), enabled: true }));
+      await appendLocal('tu_cum_thay_the.json', entries);
+      if (remote.available()) {
+        remote.configAppend('tu_cum_thay_the.json', entries).catch((e) => log(`Drive cfg: ${e.message}`));
+      }
+      log(`+${entries.length} 汉→vi`);
+    }
+  } catch (e) {
+    if ((e as any).code === 'cancel') throw e;
+    log(`Check: ${(e as Error).message}`);
+  }
+  return out;
+}
+
+/** Bản dịch để đọc bằng ngôn ngữ khác tiếng Việt (chỉ lưu trên máy). */
+export async function translateChapter(
+  story: Story,
+  ch: Chapter,
+  lang: 'en',
+  cancel: CancelToken,
+  log: Log,
+  onProgress?: (p: number) => void,
+): Promise<string[]> {
+  const kind = `tr:${lang}` as const;
+  const have = await getText(story.id, ch.idx, kind);
+  if (have && have.length) return have;
+  const vi = (await findEdited(story, ch, log)) || (await editChapter(story, ch, cancel, log, (p) => onProgress?.(p * 0.5)));
+  const names = await listNames(story.id);
+  const glossary = names
+    .filter((n) => n.vi && n.pinyin)
+    .slice(0, 300)
+    .map((n) => `${n.vi} = ${n.pinyin}`)
+    .join('\n');
+  log(`Gemini → ${lang.toUpperCase()}`);
+  const out = await processLines(translatePrompt(lang, glossary), vi, {
+    cancel,
+    log,
+    onProgress: (d, t) => onProgress?.(0.5 + 0.5 * (d / t)),
+  });
+  out[0] = out[0].replace(/^Chương\s*(\d+)\s*[:：]?\s*/i, 'Chapter $1: ').replace(/:\s*$/, '');
+  await putText(story.id, ch.idx, kind, out);
+  onProgress?.(1);
+  return out;
+}

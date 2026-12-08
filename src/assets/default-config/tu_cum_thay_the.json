@@ -1,0 +1,4563 @@
+[
+  {
+    "kind": "word",
+    "find": "tao tội",
+    "replace": "vất vả",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao khí",
+    "replace": "ẻo lả",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao thao tác",
+    "replace": "thao tác",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao loạn",
+    "replace": "loạn lạc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao động",
+    "replace": "náo động",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao đạp",
+    "replace": "giày vò",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao nạn",
+    "replace": "gặp nạn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao ương",
+    "replace": "tai ương",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao phùng",
+    "replace": "gặp gỡ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "loạn thất bát tao",
+    "replace": "lộn xộn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "loạn tao tao",
+    "replace": "lộn xộn",
+    "enabled": true
+  },
+  {
+    "kind": "pronoun",
+    "find": "tao",
+    "replace": "ta",
+    "enabled": true
+  },
+  {
+    "kind": "pronoun",
+    "find": "mày",
+    "replace": "ngươi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "but now",
+    "replace": "nhưng bây giờ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "but",
+    "replace": "nhưng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tử存vong",
+    "replace": "tử tồn vong",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "trong场",
+    "replace": "trong tràng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "改 phong",
+    "replace": "sắc phong",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "on the road",
+    "replace": "trên đường",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Trong頭",
+    "replace": "Trong đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phong驰điện xế",
+    "replace": "phong trì điện xế",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phong hoa chính m茂",
+    "replace": "thời kỳ thanh xuân rực rỡ nhất",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phong韻",
+    "replace": "phong vận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "on",
+    "replace": "trên",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "with",
+    "replace": "với",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "all",
+    "replace": "tất cả",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "）",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "（",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "《",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "》",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "「",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "」",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "〈",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "〉",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "『",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "』",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "【",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "】",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "〔",
+    "replace": "(",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "〕",
+    "replace": ")",
+    "enabled": true
+  },
+  {
+    "kind": "bracket",
+    "find": "〃",
+    "replace": "\"",
+    "enabled": true
+  },
+  {
+    "kind": "han_fix",
+    "han": "惑",
+    "replace": "nghi hoặc",
+    "enabled": true,
+    "prefix": "[Nn]ghi"
+  },
+  {
+    "kind": "han_fix",
+    "han": "程",
+    "replace": "cố ý",
+    "enabled": true,
+    "prefix": "[Cc]huyên"
+  },
+  {
+    "kind": "han_fix",
+    "han": "慶",
+    "replace": "hỷ",
+    "enabled": true,
+    "prefix": "[Hh]ỷ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "套",
+    "replace": "khách sáo",
+    "enabled": true,
+    "prefix": "[Kk]hách"
+  },
+  {
+    "kind": "han_fix",
+    "han": "必",
+    "replace": "hà tất",
+    "enabled": true,
+    "prefix": "[Hh]à"
+  },
+  {
+    "kind": "han_fix",
+    "han": "藏",
+    "replace": "trân tàng",
+    "enabled": true,
+    "prefix": "[Tt]rân"
+  },
+  {
+    "kind": "han_fix",
+    "han": "轟",
+    "replace": "chưởng oanh",
+    "enabled": true,
+    "prefix": "[Cc]hưởng"
+  },
+  {
+    "kind": "han_fix",
+    "han": "矩",
+    "replace": "quy củ",
+    "enabled": true,
+    "prefix": "[Qq]uy"
+  },
+  {
+    "kind": "han_fix",
+    "han": "視",
+    "replace": "đáp ứng",
+    "enabled": true,
+    "prefix": "[Đđ]ối"
+  },
+  {
+    "kind": "han_fix",
+    "han": "声",
+    "replace": "tâm thanh",
+    "enabled": true,
+    "prefix": "[Tt]âm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "概",
+    "replace": "đại khái",
+    "enabled": true,
+    "prefix": "[Đđ]ại"
+  },
+  {
+    "kind": "han_fix",
+    "han": "知",
+    "replace": "vô tri",
+    "enabled": true,
+    "prefix": "[Vv]ô"
+  },
+  {
+    "kind": "han_fix",
+    "han": "堂",
+    "replace": "hậu đường",
+    "enabled": true,
+    "prefix": "[Hh]ậu"
+  },
+  {
+    "kind": "han_fix",
+    "han": "相",
+    "replace": "chân tướng",
+    "enabled": true,
+    "prefix": "[Cc]hân"
+  },
+  {
+    "kind": "han_fix",
+    "han": "言",
+    "replace": "tự ngôn",
+    "enabled": true,
+    "prefix": "[Tt]ự"
+  },
+  {
+    "kind": "han_fix",
+    "han": "底",
+    "replace": "nền tảng",
+    "enabled": true,
+    "prefix": "[Nn]ội"
+  },
+  {
+    "kind": "han_fix",
+    "han": "信",
+    "replace": "lại",
+    "enabled": true,
+    "prefix": "[Ll]ại"
+  },
+  {
+    "kind": "han_fix",
+    "han": "缝",
+    "replace": "vô phùng",
+    "enabled": true,
+    "prefix": "[Vv]ô"
+  },
+  {
+    "kind": "han_fix",
+    "han": "鼓",
+    "replace": "kỳ cổ",
+    "enabled": true,
+    "prefix": "[Kk]ỳ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "場",
+    "replace": "làm ngay",
+    "enabled": true,
+    "prefix": "[Ll]àm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "相",
+    "replace": "thực tình",
+    "enabled": true,
+    "prefix": "[Tt]hực"
+  },
+  {
+    "kind": "han_fix",
+    "han": "比",
+    "replace": "tốt hơn",
+    "enabled": true,
+    "prefix": "[Tt]ốt"
+  },
+  {
+    "kind": "han_fix",
+    "han": "得",
+    "replace": "hiếm có",
+    "enabled": true,
+    "prefix": "[Kk]hó"
+  },
+  {
+    "kind": "han_fix",
+    "han": "息",
+    "replace": "sinh khí",
+    "enabled": true,
+    "prefix": "[Ss]inh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "縫",
+    "replace": "vô phùng",
+    "enabled": true,
+    "prefix": "[Vv]ô"
+  },
+  {
+    "kind": "han_fix",
+    "han": "寸",
+    "replace": "phương thốn",
+    "enabled": true,
+    "prefix": "[Pp]hương"
+  },
+  {
+    "kind": "han_fix",
+    "han": "俗",
+    "replace": "thông tục",
+    "enabled": true,
+    "prefix": "[Tt]hông"
+  },
+  {
+    "kind": "han_fix",
+    "han": "雅",
+    "replace": "đại nhã",
+    "enabled": true,
+    "prefix": "[Đđ]ại"
+  },
+  {
+    "kind": "han_fix",
+    "han": "潮",
+    "replace": "tâm trào",
+    "enabled": true,
+    "prefix": "[Tt]âm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "定力",
+    "replace": "chút định lực",
+    "enabled": true,
+    "prefix": "[Cc]hút"
+  },
+  {
+    "kind": "han_fix",
+    "han": "顧",
+    "replace": "tự mình",
+    "enabled": true,
+    "prefix": "[Tt]ự"
+  },
+  {
+    "kind": "han_fix",
+    "han": "見",
+    "replace": "tiếp kiến",
+    "enabled": true,
+    "prefix": "[Tt]iếp"
+  },
+  {
+    "kind": "han_fix",
+    "han": "不可",
+    "replace": "công bất khả",
+    "enabled": true,
+    "prefix": "[Cc]ông"
+  },
+  {
+    "kind": "han_fix",
+    "han": "候",
+    "replace": "lặng lẽ",
+    "enabled": true,
+    "prefix": "[Tt]ĩnh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "惑",
+    "replace": "mê hoặc",
+    "enabled": true,
+    "prefix": "[Mm]ê"
+  },
+  {
+    "kind": "han_fix",
+    "han": "离子tán",
+    "replace": "thê ly tử tán",
+    "enabled": true,
+    "prefix": "[Tt]hê"
+  },
+  {
+    "kind": "han_fix",
+    "han": "态",
+    "replace": "tâm thái",
+    "enabled": true,
+    "prefix": "[Tt]âm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "情",
+    "replace": "thực tình",
+    "enabled": true,
+    "prefix": "[Tt]hực"
+  },
+  {
+    "kind": "han_fix",
+    "han": "竹",
+    "replace": "thành thúc",
+    "enabled": true,
+    "prefix": "[Tt]hành"
+  },
+  {
+    "kind": "han_fix",
+    "han": "狂",
+    "replace": "nhân cuồng",
+    "enabled": true,
+    "prefix": "[Nn]hân"
+  },
+  {
+    "kind": "han_fix",
+    "han": "策",
+    "replace": "thúc thủ vô sách",
+    "enabled": true,
+    "prefix": "[Bb]ó\\s+tay\\s+vô"
+  },
+  {
+    "kind": "han_fix",
+    "han": "自语",
+    "replace": "lẩm bẩm một mình",
+    "enabled": true,
+    "prefix": "[Tt]ự\\s+ngôn"
+  },
+  {
+    "kind": "han_fix",
+    "han": "堡",
+    "replace": "cổ bảo",
+    "enabled": true,
+    "prefix": "[Cc]ổ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "脑洞",
+    "replace": "có não bổ",
+    "enabled": true,
+    "prefix": "[Cc]ó"
+  },
+  {
+    "kind": "han_fix",
+    "han": "脑怪",
+    "replace": "nghiệm quái não",
+    "enabled": true,
+    "prefix": "[Nn]ghiệm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "往",
+    "replace": "độc vãng",
+    "enabled": true,
+    "prefix": "[Đđ]ộc"
+  },
+  {
+    "kind": "han_fix",
+    "han": "航",
+    "replace": "đường bay",
+    "enabled": true,
+    "prefix": "[Đđ]ường"
+  },
+  {
+    "kind": "han_fix",
+    "han": "破",
+    "replace": "cắt rách",
+    "enabled": true,
+    "prefix": "[Cc]ắt"
+  },
+  {
+    "kind": "han_fix",
+    "han": "通",
+    "replace": "thông",
+    "enabled": true,
+    "prefix": "[Đđ]ường"
+  },
+  {
+    "kind": "han_fix",
+    "han": "成",
+    "replace": "nhựa thành",
+    "enabled": true,
+    "prefix": "[Nn]hựa"
+  },
+  {
+    "kind": "han_fix",
+    "han": "官",
+    "replace": "thần quan",
+    "enabled": true,
+    "prefix": "[Tt]hần"
+  },
+  {
+    "kind": "han_fix",
+    "han": "怒ái",
+    "replace": "hỉ nộ ái",
+    "enabled": true,
+    "prefix": "[Hh]ỉ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "所không",
+    "replace": "không gì không",
+    "enabled": true,
+    "prefix": "[Vv]ô"
+  },
+  {
+    "kind": "han_fix",
+    "han": "異",
+    "replace": "khác thường",
+    "enabled": true,
+    "prefix": "[Đđ]ặc"
+  },
+  {
+    "kind": "han_fix",
+    "han": "衝",
+    "replace": "điểm yếu",
+    "enabled": true,
+    "prefix": "[Yy]ếu"
+  },
+  {
+    "kind": "han_fix",
+    "han": "芒",
+    "replace": "ánh sáng",
+    "enabled": true,
+    "prefix": "[Qq]uang"
+  },
+  {
+    "kind": "han_fix",
+    "han": "栖",
+    "replace": "thủy sinh",
+    "enabled": true,
+    "prefix": "[Tt]hủy"
+  },
+  {
+    "kind": "han_fix",
+    "han": "途",
+    "replace": "kỳ đồ",
+    "enabled": true,
+    "prefix": "[Kk]ỳ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "紳sĩ",
+    "replace": "đám thân sĩ",
+    "enabled": true,
+    "prefix": "[Đđ]ám"
+  },
+  {
+    "kind": "han_fix",
+    "han": "与其",
+    "replace": "mắt",
+    "enabled": true,
+    "prefix": "[Mm]ắt"
+  },
+  {
+    "kind": "han_fix",
+    "han": "顾\\s+tự",
+    "replace": "thao thao",
+    "enabled": true,
+    "prefix": "[Tt]ự"
+  },
+  {
+    "kind": "han_fix",
+    "han": "况",
+    "replace": "tình huống",
+    "enabled": true,
+    "prefix": "[Tt]hịnh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "吧",
+    "replace": "cuồng hơn",
+    "enabled": true,
+    "prefix": "[Cc]uồng"
+  },
+  {
+    "kind": "han_fix",
+    "han": "態",
+    "replace": "tư thái",
+    "enabled": true,
+    "prefix": "[Tt]ư"
+  },
+  {
+    "kind": "han_fix",
+    "han": "葩",
+    "replace": "quái dị",
+    "enabled": true,
+    "prefix": "[Kk]ỳ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "传",
+    "replace": "giết vang",
+    "enabled": true,
+    "prefix": "[Gg]iết"
+  },
+  {
+    "kind": "han_fix",
+    "han": "判",
+    "replace": "thẩm phán",
+    "enabled": true,
+    "prefix": "[Tt]hẩm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "荡",
+    "replace": "biến động",
+    "enabled": true,
+    "prefix": "[Đđ]ộng"
+  },
+  {
+    "kind": "han_fix",
+    "han": "轄",
+    "replace": "quản lý",
+    "enabled": true,
+    "prefix": "[Qq]uản"
+  },
+  {
+    "kind": "han_fix",
+    "han": "常",
+    "replace": "đời thường",
+    "enabled": true,
+    "prefix": "[Gg]ia"
+  },
+  {
+    "kind": "han_fix",
+    "han": "厚",
+    "replace": "hiền lành",
+    "enabled": true,
+    "prefix": "[Tt]rung"
+  },
+  {
+    "kind": "han_fix",
+    "han": "述",
+    "replace": "trình bày",
+    "enabled": true,
+    "prefix": "[Ll]uận"
+  },
+  {
+    "kind": "han_fix",
+    "han": "弈",
+    "replace": "so tài",
+    "enabled": true,
+    "prefix": "[Đđ]ối"
+  },
+  {
+    "kind": "han_fix",
+    "han": "遭",
+    "replace": "công tao",
+    "enabled": true,
+    "prefix": "[Cc]ông"
+  },
+  {
+    "kind": "han_fix",
+    "han": "束",
+    "replace": "quản thúc",
+    "enabled": true,
+    "prefix": "[Qq]uản"
+  },
+  {
+    "kind": "han_fix",
+    "han": "顾",
+    "replace": "tự mình",
+    "enabled": true,
+    "prefix": "[Tt]ự"
+  },
+  {
+    "kind": "han_fix",
+    "han": "飛yên",
+    "replace": "hôi phi yên",
+    "enabled": true,
+    "prefix": "[Hh]ôi"
+  },
+  {
+    "kind": "han_fix",
+    "han": "晃",
+    "replace": "hư chiêu",
+    "enabled": true,
+    "prefix": "[Hh]ư"
+  },
+  {
+    "kind": "han_fix",
+    "han": "躁",
+    "replace": "cuồng loạn",
+    "enabled": true,
+    "prefix": "[Cc]uồng"
+  },
+  {
+    "kind": "han_fix",
+    "han": "意",
+    "replace": "quyết tâm",
+    "enabled": true,
+    "prefix": "[Qq]uyết"
+  },
+  {
+    "kind": "han_fix",
+    "han": "況",
+    "replace": "quy mô hoành tráng",
+    "enabled": true,
+    "prefix": "[Tt]hịnh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "群",
+    "replace": "tộc quần",
+    "enabled": true,
+    "prefix": "[Tt]ộc"
+  },
+  {
+    "kind": "han_fix",
+    "han": "射",
+    "replace": "phát xạ",
+    "enabled": true,
+    "prefix": "[Pp]hát"
+  },
+  {
+    "kind": "han_fix",
+    "han": "韵",
+    "replace": "phong vận",
+    "enabled": true,
+    "prefix": "[Pp]hong"
+  },
+  {
+    "kind": "han_fix",
+    "han": "飞phách",
+    "replace": "hồn bay phách",
+    "enabled": true,
+    "prefix": "[Hh]ồn"
+  },
+  {
+    "kind": "han_fix",
+    "han": "幅",
+    "replace": "đại phúc",
+    "enabled": true,
+    "prefix": "[Đđ]ại"
+  },
+  {
+    "kind": "han_fix",
+    "han": "凡",
+    "replace": "bất thành",
+    "enabled": true,
+    "prefix": "[Bb]ất"
+  },
+  {
+    "kind": "han_fix",
+    "han": "族",
+    "replace": "tộc",
+    "enabled": true,
+    "prefix": "[Tt]"
+  },
+  {
+    "kind": "han_fix",
+    "han": "園",
+    "replace": "gia viên",
+    "enabled": true,
+    "prefix": "[Gg]ia"
+  },
+  {
+    "kind": "han_fix",
+    "han": "姿",
+    "replace": "hiên ngang",
+    "enabled": true,
+    "prefix": "[Aa]nh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "官",
+    "replace": "thanh quan",
+    "enabled": true,
+    "prefix": "[Tt]hanh"
+  },
+  {
+    "kind": "han_fix",
+    "han": "着",
+    "replace": "chấp niệm",
+    "enabled": true,
+    "prefix": "[Cc]hấp"
+  },
+  {
+    "kind": "han_fix",
+    "han": "命",
+    "replace": "bảo mệnh",
+    "enabled": true,
+    "prefix": "[Bb]ảo"
+  },
+  {
+    "kind": "han_fix",
+    "han": "衍",
+    "replace": "phát triển",
+    "enabled": true,
+    "prefix": "[Pp]hồn"
+  },
+  {
+    "kind": "han_fix",
+    "han": "吧",
+    "replace": "rồi nhỉ",
+    "enabled": true,
+    "prefix": "[Rr]ồi"
+  },
+  {
+    "kind": "han_fix",
+    "han": "連",
+    "replace": "là",
+    "enabled": true,
+    "prefix": "[Ll]à"
+  },
+  {
+    "kind": "han_fix",
+    "han": "空",
+    "replace": "hư không",
+    "enabled": true,
+    "prefix": "[Hh]ư"
+  },
+  {
+    "kind": "han_fix",
+    "han": "捷",
+    "replace": "nhanh nhẹn",
+    "enabled": true,
+    "prefix": "[Mm]ẫn"
+  },
+  {
+    "kind": "han_fix",
+    "han": "伏",
+    "replace": "tiềm phục",
+    "enabled": true,
+    "prefix": "[Tt]iềm"
+  },
+  {
+    "kind": "han_fix",
+    "han": "場",
+    "replace": "khí tràng",
+    "enabled": true,
+    "prefix": "[Kk]hí"
+  },
+  {
+    "kind": "han_fix",
+    "han": "惑",
+    "replace": "mị hoặc",
+    "enabled": true,
+    "prefix": "[Mm]ị"
+  },
+  {
+    "kind": "han_fix",
+    "han": "塵",
+    "replace": "phong trần",
+    "enabled": true,
+    "prefix": "[Pp]hong"
+  },
+  {
+    "kind": "han_fix",
+    "han": "注",
+    "replace": "quán chú",
+    "enabled": true,
+    "prefix": "[Qq]uán"
+  },
+  {
+    "kind": "han_fix",
+    "han": "相",
+    "replace": "biến tướng",
+    "enabled": true,
+    "prefix": "[Bb]iến"
+  },
+  {
+    "kind": "han_fix",
+    "han": "幕",
+    "replace": "nội bộ",
+    "enabled": true,
+    "prefix": "[Nn]ội"
+  },
+  {
+    "kind": "han_fix",
+    "han": "飛",
+    "replace": "tiến bộ",
+    "enabled": true,
+    "prefix": "[Đđ]ột"
+  },
+  {
+    "kind": "han_fix",
+    "han": "乏",
+    "replace": "thiếu hụt",
+    "enabled": true,
+    "prefix": "[Bb]ất"
+  },
+  {
+    "kind": "han_fix",
+    "han": "波",
+    "replace": "dư ba",
+    "enabled": true,
+    "prefix": "[Dd]ư"
+  },
+  {
+    "kind": "han_fix",
+    "han": "依",
+    "replace": "vẫn cứ",
+    "enabled": true,
+    "prefix": "[Vv]ẫn"
+  },
+  {
+    "kind": "han_fix",
+    "han": "塞",
+    "replace": "pháo đài",
+    "enabled": true,
+    "prefix": "[Yy]ếu"
+  },
+  {
+    "kind": "han_fix",
+    "han": "蛮",
+    "replace": "dã man",
+    "enabled": true,
+    "prefix": "[Dd]ã"
+  },
+  {
+    "kind": "han_fix",
+    "han": "枢",
+    "replace": "trung tâm",
+    "enabled": true,
+    "prefix": "[Tt]rung"
+  },
+  {
+    "kind": "han_fix",
+    "han": "全",
+    "replace": "vẹn toàn",
+    "enabled": true,
+    "prefix": "[Cc]ụ"
+  },
+  {
+    "kind": "han_fix",
+    "han": "概",
+    "replace": "khí phách",
+    "enabled": true,
+    "prefix": "[Kk]hí"
+  },
+  {
+    "kind": "han_fix",
+    "han": "建",
+    "replace": "thành lập",
+    "enabled": true,
+    "prefix": "[Tt]ổ"
+  },
+  {
+    "kind": "han_catchall",
+    "han": "害",
+    "replace": "hại",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "留",
+    "replace": "lưu",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "脑",
+    "replace": "não",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "浮",
+    "replace": "lơ lửng",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "符",
+    "replace": "phù",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "息",
+    "replace": "tức",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "怪",
+    "replace": "quái",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "正",
+    "replace": "chính",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "盛",
+    "replace": "thịnh",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "壮",
+    "replace": "tráng",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "微妙",
+    "replace": "vi diệu",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "祥",
+    "replace": "tường",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "称",
+    "replace": "xưng",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "蕩",
+    "replace": "đãng",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "暗",
+    "replace": "ám",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "风",
+    "replace": "phong",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "鸣",
+    "replace": "minh",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "不安",
+    "replace": "bất an",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "遇",
+    "replace": "ngộ",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "飞行",
+    "replace": "phi hành",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "园",
+    "replace": "viên",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "宅",
+    "replace": "trạch",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "默",
+    "replace": "mặc",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "与其",
+    "replace": "thay vì",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "异",
+    "replace": "dị",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "罧",
+    "replace": "sâm",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "丷",
+    "replace": "bát tự đầu",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "容",
+    "replace": "dung",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "网红",
+    "replace": "võng hồng",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "健",
+    "replace": "kiện",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "子",
+    "replace": "tử",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "定",
+    "replace": "định",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "精力",
+    "replace": "sức lực",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "佢",
+    "replace": "hắn",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "呼",
+    "replace": "hô",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "俱",
+    "replace": "cụ",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "强烈",
+    "replace": "cường liệt",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "比",
+    "replace": "so với",
+    "enabled": true
+  },
+  {
+    "kind": "han_catchall",
+    "han": "指",
+    "replace": "ám chỉ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "揺揺",
+    "replace": "lắc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "揺",
+    "replace": "lắc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "旳",
+    "replace": "của",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kế 纟",
+    "replace": "kế tục",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "嵴 lương",
+    "replace": "xương sống",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "鋥 sáng",
+    "replace": "sáng bóng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "não域",
+    "replace": "não vực",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khí炉",
+    "replace": "khí lô",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "trùng洞",
+    "replace": "trùng động",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "oanh鳴",
+    "replace": "oanh minh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đan交叉",
+    "replace": "đan chéo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chú视",
+    "replace": "chú ý",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cự型",
+    "replace": "cự hình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dã蠻",
+    "replace": "hoang dã",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khổ口 bà tâm",
+    "replace": "nhẫn nại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chế置",
+    "replace": "chế trí",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "huy官",
+    "replace": "huy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên籁",
+    "replace": "tuyệt diệu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chế衡",
+    "replace": "kiềm chế",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "văn文明",
+    "replace": "văn minh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quang化thành",
+    "replace": "quang hóa thành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vĩnh vô止 cảnh",
+    "replace": "kéo dài vô tận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất tử bất休",
+    "replace": "không chết không thôi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "công bất khả没",
+    "replace": "công lao không thể phủ nhận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mộng幻",
+    "replace": "mộng huyễn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tiểu卒",
+    "replace": "tiểu tốt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "từng寸",
+    "replace": "từng tấc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "sách必",
+    "replace": "sách tất",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khói流行",
+    "replace": "khói thịnh hành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "gãy異體",
+    "replace": "dị thể",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô瑕",
+    "replace": "không chút tì vết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên biến万hóa",
+    "replace": "thiên biến vạn hóa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "gia必",
+    "replace": "gia tất",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thần韵",
+    "replace": "thần vận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khí象",
+    "replace": "khí tượng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ẩn姓",
+    "replace": "ẩn danh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tế司",
+    "replace": "tế tự",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thất彩",
+    "replace": "lấp lánh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kiêm得",
+    "replace": "có được",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ra意外",
+    "replace": "biến cố",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chí得意mãn",
+    "replace": "đắc ý",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "意",
+    "replace": "ý",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tuần航",
+    "replace": "du hành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "siêu脳",
+    "replace": "siêu não",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Sĩ共",
+    "replace": "Sĩ cộng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tuyệt处phùng sinh",
+    "replace": "trở về từ cái chết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "di址",
+    "replace": "phế tích",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một一番",
+    "replace": "một lần",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "linh巧",
+    "replace": "linh xảo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thế必",
+    "replace": "thế tất",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hoa thiên loạn墜",
+    "replace": "hoa mỹ viển vông",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên hoa loạn墜",
+    "replace": "hoa mỹ viển vông",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quán彻",
+    "replace": "quán triệt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vĩnh vô止cảnh",
+    "replace": "mãi mãi không có điểm dừng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phượng毛lân giác",
+    "replace": "phượng mao lân giác",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dụ旨",
+    "replace": "ý chỉ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "điểm好处",
+    "replace": "điểm lợi ích",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "xú danh chiêu著",
+    "replace": "tiếng xấu đồn xa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tăng幅",
+    "replace": "khuếch đại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất择thủ đoạn",
+    "replace": "bất chấp thủ đoạn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tiết渎",
+    "replace": "xúc phạm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "danh稱",
+    "replace": "danh xưng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nguyên汁nguyên vị",
+    "replace": "chính gốc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm怀",
+    "replace": "tâm hoài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tự暴 tự khí",
+    "replace": "đánh mất chính mình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô奇",
+    "replace": "mờ nhạt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngàn ty vạn缕",
+    "replace": "đan xen phức tạp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "trọng型",
+    "replace": "trọng hình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dị響",
+    "replace": "dị hưởng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô孔bất nhập",
+    "replace": "thâm nhập khắp nơi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phát源",
+    "replace": "khởi nguồn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ma幻",
+    "replace": "ma huyễn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nói得",
+    "replace": "nói thật",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quản辖",
+    "replace": "quản hạt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "không不已",
+    "replace": "không ngừng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mô 嚤",
+    "replace": "niệm chú",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "xuất征",
+    "replace": "xuất chinh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ý願い",
+    "replace": "ý nguyện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngạo视",
+    "replace": "ngạo thị",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại賽",
+    "replace": "đại tái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bệnh态",
+    "replace": "biến thái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất置 khả phủ",
+    "replace": "chẳng tỏ thái độ đúng sai",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngươi算",
+    "replace": "ngươi tính",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "宗",
+    "replace": "tông",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hỏa候",
+    "replace": "hỏa hậu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "toàn知",
+    "replace": "toàn trí",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô视 thời không bác luận",
+    "replace": "bất chấp mọi nghịch lý thời không",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "好处",
+    "replace": "lợi lộc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cảm知",
+    "replace": "cảm nhận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "biến幻",
+    "replace": "biến ảo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tử存",
+    "replace": "tử tồn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "độc辣",
+    "replace": "tàn độc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "族",
+    "replace": "tộc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "籌碼",
+    "replace": "quân bài tẩy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bắt開始",
+    "replace": "bắt đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tốc度",
+    "replace": "tốc độ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hung h悍",
+    "replace": "hung hãn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một樁",
+    "replace": "một",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một条",
+    "replace": "một",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đối峙",
+    "replace": "đối đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hắn挫 cốt dương hôi",
+    "replace": "hắn nghiền thành tro bụi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kỳ夸",
+    "replace": "kỳ khoa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hôi飛",
+    "replace": "hôi phi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hợp情",
+    "replace": "hợp tình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chú視",
+    "replace": "nhìn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đột飞mãnh tiến",
+    "replace": "đột phi mãnh tiến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "府",
+    "replace": "phủ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cuồng奔",
+    "replace": "điên cuồng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "巾帼",
+    "replace": "lừng lẫy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ý图",
+    "replace": "ý đồ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quy束",
+    "replace": "quy củ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tiền因",
+    "replace": "tiền nhân",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tinh細",
+    "replace": "tinh tế",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "báo捷",
+    "replace": "chiến thắng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Yếu旨",
+    "replace": "tinh hoa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đạm泊",
+    "replace": "đạm bạc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "合",
+    "replace": "hợp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "All",
+    "replace": "Tất cả",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất置可否",
+    "replace": "chẳng rõ thái độ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô所 không làm được",
+    "replace": "toàn trí toàn năng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thâm厚",
+    "replace": "thâm hậu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tuyệt倫",
+    "replace": "tuyệt luân",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "não抽",
+    "replace": "chập mạch",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại器",
+    "replace": "đại khí",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tấn升",
+    "replace": "tấn thăng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Trảm首",
+    "replace": "trảm thủ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kim刃",
+    "replace": " kim nhận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "獓",
+    "replace": "áo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "脑",
+    "replace": "não",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Bất過",
+    "replace": "Bất quá",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phi檐tẩu",
+    "replace": "phi thiểm tẩu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Ngũ hoa đại綁",
+    "replace": "trói giật cánh khuỷu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chí tại必 trình",
+    "replace": "chiếm cho bằng được",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "an分 thủ kỷ",
+    "replace": "chưa từng gây chuyện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đánh必",
+    "replace": "đánh tất",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "向",
+    "replace": "hướng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại惑",
+    "replace": "ngơ ngác",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên衣无缝",
+    "replace": "thiên la địa võng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nhã座",
+    "replace": "sang trọng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chiêu牌",
+    "replace": "chiêu bài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bái候",
+    "replace": "bái kiến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "纨绔",
+    "replace": "hoàn khố",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cẩn密",
+    "replace": "cẩn mật",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "t卒",
+    "replace": "tốt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hành vân流水",
+    "replace": "mây trôi nước chảy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phi揚",
+    "replace": "rạng rỡ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tọa bất垂 đường",
+    "replace": "không ngồi mép hiên",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "địa狱",
+    "replace": "địa ngục",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm照bất huyên",
+    "replace": "tự hiểu lòng nhau",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tội có ứng得",
+    "replace": "tội đáng muôn chết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lưu连",
+    "replace": "lưu luyến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cổ往kim lai",
+    "replace": "xưa nay hiếm thấy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lâm ly tận致",
+    "replace": "triệt để trọn vẹn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khoái哉",
+    "replace": "sảng khoái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "sự惶 khủng",
+    "replace": "sự sợ hãi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hồn飞 phách tán",
+    "replace": "hồn phi phách tán",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(大)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(川)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tự居",
+    "replace": "tự xưng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "rất偏 môn",
+    "replace": "rất hiếm gặp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vạn般 giai hạ phẩm, duy hữu đọc sách cao",
+    "replace": "Trăm nghề đều thuộc hàng hạ phẩm, duy chỉ có đọc sách mới là cao quý",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "百姓",
+    "replace": "bách tính",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "貌",
+    "replace": "mạo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cực致",
+    "replace": "đỉnh phong",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vạn vô nhất失",
+    "replace": "an toàn tuyệt đối",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vọng加",
+    "replace": "tùy tiện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "师",
+    "replace": " sư",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(品)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "精",
+    "replace": "tinh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "江湖",
+    "replace": "giang hồ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "oanh然",
+    "replace": "oanh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tĩnh观 kỳ biến",
+    "replace": "lặng lẽ quan sát",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quỷ域",
+    "replace": "quỷ vực",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô往bất lợi",
+    "replace": "thuận buồm xuôi gió",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thâm bất khả t測",
+    "replace": "sâu không thấy đáy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "缺",
+    "replace": "khuyết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Thiên địa任ngã hành",
+    "replace": "Thiên địa bao la tự do tung hoành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "化",
+    "replace": "hóa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(喆)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "修",
+    "replace": "tu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngưng视",
+    "replace": "chăm chú",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một桩",
+    "replace": "một",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(吉吉)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "não海",
+    "replace": "não hải",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "纷纷",
+    "replace": "đồng loạt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "衣",
+    "replace": "y",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm照bất tuyên",
+    "replace": "ngầm hiểu ý nhau",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô biên vô际",
+    "replace": "mênh mông vô tận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Vạn籁 đều tịch",
+    "replace": "Vạn vật chìm vào tĩnh lặng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hồn飛phách tán",
+    "replace": "hồn phi phách tán",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đầu儿",
+    "replace": "đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "an排",
+    "replace": "an bài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(井)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "通",
+    "replace": "thông",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "寒",
+    "replace": "hàn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Nh重",
+    "replace": "trọng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thổ著",
+    "replace": "dân bản địa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vân端",
+    "replace": "vân đoan",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nhân脉",
+    "replace": "nhân mạch",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "扬",
+    "replace": "dương",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "军",
+    "replace": "quân",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Vi炎",
+    "replace": "Viêm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại帅",
+    "replace": "đại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngao視",
+    "replace": "ngạo thị",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "步",
+    "replace": "bộ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô堅không phá",
+    "replace": "không gì cản nổi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "卷",
+    "replace": "quyển",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại ho惑",
+    "replace": "nghi hoặc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(八)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đ荡",
+    "replace": "đãng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "阶",
+    "replace": "giai",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "口",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "乱",
+    "replace": "loạn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tuyệt情",
+    "replace": "tuyệt tình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "吧",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "晴",
+    "replace": "tình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "顺",
+    "replace": "thuận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lãnh袖",
+    "replace": "lãnh tụ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "微妙",
+    "replace": "vi diệu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "妙",
+    "replace": "diệu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tuyệt處phùng sinh",
+    "replace": "trong đường cùng lại tìm thấy lối thoát",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất顾",
+    "replace": "phụ lòng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đ痛",
+    "replace": "đớn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất測",
+    "replace": "thất thường",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "抗",
+    "replace": "kháng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "敗",
+    "replace": "phá",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô往 bất lợi",
+    "replace": "đánh đâu thắng đó",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "兵",
+    "replace": "binh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(芊)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(艹)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(峰)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(丰)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lưu連",
+    "replace": "lưu luyến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chu旋",
+    "replace": "giằng co",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vận律",
+    "replace": "nhịp điệu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "壁",
+    "replace": "bích",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(太)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(缝)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(情)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đ邸",
+    "replace": "đệ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quang彩",
+    "replace": "uy danh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên ngoại陨thạch",
+    "replace": "thiên ngoại vẫn thạch",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ẩn情",
+    "replace": "ẩn tình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "xa chưa thiệp猎 tới",
+    "replace": "mới chạm tay tới được",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "y quan冢",
+    "replace": "y quan",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chỉ điểm mê津",
+    "replace": "dẫn đường chỉ lối",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cao处",
+    "replace": "cao xứ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hà止",
+    "replace": "hà",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô視",
+    "replace": "phớt lờ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "視",
+    "replace": "thị",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô止",
+    "replace": "vô chỉ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tương映 thành趣",
+    "replace": "tôn lên nét thú vị",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "憑",
+    "replace": "bằng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chiêu式",
+    "replace": "chiêu thức",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm系",
+    "replace": "tâm hướng về",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thọ chung chính寝",
+    "replace": "hơi thở cuối cùng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "光",
+    "replace": "quang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "yêu众",
+    "replace": "yêu ma",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ưu劣",
+    "replace": "tương quan lực lượng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "師",
+    "replace": "sư",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Tương ánh thành輝",
+    "replace": "chiếu rọi lẫn nhau",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quy宿",
+    "replace": "bến đỗ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vạn籟 câu tịch",
+    "replace": "vạn vật im lìm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm境",
+    "replace": "tâm cảnh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bệnh急 loạn đầu y",
+    "replace": "bệnh vái tứ phương",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phúc兮 họa sở phục",
+    "replace": "phúc họa tương sinh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm曠 thần di",
+    "replace": "tinh thần thư thái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "绝",
+    "replace": "tuyệt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thắng算",
+    "replace": "tỉ lệ chiến thắng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hồng tụ添hương",
+    "replace": "hồng tụ thiêm hương",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đặc征",
+    "replace": "đặc trưng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kiếm đảm琴tâm",
+    "replace": "kiếm đảm cầm tâm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "演",
+    "replace": "diễn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "uyên đình nhạc峙",
+    "replace": "sừng sững như núi cao",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "万",
+    "replace": "vạn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "gia底",
+    "replace": "gia sản",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tất经",
+    "replace": "tất yếu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hành廊",
+    "replace": "hành lang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "không愧",
+    "replace": "xứng danh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mê雾",
+    "replace": "mê vụ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "giảng述",
+    "replace": "kể lại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất khả tư议",
+    "replace": "khó tin",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "liên邦",
+    "replace": "liên bang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(一)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "danh媛",
+    "replace": "danh viện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chấn怒",
+    "replace": "nổi giận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quay头",
+    "replace": "quay đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao lời nói",
+    "replace": "lời nói",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao ngươi",
+    "replace": "ngươi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phát狂",
+    "replace": "phát cuồng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "triều野",
+    "replace": "triều dã",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phú豪",
+    "replace": "phú hào",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cố đi吏",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mỹ英 khí",
+    "replace": "mỹ anh khí",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất屑 một cố",
+    "replace": "không thèm để mắt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm照tương tri",
+    "replace": "ngầm hiểu ý nhau",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tôn卑",
+    "replace": "tôn ty",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đồng窗",
+    "replace": "nối khố",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Tráng哉",
+    "replace": "uy phong",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "điểm弊 hại",
+    "replace": "điểm tệ hại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "天地",
+    "replace": "thiên địa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "書",
+    "replace": "thư",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "柔",
+    "replace": "nhu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cũng罷",
+    "replace": "nữa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "官",
+    "replace": "quan",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đình台",
+    "replace": "đình đài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "không止",
+    "replace": "không chỉ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chờ候",
+    "replace": "chờ đợi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mạo然",
+    "replace": "đường đột",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "冲击",
+    "replace": "xung kích",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bình息",
+    "replace": "giải quyết êm đẹp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thực力",
+    "replace": "thực lực",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất異常",
+    "replace": "bất thường",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "h呼",
+    "replace": "hô",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chú mày",
+    "replace": "ngươi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(卍)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phục众",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "\"囧\"",
+    "replace": "\"Quýnh\"",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "順",
+    "replace": "thuận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "职业",
+    "replace": "chức nghiệp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tức調",
+    "replace": "tức",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "硬",
+    "replace": "ngạnh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "階",
+    "replace": "giai",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tâm態",
+    "replace": "tâm thái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "r扰",
+    "replace": "rối",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nội情",
+    "replace": "nội tình",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "giao替",
+    "replace": "giao thoa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khẽ动",
+    "replace": "khẽ động",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nhân類",
+    "replace": "nhân loại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tinh益cầu tinh",
+    "replace": "đạt tới độ hoàn mỹ hơn nữa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngoại掛",
+    "replace": "bàn tay vàng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "神",
+    "replace": "thần",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chúng mày",
+    "replace": "các ngươi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bay檐 tẩu bích",
+    "replace": "lướt mái băng tường",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Tuyệt技",
+    "replace": "tuyệt kỹ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "right",
+    "replace": "phải",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Cực任",
+    "replace": "Cực mặc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "sớm败",
+    "replace": "sớm bại",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phát作",
+    "replace": "phát tác",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kháng衡",
+    "replace": "sánh ngang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "như '搫'",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Như 搫",
+    "replace": "Như Bàn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "như律",
+    "replace": "như luật",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "văn路",
+    "replace": "đường vân",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Vạn众",
+    "replace": "Vạn chúng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nguyên汁 nguyên vị",
+    "replace": "thuần túy không pha tạp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thành池",
+    "replace": "thành trì",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(人)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(十)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "慷khái",
+    "replace": "hào phóng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "升",
+    "replace": "thăng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "紳 sĩ",
+    "replace": "thân sĩ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "奇",
+    "replace": "kỳ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lãnh域",
+    "replace": "lĩnh vực",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Lâm Vũ 桒",
+    "replace": "Lâm Vũ Tang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "loạn thất tao tám",
+    "replace": "lộn xộn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "biến tao",
+    "replace": "tồi tệ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tao thối",
+    "replace": "hôi hám",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại驚nhỏ quái",
+    "replace": "làm quá",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phát揚 quang đại",
+    "replace": "vang danh thiên hạ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Phật系",
+    "replace": "Phật",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tự bạo tự弃",
+    "replace": "buông xuôi tất cả",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "diễn練",
+    "replace": "diễn luyện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hô hô吸",
+    "replace": "hô hấp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hô吸",
+    "replace": "hô hấp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khí场",
+    "replace": "khí tràng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "người各自 từ",
+    "replace": "người tự từ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "各自",
+    "replace": "mỗi người",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Thân躯 vô hạ",
+    "replace": "Thân thể hoàn mỹ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nghiêm阵dĩ đãi",
+    "replace": "bày trận nghiêm cẩn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "欲望",
+    "replace": "dục vọng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất置cơ khả",
+    "replace": "không tỏ thái độ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "gian細",
+    "replace": "gian tế",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ôn潤",
+    "replace": "ôn nhuận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Thuận便",
+    "replace": "Thuận tiện",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "mỹ kỳ danh曰",
+    "replace": "nói cho hay thì là",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "danh校",
+    "replace": "danh tiếng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thừa湊",
+    "replace": "thừa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "não th栓",
+    "replace": "não mạch",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thần医",
+    "replace": "thần y",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(止)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "義",
+    "replace": "nghĩa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Trí取",
+    "replace": "Dùng mưu mẹo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "huyết雾",
+    "replace": "huyết vụ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kiêm顧",
+    "replace": "kiêm tu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên倫",
+    "replace": "tình thân đầm ấm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại驚 tiểu quái",
+    "replace": "đại kinh tiểu quái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ẩn蔽",
+    "replace": "ẩn náu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(山)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "sắc溂 bén",
+    "replace": "sắc bén",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hoãn衝",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "消灭",
+    "replace": "tiêu diệt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "quản chi",
+    "replace": "cho dù",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngũ tạng俱 toàn",
+    "replace": "tạng phủ đều vẹn toàn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(镇 \\ trấn áp)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tàn躯",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên堑",
+    "replace": "chướng ngại bất khả vượt qua",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "truy溯",
+    "replace": "bắt nguồn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(回)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thống籌",
+    "replace": "điều phối toàn cục",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đả击",
+    "replace": "đả kích",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "〒▽〒",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(益)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(皿)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "头",
+    "replace": "đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất知bất giác",
+    "replace": "chẳng hề hay biết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "nhân tang câu获",
+    "replace": "nhân chứng vật chứng đều đủ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "không差",
+    "replace": "không sai",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "動 đậy",
+    "replace": "động đậy",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chỗ琪",
+    "replace": "chỗ sinh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hỉ怒",
+    "replace": "hỉ nộ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hổ视 đam đam",
+    "replace": "rình rập chờ thời",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "xuất乎 ý liệu",
+    "replace": "vượt ngoài dự đoán",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(莫涯泉)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(陈)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(日)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(奴)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(門)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "năm成",
+    "replace": "năm thành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một陣",
+    "replace": "một trận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chiến况",
+    "replace": "tình hình chiến đấu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(贪)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(粗)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(陳)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ph縫",
+    "replace": "phùng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tức招",
+    "replace": "tức",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một枚",
+    "replace": "một mai",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hừ悶",
+    "replace": "hừ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chưởng舵 giả",
+    "replace": "kẻ nắm quyền",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "的天 Sứ Nhất Tộc",
+    "replace": "Thiên Sứ Nhất Tộc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "饕餮",
+    "replace": "Thao Thiết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một trận唏嘘 nói",
+    "replace": "thở dài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất知",
+    "replace": "bất tri",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngũ彩",
+    "replace": "ngũ thái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bất安",
+    "replace": "bất an",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bốn成",
+    "replace": "bốn thành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thông訊",
+    "replace": " thông tấn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đều紛紛",
+    "replace": "đều đồng loạt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kiếm拔nỗ trương",
+    "replace": "giương cung bạt kiếm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đại厦",
+    "replace": "đại hạ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Th栓",
+    "replace": "Thuyên",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "công作",
+    "replace": "công tác",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "môn派",
+    "replace": "môn phái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vạn般",
+    "replace": "muôn vàn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dược齡",
+    "replace": "dược linh",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chi躯",
+    "replace": "chi khu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "拨 loạn phản chính",
+    "replace": "xoay chuyển càn khôn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dị姓 vương",
+    "replace": "vương gia khác họ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "討 hỉ",
+    "replace": "được lòng người",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "t宿 địch",
+    "replace": "kẻ thù truyền kiếp",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một斑",
+    "replace": "một phần",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khi熬",
+    "replace": "khi trải",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "招 hô",
+    "replace": "chào hỏi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thô中有tế",
+    "replace": "bề ngoài bỗ bã nhưng bên trong tinh tế",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "梗 cổ",
+    "replace": "vươn cổ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thăng遷",
+    "replace": "thăng tiến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "yến s瘦 hoàn phì",
+    "replace": "mảnh mai quyến rũ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "隔着 cửa",
+    "replace": "cánh cửa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "trung lưu砥柱",
+    "replace": "trụ cột vững chãi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "môn đ閥",
+    "replace": "môn phiệt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tân任",
+    "replace": "tân nhiệm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tặc眉thử nhãn",
+    "replace": "mặt mày gian xảo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "提 bạt",
+    "replace": "đề  bạt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lò炭",
+    "replace": "lò than",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thăng任",
+    "replace": "bổ nhiệm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đảm任",
+    "replace": "đảm nhiệm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "败家",
+    "replace": "bại gia",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tiêu磨 thời gian",
+    "replace": "giết thời gian",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "迂 hồi",
+    "replace": "xoay chuyển",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kinh畿",
+    "replace": "kinh kỳ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tranh giành下去",
+    "replace": "tranh giành không hồi kết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "bảy成",
+    "replace": "bảy thành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "放máu",
+    "replace": "rút máu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Người各有chí",
+    "replace": "Mỗi người một chí hướng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thu刮",
+    "replace": "vơ vét",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "\"凸\"",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thà摔",
+    "replace": "thà đập",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vẽ煽",
+    "replace": "vẽ phiến",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "必 chết",
+    "replace": "tất chết",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kinh h艷",
+    "replace": "kinh diễm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chủ导",
+    "replace": "chủ đạo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "trận枢",
+    "replace": "mắt trận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lục幽 lượng",
+    "replace": "xanh u ám",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "竟然",
+    "replace": "hóa ra",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "倒是",
+    "replace": "tuy nhiên",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kỳ kỳ怪怪",
+    "replace": "kỳ kỳ quái quái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vô端",
+    "replace": "đột ngột",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ý圖",
+    "replace": "ý đồ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thần采",
+    "replace": "thần thái",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "huyễn彩",
+    "replace": "huyễn hoặc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hình雏",
+    "replace": "hình hài ban đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "dị彩",
+    "replace": "hào quang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thực践",
+    "replace": "thực tiễn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một番",
+    "replace": "một phen",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cố吏",
+    "replace": "cũ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "雄",
+    "replace": "hùng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "动",
+    "replace": "động",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "可行",
+    "replace": "khả thi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "孕 dục",
+    "replace": "sinh sôi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đồ谋",
+    "replace": "mưu đồ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "khai cương拓 thổ",
+    "replace": "mở mang bờ cõi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(之)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(#` 皿 ´)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(งᵒ̌ 皿 ᵒ̌)ง⁼³₌₃",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(`皿´)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "|ू･ω･`)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(暚)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "前往",
+    "replace": "đi tới",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "䨻",
+    "replace": "Bổng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hỷ怒",
+    "replace": "hỷ nộ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "truy bản溯源",
+    "replace": "tìm về nguồn cội",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "hình雛",
+    "replace": "hình dáng ban đầu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "Tư Đ康",
+    "replace": "Tư Khang",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "抖M",
+    "replace": "(M)",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thuật式",
+    "replace": "thuật thức",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đối视",
+    "replace": "nhìn chằm chằm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "講",
+    "replace": "giảng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "加",
+    "replace": "gia",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phi馳",
+    "replace": "lao đi",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "lớn成",
+    "replace": "lớn thành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "vị格",
+    "replace": "vị cách",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "校",
+    "replace": "hiệu",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kỹ巧",
+    "replace": "kỹ xảo",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "重",
+    "replace": "trọng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "binh团",
+    "replace": "binh đoàn",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "V位",
+    "replace": "Vị",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "差",
+    "replace": "suýt",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thân临",
+    "replace": "thân lâm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "một阵",
+    "replace": "một trận",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phát放",
+    "replace": "phát phóng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chủ宰",
+    "replace": "làm chủ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ảo術",
+    "replace": "ảo thuật",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thân躯",
+    "replace": "cơ thể",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đơn薄",
+    "replace": "đơn bạc",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "D沟",
+    "replace": "D",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "排",
+    "replace": "bài",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "đ膽",
+    "replace": "đảm",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "chấp掌",
+    "replace": "chấp chưởng",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "cuồng潮",
+    "replace": "cuồng triều",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "(工)",
+    "replace": "",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "tục刷",
+    "replace": "tục xoát",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thân臨kỳ",
+    "replace": "thân lâm kỳ",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "ngôn行",
+    "replace": "ngôn hành",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "thiên籟",
+    "replace": "tiếng trời",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "kh顆",
+    "replace": "khỏa",
+    "enabled": true
+  },
+  {
+    "kind": "word",
+    "find": "phóng đãng bất羈",
+    "replace": "tự do phóng túng",
+    "enabled": true
+  }
+]

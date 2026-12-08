@@ -1,0 +1,74 @@
+/// <reference lib="webworker" />
+/**
+ * Worker nạp tài nguyên tải về vào IndexedDB:
+ *  - từ điển name/pronoun/vp -> chia xô theo ký tự đầu (dict store)
+ *  - phienam/rule -> lưu nguyên văn bản (blobs)
+ *  - analyzer.zip (model LAC) -> giải nén, lưu trọng số + từ điển model (blobs)
+ */
+import { unzipSync, strFromU8 } from 'fflate';
+import { db } from '../core/db';
+import { bucketize } from '../core/qt/dict';
+import { decodeText } from '../core/text';
+
+type Msg =
+  | { type: 'dict'; table: 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'; buf: ArrayBuffer }
+  | { type: 'lac'; buf: ArrayBuffer };
+
+async function storeDict(table: 'name' | 'pronoun' | 'vp', text: string) {
+  const buckets = bucketize(text);
+  const d = await db();
+  {
+    const tx = d.transaction('dict', 'readwrite');
+    let cur = await tx.store.openCursor(IDBKeyRange.bound(`${table}:`, `${table}:￿`));
+    while (cur) {
+      await cur.delete();
+      cur = await cur.continue();
+    }
+    await tx.done;
+  }
+  const entries = [...buckets.entries()];
+  const BATCH = 1500;
+  for (let i = 0; i < entries.length; i += BATCH) {
+    const tx = d.transaction('dict', 'readwrite');
+    for (const [first, lines] of entries.slice(i, i + BATCH)) void tx.store.put({ key: `${table}:${first}`, data: lines.join('\n') });
+    await tx.done;
+    postMessage({ type: 'progress', p: Math.min(1, (i + BATCH) / entries.length) });
+  }
+  return entries.length;
+}
+
+self.onmessage = async (e: MessageEvent<Msg>) => {
+  const m = e.data;
+  try {
+    const d = await db();
+    if (m.type === 'dict') {
+      const text = decodeText(m.buf);
+      if (m.table === 'phienam' || m.table === 'rule') {
+        await d.put('blobs', { key: `dict:${m.table}`, data: text, at: Date.now() });
+        postMessage({ type: 'done', count: text.length });
+      } else {
+        const n = await storeDict(m.table, text);
+        postMessage({ type: 'done', count: n });
+      }
+    } else if (m.type === 'lac') {
+      const files = unzipSync(new Uint8Array(m.buf));
+      const need = ['model/lac_weights.bin', 'model/word.dic', 'model/tag.dic', 'model/q2b.dic'];
+      for (const n of need) if (!files[n]) throw new Error(`analyzer.zip thiếu ${n}`);
+      const w = files['model/lac_weights.bin'];
+      const weights = w.buffer.slice(w.byteOffset, w.byteOffset + w.byteLength);
+      await d.put('blobs', { key: 'lac:weights', data: weights as ArrayBuffer, at: Date.now() });
+      for (const [k, f] of [
+        ['lac:word', 'model/word.dic'],
+        ['lac:tag', 'model/tag.dic'],
+        ['lac:q2b', 'model/q2b.dic'],
+        ['lac:nhanxung', 'nhanxung.txt'],
+        ['lac:phienam', 'phienam.txt'],
+      ] as const) {
+        if (files[f]) await d.put('blobs', { key: k, data: strFromU8(files[f]).replace(/^﻿/, ''), at: Date.now() });
+      }
+      postMessage({ type: 'done', count: weights.byteLength });
+    }
+  } catch (err) {
+    postMessage({ type: 'error', message: (err as Error).message || String(err) });
+  }
+};

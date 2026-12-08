@@ -1,0 +1,176 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+
+export type Lang = 'zh' | 'vi';
+export type TextKind = 'src' | 'edit' | `tr:${string}`;
+
+export interface Story {
+  id: string;
+  name: string; // tên gốc (chữ Hán với truyện Trung)
+  viName: string; // tên tiếng Việt (convert)
+  lang: Lang;
+  kind: 'file' | 'web' | 'epub';
+  url: string;
+  author: string;
+  cover: string; // data URL hoặc http URL
+  createdAt: number;
+  updatedAt: number;
+  lastChapter: number;
+  lastScroll: number;
+  chapterCount: number;
+  editedCount: number;
+}
+
+export interface Chapter {
+  storyId: string;
+  idx: number;
+  number: string; // số chương đã chuẩn hoá (chuỗi số Ả Rập hoặc rỗng)
+  title: string; // tiêu đề gốc
+  viTitle: string; // tiêu đề tiếng Việt
+  url: string;
+  hasSource: boolean;
+  edited: boolean;
+  error: string;
+}
+
+export interface StoryName {
+  storyId: string;
+  han: string;
+  vi: string;
+  pinyin: string;
+  type: string;
+  count: number;
+}
+
+interface GBSchema extends DBSchema {
+  stories: { key: string; value: Story; indexes: { byUpdated: number } };
+  chapters: { key: [string, number]; value: Chapter; indexes: { byStory: string } };
+  texts: { key: string; value: { key: string; lines: string[]; at: number } };
+  dict: { key: string; value: { key: string; data: string } };
+  blobs: { key: string; value: { key: string; data: ArrayBuffer | string; at: number } };
+  names: { key: [string, string]; value: StoryName; indexes: { byStory: string } };
+  overlay: { key: [string, string]; value: { table: string; key: string; value: string | null } };
+  kv: { key: string; value: { key: string; value: unknown } };
+}
+
+let dbp: Promise<IDBPDatabase<GBSchema>> | null = null;
+
+export function db(): Promise<IDBPDatabase<GBSchema>> {
+  if (!dbp) {
+    dbp = openDB<GBSchema>('global-book', 1, {
+      upgrade(d) {
+        const s = d.createObjectStore('stories', { keyPath: 'id' });
+        s.createIndex('byUpdated', 'updatedAt');
+        const c = d.createObjectStore('chapters', { keyPath: ['storyId', 'idx'] });
+        c.createIndex('byStory', 'storyId');
+        d.createObjectStore('texts', { keyPath: 'key' });
+        d.createObjectStore('dict', { keyPath: 'key' });
+        d.createObjectStore('blobs', { keyPath: 'key' });
+        const n = d.createObjectStore('names', { keyPath: ['storyId', 'han'] });
+        n.createIndex('byStory', 'storyId');
+        d.createObjectStore('overlay', { keyPath: ['table', 'key'] });
+        d.createObjectStore('kv', { keyPath: 'key' });
+      },
+    });
+  }
+  return dbp;
+}
+
+export const textKey = (storyId: string, idx: number, kind: TextKind) => `${storyId}|${idx}|${kind}`;
+
+// ---------------------------------------------------------------- truyện
+export async function listStories(): Promise<Story[]> {
+  const all = await (await db()).getAll('stories');
+  return all.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+export async function getStory(id: string) {
+  return (await db()).get('stories', id);
+}
+export async function putStory(s: Story) {
+  await (await db()).put('stories', s);
+}
+export async function deleteStory(id: string) {
+  const d = await db();
+  const chs = await d.getAllFromIndex('chapters', 'byStory', id);
+  const tx = d.transaction(['stories', 'chapters', 'texts', 'names'], 'readwrite');
+  await tx.objectStore('stories').delete(id);
+  for (const c of chs) {
+    await tx.objectStore('chapters').delete([id, c.idx]);
+  }
+  let cur = await tx.objectStore('texts').openCursor(IDBKeyRange.bound(`${id}|`, `${id}|￿`));
+  while (cur) {
+    await cur.delete();
+    cur = await cur.continue();
+  }
+  let nc = await tx.objectStore('names').index('byStory').openCursor(id);
+  while (nc) {
+    await nc.delete();
+    nc = await nc.continue();
+  }
+  await tx.done;
+}
+
+// ---------------------------------------------------------------- chương
+export async function listChapters(storyId: string): Promise<Chapter[]> {
+  const all = await (await db()).getAllFromIndex('chapters', 'byStory', storyId);
+  return all.sort((a, b) => a.idx - b.idx);
+}
+export async function getChapter(storyId: string, idx: number) {
+  return (await db()).get('chapters', [storyId, idx]);
+}
+export async function putChapters(chs: Chapter[]) {
+  const d = await db();
+  const tx = d.transaction('chapters', 'readwrite');
+  for (const c of chs) await tx.store.put(c);
+  await tx.done;
+}
+
+// ---------------------------------------------------------------- nội dung
+export async function getText(storyId: string, idx: number, kind: TextKind): Promise<string[] | null> {
+  const r = await (await db()).get('texts', textKey(storyId, idx, kind));
+  return r ? r.lines : null;
+}
+export async function putText(storyId: string, idx: number, kind: TextKind, lines: string[]) {
+  await (await db()).put('texts', { key: textKey(storyId, idx, kind), lines, at: Date.now() });
+}
+export async function deleteText(storyId: string, idx: number, kind: TextKind) {
+  await (await db()).delete('texts', textKey(storyId, idx, kind));
+}
+
+// ---------------------------------------------------------------- kv
+export async function kvGet<T>(key: string, def: T): Promise<T> {
+  const r = await (await db()).get('kv', key);
+  return r ? (r.value as T) : def;
+}
+export async function kvSet(key: string, value: unknown) {
+  await (await db()).put('kv', { key, value });
+}
+
+// ---------------------------------------------------------------- blob (model, cấu hình)
+export async function blobGet(key: string) {
+  return (await db()).get('blobs', key);
+}
+export async function blobSet(key: string, data: ArrayBuffer | string) {
+  await (await db()).put('blobs', { key, data, at: Date.now() });
+}
+
+// ---------------------------------------------------------------- tên riêng từng truyện (NER)
+export async function listNames(storyId: string): Promise<StoryName[]> {
+  return (await db()).getAllFromIndex('names', 'byStory', storyId);
+}
+export async function putNames(list: StoryName[]) {
+  const d = await db();
+  const tx = d.transaction('names', 'readwrite');
+  for (const n of list) await tx.store.put(n);
+  await tx.done;
+}
+export async function deleteName(storyId: string, han: string) {
+  await (await db()).delete('names', [storyId, han]);
+}
+
+// ---------------------------------------------------------------- chỉnh sửa từ điển chung (chỉ trên máy)
+export async function listOverlay() {
+  return (await db()).getAll('overlay');
+}
+export async function putOverlay(table: string, key: string, value: string | null) {
+  await (await db()).put('overlay', { table, key, value });
+}

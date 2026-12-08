@@ -1,0 +1,53 @@
+/**
+ * Hằng số build. Địa chỉ máy chủ trung gian (Google Apps Script) được "niêm phong" lúc build
+ * bởi scripts/seal.mjs (XOR với khoá ngẫu nhiên + base64), không bao giờ nằm dạng chữ thường trong mã nguồn.
+ * Link Google Drive KHÔNG có trong ứng dụng: chúng chỉ nằm trong Script Properties của Apps Script.
+ */
+const SEALED = import.meta.env.VITE_GB_SEALED || '';
+
+function unseal(s: string): { url: string; token: string } {
+  try {
+    const [k, d] = s.split('.');
+    if (!k || !d) return { url: '', token: '' };
+    const key = Uint8Array.from(atob(k), (c) => c.charCodeAt(0));
+    const data = Uint8Array.from(atob(d), (c) => c.charCodeAt(0));
+    const out = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) out[i] = data[i] ^ key[(i * 7 + 3) % key.length];
+    const obj = JSON.parse(new TextDecoder().decode(out));
+    return { url: String(obj.u || ''), token: String(obj.t || '') };
+  } catch {
+    return { url: '', token: '' };
+  }
+}
+
+let cache: { url: string; token: string } | null = null;
+export function proxyInfo(): { url: string; token: string } {
+  if (!cache) cache = unseal(SEALED);
+  return cache;
+}
+export const hasProxy = (): boolean => !!proxyInfo().url;
+
+/** Bản APK dùng ID quảng cáo test của Google; bản AAB dùng ID thật lấy từ GitHub Secrets. */
+export const ADS_TEST = import.meta.env.VITE_ADS_TEST !== '0';
+
+const TEST_IDS = {
+  banner: 'ca-app-pub-3940256099942544/9214589741',
+  appOpen: 'ca-app-pub-3940256099942544/9257395921',
+  rewarded: 'ca-app-pub-3940256099942544/5224354917',
+};
+
+export const AD_IDS = ADS_TEST
+  ? TEST_IDS
+  : {
+      banner: import.meta.env.VITE_ADMOB_BANNER || TEST_IDS.banner,
+      appOpen: import.meta.env.VITE_ADMOB_APP_OPEN || TEST_IDS.appOpen,
+      rewarded: import.meta.env.VITE_ADMOB_REWARDED || TEST_IDS.rewarded,
+    };
+
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';
+export const PRIVACY_URL = 'https://lequang0996.github.io/global-book/privacy-policy.html';
+export const SUPPORT_EMAIL = '17eathday@gmail.com';
+export const PLAY_PRODUCTS = {
+  plus: { id: 'premium_plus', plan: 'monthly' },
+  pro: { id: 'premium_pro', plan: 'monthly' },
+};

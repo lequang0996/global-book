@@ -1,0 +1,42 @@
+# CLAUDE.md — Global Book: Read All In One
+
+Ứng dụng Android (Capacitor 9) đọc truyện: nhập EPUB/TXT, đọc online (sto9), convert QT trên máy, NER (LAC) trên máy,
+biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billing, In-App Update. Giao diện Preact, hiển thị tốt trên
+điện thoại, máy tính bảng và web (web chỉ là cách hiển thị, sản phẩm là app). App ID `com.fws.globalbook`, nhà phát triển FWs.
+
+## Lệnh
+- `npm run dev`: chạy giao diện ở http://localhost:5173 (tính năng native bị tắt/thay thế trên web)
+- `npm run build`: typecheck + build vào `dist/`
+- `npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync android`: Capacitor CLI cần Node ≥ 24
+- `npm run icons`: tạo icon launcher, splash, `store/icon-512.png`, feature graphic (sharp)
+- `npm run screenshots`: chụp ảnh store (cần dev server đang chạy + Chrome; dùng playwright-core)
+- Không có Android SDK trên máy dev: APK/AAB chỉ build trên GitHub Actions (`.github/workflows/build.yml`)
+
+## Quy tắc bắt buộc
+- **Không bao giờ** ghi link/ID thư mục Google Drive của chủ ứng dụng vào repo hay vào app. Chúng chỉ ở Script Properties
+  của `server/apps-script/Code.gs`. App gọi proxy qua `src/core/remote.ts`; địa chỉ proxy được niêm phong lúc build
+  (`scripts/seal.mjs` → `VITE_GB_SEALED`, giải ở `src/core/env.ts`).
+- Không commit keystore, mật khẩu, `.env*`, `keystore.properties`.
+- CI chỉ trả 2 artifact: `globalbook-release-aab` (AdMob thật) và `globalbook-release-apk` (AdMob test).
+- Mọi chương sau convert/biên tập phải có tiêu đề dạng `Chương X: Tên` (`normalizeHeading`/`ensureHeading` trong `src/core/text.ts`).
+- Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).
+- Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
+  Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated (thư mục `Tên Trung - Tên Việt` cho truyện Trung).
+- Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
+- Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
+- Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +1 linh thạch, tối đa 10/ngày.
+  Premium Plus/Pro tắt toàn bộ quảng cáo.
+
+## Cấu trúc
+- `src/core/`: logic (db IndexedDB, settings, text/heading, qt/ engine + dict, postprocess, gemini, editor, queue,
+  library, sto9, epub, resources, ner/, tts, ads, billing, update, remote, env)
+- `src/workers/`: `resources.worker.ts` (nhập từ điển + analyzer.zip), `lac.worker.ts` (suy luận LAC BiGRU-CRF)
+- `src/ui/`: App (rail ≥900px, tabbar dưới), Library, Story, Reader, Settings, Premium, Onboarding (chọn ngôn ngữ, giới thiệu, hướng dẫn), kit, icons
+- `src/assets/default-config/`: cấu hình mặc định (bị ghi đè bởi bản trên Drive); `src/assets/pinyin.json`
+- `server/apps-script/`: proxy Drive + hướng dẫn cài đặt (`HUONG-DAN.md`)
+- `docs/privacy-policy.html` (GitHub Pages), `store/` ảnh Play, `README.md` mô tả Play VI/EN (mỗi bản < 4000 ký tự)
+- Android: R8 + shrinkResources bật ở release; AdMob App ID qua `-PadmobAppId`; ký qua biến môi trường `GB_KEYSTORE_*`
+  hoặc `android/keystore.properties`; `-PgbVersionCode`/`-PgbVersionName`.
+
+## Gói Play
+`premium_plus` và `premium_pro`, base plan `monthly` (`PLAY_PRODUCTS` trong `src/core/env.ts`).

@@ -1,0 +1,98 @@
+import { signal, effect } from '@preact/signals';
+import { Preferences } from '@capacitor/preferences';
+
+export type UiLang = 'vi' | 'en';
+export type Theme = 'light' | 'dark';
+export type Tier = 'free' | 'plus' | 'pro';
+
+export interface Settings {
+  uiLang: UiLang | null; // null = chưa chọn -> hiện popup chọn ngôn ngữ
+  theme: Theme;
+  readLang: 'auto' | UiLang; // ngôn ngữ đọc; auto = theo ngôn ngữ giao diện
+  fontSize: number;
+  lineHeight: number;
+  fontFamily: 'serif' | 'sans';
+  paper: boolean; // nền giấy ngà ở chế độ sáng
+  autoEdit: 'next3' | 'full' | 'off';
+  geminiKeys: string[]; // key riêng của người dùng (tuỳ chọn)
+  geminiModel: string; // '' = theo cấu hình trên Drive
+  ttsRate: number;
+  ttsPitch: number;
+  ttsVoice: number; // -1 = mặc định
+  ttsAutoNext: boolean;
+  introSeen: boolean;
+  launches: number;
+  tier: Tier;
+  tierCheckedAt: number;
+  stones: number;
+  stonesDay: string;
+  stonesToday: number;
+  nerMinLen: number;
+  nerMaxLen: number;
+  nerMinFreq: number;
+}
+
+export const DEFAULTS: Settings = {
+  uiLang: null,
+  theme: 'light',
+  readLang: 'auto',
+  fontSize: 19,
+  lineHeight: 1.8,
+  fontFamily: 'serif',
+  paper: true,
+  autoEdit: 'next3',
+  geminiKeys: [],
+  geminiModel: '',
+  ttsRate: 1.0,
+  ttsPitch: 1.0,
+  ttsVoice: -1,
+  ttsAutoNext: true,
+  introSeen: false,
+  launches: 0,
+  tier: 'free',
+  tierCheckedAt: 0,
+  stones: 0,
+  stonesDay: '',
+  stonesToday: 0,
+  nerMinLen: 2,
+  nerMaxLen: 5,
+  nerMinFreq: 2,
+};
+
+const KEY = 'gb.settings.v1';
+export const settings = signal<Settings>({ ...DEFAULTS });
+export const settingsReady = signal(false);
+
+export async function loadSettings(): Promise<void> {
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    if (value) settings.value = { ...DEFAULTS, ...JSON.parse(value) };
+  } catch {
+    /* giữ mặc định */
+  }
+  settingsReady.value = true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  effect(() => {
+    const v = settings.value;
+    clearTimeout(timer);
+    timer = setTimeout(() => void Preferences.set({ key: KEY, value: JSON.stringify(v) }), 150);
+  });
+}
+
+export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  settings.value = { ...settings.value, [key]: value };
+}
+
+export function patchSettings(p: Partial<Settings>) {
+  settings.value = { ...settings.value, ...p };
+}
+
+/** Ngôn ngữ dùng để đọc truyện (ngôn ngữ đích của bản dịch). */
+export function readingLang(): UiLang {
+  const s = settings.value;
+  if (s.readLang !== 'auto') return s.readLang;
+  return s.uiLang || 'vi';
+}
+
+export const isPremium = () => settings.value.tier !== 'free';
+export const isPro = () => settings.value.tier === 'pro';

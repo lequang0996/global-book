@@ -1,0 +1,113 @@
+/**
+ * Hàng đợi biên tập/dịch chạy nền (từng chương một).
+ * Tự động: khi mở chương N -> xếp chương N và 3 chương tiếp theo (hoặc toàn bộ truyện nếu cấu hình "full").
+ */
+import { signal, computed } from '@preact/signals';
+import { getChapter, getStory, getText, listChapters, type Story } from './db';
+import { editChapter, translateChapter } from './editor';
+import { settings, readingLang } from './settings';
+import type { CancelToken } from './gemini';
+import { dictStore } from './qt/dict';
+
+export interface Job {
+  storyId: string;
+  idx: number;
+  kind: 'edit' | 'tr:en';
+}
+export interface JobState extends Job {
+  progress: number;
+  label: string;
+}
+
+export const queue = signal<Job[]>([]);
+export const current = signal<JobState | null>(null);
+export const logLines = signal<string[]>([]);
+export const lastError = signal<string>('');
+export const queueBusy = computed(() => !!current.value || queue.value.length > 0);
+/** Tăng mỗi khi một chương xong, để màn hình đọc tải lại nội dung. */
+export const doneTick = signal(0);
+export const doneJob = signal<Job | null>(null);
+
+let cancel: CancelToken = { cancelled: false };
+let running = false;
+
+export function log(m: string) {
+  const t = new Date().toLocaleTimeString();
+  logLines.value = [...logLines.value.slice(-199), `${t}  ${m}`];
+}
+
+const same = (a: Job, b: Job) => a.storyId === b.storyId && a.idx === b.idx && a.kind === b.kind;
+
+export function enqueue(jobs: Job[], front = false) {
+  const cur = current.value;
+  const fresh = jobs.filter((j) => !(cur && same(cur, j)) && !queue.value.some((q) => same(q, j)));
+  if (!fresh.length) return;
+  queue.value = front ? [...fresh, ...queue.value] : [...queue.value, ...fresh];
+  void pump();
+}
+
+export function stopAll() {
+  cancel.cancelled = true;
+  queue.value = [];
+}
+
+async function done(job: Job): Promise<boolean> {
+  return !!(await getText(job.storyId, job.idx, job.kind));
+}
+
+async function pump() {
+  if (running) return;
+  running = true;
+  try {
+    while (queue.value.length) {
+      const [job, ...rest] = queue.value;
+      queue.value = rest;
+      if (await done(job)) continue;
+      const story = await getStory(job.storyId);
+      const ch = await getChapter(job.storyId, job.idx);
+      if (!story || !ch) continue;
+      cancel = { cancelled: false };
+      current.value = { ...job, progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` };
+      try {
+        const onP = (p: number) => current.value && (current.value = { ...current.value, progress: p });
+        if (job.kind === 'edit') await editChapter(story, ch, cancel, log, onP);
+        else await translateChapter(story, ch, 'en', cancel, log, onP);
+        doneJob.value = job;
+        doneTick.value++;
+      } catch (e) {
+        const msg = (e as Error).message || String(e);
+        if ((e as any).code === 'cancel') {
+          log('⏹');
+          break;
+        }
+        lastError.value = msg;
+        log(`✗ ${msg}`);
+        if ((e as any).code === 'quota' || (e as any).code === 'nokey' || (e as any).code === 'key') {
+          queue.value = [];
+          break;
+        }
+      } finally {
+        current.value = null;
+      }
+    }
+  } finally {
+    running = false;
+    current.value = null;
+  }
+}
+
+/** Tự động xếp hàng sau khi mở chương idx. */
+export async function autoQueue(story: Story, idx: number) {
+  const mode = settings.value.autoEdit;
+  if (mode === 'off') return;
+  if (story.lang === 'zh' && !(await dictStore.ready())) return;
+  const chs = await listChapters(story.id);
+  const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
+  const targets = mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3);
+  const jobs: Job[] = [];
+  for (const c of targets) {
+    if (kind === 'edit' && c.edited) continue;
+    jobs.push({ storyId: story.id, idx: c.idx, kind });
+  }
+  enqueue(jobs);
+}

@@ -1,0 +1,232 @@
+/** Thư viện truyện: nhập TXT/EPUB/link sto9, tải chương, convert, xuất TXT. */
+import { signal } from '@preact/signals';
+import {
+  getText, listChapters, listStories, putChapters, putStory, putText, getStory, type Chapter, type Story, type Lang,
+} from './db';
+import { appConfig } from './config';
+import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading } from './text';
+import { parseEpub } from './epub';
+import { fetchBook, fetchChapter, fetchToc, bookIdFromUrl } from './sto9';
+import { JunkCleaner } from './postprocess';
+import { engine, toSimplified, type LineResult } from './qt/engine';
+import { dictStore } from './qt/dict';
+import { uid } from './platform';
+
+export const stories = signal<Story[]>([]);
+export async function refreshStories() {
+  stories.value = await listStories();
+}
+
+const junk = () => new JunkCleaner(appConfig.value);
+
+function newStory(p: Partial<Story> & Pick<Story, 'name' | 'lang' | 'kind'>): Story {
+  const now = Date.now();
+  return {
+    id: uid('s'),
+    viName: p.lang === 'vi' ? p.name : '',
+    url: '',
+    author: '',
+    cover: '',
+    createdAt: now,
+    updatedAt: now,
+    lastChapter: 0,
+    lastScroll: 0,
+    chapterCount: 0,
+    editedCount: 0,
+    ...p,
+  };
+}
+
+function chapterFrom(storyId: string, idx: number, num: string, title: string, url = '', hasSource = true): Chapter {
+  const n = chapterNumberInt(num);
+  return { storyId, idx, number: n !== null ? String(n) : num, title, viTitle: '', url, hasSource, edited: false, error: '' };
+}
+
+/** Tên tiếng Việt cho truyện/tiêu đề tiếng Trung (convert bằng từ điển nếu đã tải). */
+async function viOf(text: string): Promise<string> {
+  if (!text || !(await dictStore.ready())) return '';
+  try {
+    return (await engine.translateText(text)).replace(/^"|"$/g, '');
+  } catch {
+    return '';
+  }
+}
+
+export async function fillViTitles(story: Story, chs: Chapter[]): Promise<void> {
+  if (story.lang !== 'zh' || !(await dictStore.ready())) return;
+  const need = chs.filter((c) => !c.viTitle && c.title);
+  if (!need.length) return;
+  for (let i = 0; i < need.length; i += 200) {
+    const part = need.slice(i, i + 200);
+    const res = await engine.translateLines(part.map((c) => c.title));
+    part.forEach((c, j) => (c.viTitle = res[j].text));
+  }
+  await putChapters(need);
+  if (!story.viName) {
+    story.viName = await viOf(story.name);
+    await putStory(story);
+  }
+}
+
+// ---------------------------------------------------------------- nhập
+export async function importText(fileName: string, buf: ArrayBuffer): Promise<Story> {
+  const text = decodeText(buf);
+  const lang: Lang = detectLanguage(text);
+  const name = fileName.replace(/\.[^.]+$/, '').trim() || 'Untitled';
+  const raw = new ChapterSplitter(appConfig.value.chapterPatterns).split(text, lang === 'zh' ? '全文' : 'Toàn văn');
+  return saveImported(newStory({ name, lang, kind: 'file' }), raw.map((c) => ({ num: c.number, title: c.title, lines: c.lines })));
+}
+
+export async function importEpub(fileName: string, buf: ArrayBuffer): Promise<Story> {
+  const book = parseEpub(new Uint8Array(buf));
+  const sample = book.chapters.slice(0, 5).map((c) => c.lines.join('\n')).join('\n');
+  const lang: Lang = detectLanguage(sample);
+  const name = book.title || fileName.replace(/\.[^.]+$/, '');
+  const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
+  const items = book.chapters.map((c, i) => {
+    const h = splitter.matchHeading(c.title);
+    return { num: h ? h[0] : String(i + 1), title: h ? h[1] : c.title, lines: c.lines };
+  });
+  return saveImported(newStory({ name, lang, kind: 'epub', author: book.author, cover: book.cover }), items);
+}
+
+async function saveImported(story: Story, items: { num: string; title: string; lines: string[] }[]): Promise<Story> {
+  const cl = junk();
+  const chs: Chapter[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    chs.push(chapterFrom(story.id, i, it.num, it.title));
+    await putText(story.id, i, 'src', cl.apply(it.lines));
+  }
+  story.chapterCount = chs.length;
+  if (story.lang === 'zh') story.viName = await viOf(story.name);
+  await putChapters(chs);
+  await putStory(story);
+  await fillViTitles(story, chs);
+  await refreshStories();
+  return story;
+}
+
+export async function importUrl(url: string): Promise<Story> {
+  const existing = stories.value.find((s) => s.kind === 'web' && bookIdFromUrl(s.url) === bookIdFromUrl(url));
+  if (existing) return existing;
+  const book = await fetchBook(url);
+  const story = newStory({ name: book.title, lang: 'zh', kind: 'web', url: book.url, author: book.author, cover: book.cover });
+  const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
+  const chs = book.toc.map((t, i) => {
+    const h = splitter.matchHeading(t.title);
+    return chapterFrom(story.id, i, h ? h[0] : String(i + 1), h ? h[1] : t.title, t.url, false);
+  });
+  story.chapterCount = chs.length;
+  story.viName = await viOf(story.name);
+  await putChapters(chs);
+  await putStory(story);
+  await fillViTitles(story, chs);
+  await refreshStories();
+  return story;
+}
+
+/** Kiểm tra chương mới (truyện đọc online). Trả về số chương mới thêm. */
+export async function checkNewChapters(story: Story): Promise<number> {
+  if (story.kind !== 'web') return 0;
+  const id = bookIdFromUrl(story.url);
+  if (!id) return 0;
+  const root = /^(https?:\/\/[^/]+)/.exec(story.url)?.[1] || 'https://sto9.com';
+  const toc = await fetchToc(root, id);
+  const chs = await listChapters(story.id);
+  const known = new Set(chs.map((c) => c.url));
+  const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
+  const add: Chapter[] = [];
+  let idx = chs.length;
+  for (const t of toc) {
+    if (known.has(t.url)) continue;
+    const h = splitter.matchHeading(t.title);
+    add.push(chapterFrom(story.id, idx++, h ? h[0] : String(idx), h ? h[1] : t.title, t.url, false));
+  }
+  if (add.length) {
+    await putChapters(add);
+    story.chapterCount = chs.length + add.length;
+    story.updatedAt = Date.now();
+    await putStory(story);
+    await fillViTitles(story, add);
+    await refreshStories();
+  }
+  return add.length;
+}
+
+// ---------------------------------------------------------------- nội dung chương
+export async function ensureSource(story: Story, ch: Chapter): Promise<string[]> {
+  const have = await getText(story.id, ch.idx, 'src');
+  if (have && have.length) return have;
+  if (story.kind !== 'web' || !ch.url) return have || [];
+  const cl = junk();
+  const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
+  const raw = await fetchChapter(ch.url, ch.title, (l) => strip.test(l));
+  const lines = cl.apply(raw);
+  await putText(story.id, ch.idx, 'src', lines);
+  ch.hasSource = true;
+  await putChapters([ch]);
+  return lines;
+}
+
+/** Tiêu đề gốc của chương (dùng làm dòng đầu khi convert). */
+export function sourceHeading(story: Story, ch: Chapter): string {
+  if (story.lang === 'zh') {
+    const n = chapterNumberInt(ch.number);
+    return n !== null ? `第${n}章 ${ch.title}`.trim() : ch.title;
+  }
+  return formatHeading(ch.number, ch.title);
+}
+
+/** Convert một chương: dòng đầu là tiêu đề "Chương X: ..." đã chuẩn hoá. */
+export async function convertChapter(story: Story, ch: Chapter): Promise<LineResult[]> {
+  const body = junk().apply(await ensureSource(story, ch));
+  if (story.lang !== 'zh') {
+    const head = formatHeading(ch.number, ch.title);
+    return [head, ...body].map((t) => ({ src: t, text: t, tokens: [] }));
+  }
+  const names = await dictStore.storyNames(story.id);
+  const res = await engine.translateLines([sourceHeading(story, ch), ...body], names);
+  if (res.length) {
+    const h = parseHeading(res[0].text);
+    const viTitle = h ? h.title : res[0].text;
+    res[0] = { ...res[0], text: normalizeHeading(res[0].text, ch.number), tokens: [] };
+    if (!ch.viTitle && viTitle) {
+      ch.viTitle = viTitle;
+      await putChapters([ch]);
+    }
+  }
+  return res;
+}
+
+export async function touchStory(story: Story, patch: Partial<Story>) {
+  const s = (await getStory(story.id)) || story;
+  Object.assign(s, patch, { updatedAt: Date.now() });
+  await putStory(s);
+  stories.value = stories.value.map((x) => (x.id === s.id ? s : x)).sort((a, b) => b.updatedAt - a.updatedAt);
+  return s;
+}
+
+/** Xuất truyện ra một file TXT: mode 'edit' (bản biên tập, chương chưa biên tập dùng convert nếu fillConvert) hoặc 'convert'. */
+export async function exportStory(story: Story, mode: 'edit' | 'convert', fillConvert: boolean, onProgress?: (d: number, t: number) => void): Promise<string> {
+  const chs = await listChapters(story.id);
+  const parts: string[] = [];
+  for (let i = 0; i < chs.length; i++) {
+    const ch = chs[i];
+    onProgress?.(i, chs.length);
+    let lines: string[] | null = null;
+    if (mode === 'edit') lines = await getText(story.id, ch.idx, 'edit');
+    if (!lines && (mode === 'convert' || fillConvert)) {
+      try {
+        lines = (await convertChapter(story, ch)).map((r) => r.text);
+      } catch {
+        lines = null;
+      }
+    }
+    if (lines && lines.length) parts.push(lines.join('\n'));
+  }
+  onProgress?.(chs.length, chs.length);
+  return parts.join('\n\n');
+}
+
+export { toSimplified };

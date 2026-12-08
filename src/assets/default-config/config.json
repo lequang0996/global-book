@@ -1,0 +1,192 @@
+{
+  "paths": {
+    "qt_dir": "data/QT",
+    "db_path": "data/cache/qt_dict.sqlite",
+    "library_dir": "data/library",
+    "output_dir": "Truyen_da_dich",
+    "replace_file": "config/tu_cum_thay_the.json",
+    "exception_file": "config/cum_ngoai_le.json",
+    "prompt_file": "config/prompt_bien_tap.txt",
+    "lac_model_dir": "data/LAC/lac_model",
+    "lac_analyzer_zip": "data/LAC/analyzer.zip"
+  },
+  "dictionaries": {
+    "phienam": {
+      "file": "PhienAm.txt",
+      "enabled": true
+    },
+    "name": {
+      "file": "Names.txt",
+      "enabled": true
+    },
+    "pronoun": {
+      "file": "Pronouns.txt",
+      "enabled": true
+    },
+    "rule": {
+      "file": "Rule.txt",
+      "enabled": true
+    },
+    "vp": {
+      "file": "VietPhrase.txt",
+      "enabled": true
+    }
+  },
+  "chapter_split": {
+    "allow_indent": true,
+    "patterns": [
+      {
+        "name": "Chương X: X",
+        "regex": "^Chương\\s*(\\d+)\\s*[:：.\\-–—]?\\s*(.*)$",
+        "enabled": true
+      },
+      {
+        "name": "Thứ X chương: X",
+        "regex": "^Thứ\\s*(\\d+)\\s*chương\\s*[:：.\\-–—]?\\s*(.*)$",
+        "enabled": true
+      },
+      {
+        "name": "第X章 (tiếng Trung)",
+        "regex": "^第\\s*([0-9零〇一二三四五六七八九十百千万萬两兩]+)\\s*[章节節回话話]\\s*[:：.、\\-–—]?\\s*(.*)$",
+        "enabled": true
+      }
+    ]
+  },
+  "translate_raw": {
+    "use_rules": true,
+    "name_priority": "name_over_vp",
+    "max_phrase_len": 20,
+    "vp_length_priority": "long",
+    "segment": "paragraph",
+    "to_simplified": true
+  },
+  "ner": {
+    "chapters": "",
+    "min_len": 2,
+    "max_len": 5,
+    "min_freq": 2,
+    "types": [
+      "PER",
+      "LOC",
+      "ORG"
+    ]
+  },
+  "junk": {
+    "patterns": [
+      {
+        "regex": "s🎇to9\\.com最新最快的章節更新",
+        "enabled": true,
+        "note": "s🎇to9.com最新最快的章節更新",
+        "flags": "",
+        "replace": ""
+      },
+      {
+        "regex": "本小说下载于思兔阅读https://sto9\\.com/",
+        "enabled": true,
+        "note": "本小说下载于思兔阅读https://sto9.com/",
+        "flags": "",
+        "replace": ""
+      },
+      {
+        "regex": "(?:^(Dịch + Biên:|Biên:|Biên Dịch:|Tác giả:|Người đăng:|Dịch giả:|Editer:|Nhóm dịch:|Người dịch:|Dịch:|Chỉnh sửa:|Biên:|Trình bày:|Biên tập:|Converter:).*$)",
+        "enabled": true,
+        "note": "Xóa Dòng",
+        "flags": "im",
+        "replace": ""
+      },
+      {
+        "regex": "(?:={3,}END-\\d+={3,}\\.?)|(?:={3,})|(?:-{3,})",
+        "enabled": false,
+        "note": "Dấu kết thúc ===END-n=== | Dãy dấu = (≥3 ký tự) | Dãy dấu - (≥3 ký tự)",
+        "flags": "",
+        "replace": ""
+      },
+      {
+        "regex": "(?:uｕｋanshｕ)|(?:^.*mễ mễ đọc.*$)|(?:^.*truy thư app.*$)|(?:^.*【[^】]*app[^】]*】.*$)|(?:^.*\\[mễ mễ đọc.*$)|(?:^.*[嗯嘛©χöм][^\\n]*$)|(?:^.*nhất tiếng Trung võng.*$)|(?:^.*www\\.[^\\s]*öm.*$)|(?:^.*https?://\\.[^\\n]*$)|(?:^.*://\\.[^\\n]*$)|(?:^.*/\\./\\d+_\\d+[^\\n]*$)|(?:@Bạn đang đọc bản lưu trong hệ thống)|(?:Chương trước\\s*Chương sau)|(?:dtv-ebook\\.com)|(?:Share by:[^.\\n]*)|(?:truyenfull\\.vn|banlong\\.us|chatruyenfull\\.vn)|(?:nguồn TruyenFull.vn)|(?:xem tại TruyenFull.vn)|(?:Nhóm: Phàm Nhân Tông)|(?:truyện lấy tại tại t.r.u.y.ệtruyenfull.vn)|(?:nguồn truyện: truyệtruyenfull.vn)|(?:nguồn truyện: t r u y ệ n y truyenfull.vn)|(?:truyện dc copy tại tại t.r.u.y.ệtruyenfull.vn)|(?:Hiện app MTC[\\s\\S]*?metruyencv\\.com/apk)|(?:Xin lưu ý:[\\s\\S]*?truyện đã nằm trên máy của bạn\\.)|(?:\\(\\s*phía trước năng lượng cao[^)]*\\))|(?:^.*[Pp]hía trước năng lượng cao.*$)|(?:^.*Nhân không biết nguyên nhân.*bổn trạm.*$)|(?:^.*thỉnh.*bổn trạm vực danh.*$)|(?:^.*điểm đánh xuống phương.*$)|(?:^.*QQ.*blog.*WeChat chờ phương thức.*$)|(?:^.*Bách độ tìm tòi.*$)|(?:^.*Thiên v mới.*$)|(?:^.*pop-up miễn phí.*$)|(?:^.*Vô quảng cáo từ.*$)|(?:^.*xuất sắc vô pop-up.*$)|(?:^.*văn học xe buýt.*$)|(?:^.*Cẩm bá một cái app.*$)|(?:^.*Cẩm một câu.*app.*$)|(?:^.*Quảng cái cáo.*app.*$)|(?:^.*Đề cử.*app.*$)|(?:^.*meo meo đọc.*$)|(?:^.*Di động bản đọc địa chỉ.*$)|(?:^.*Di động bản đổi mới nhanh nhất địa chỉ web.*$)|(?:^.*Baidu tìm tòi tiểu thuyết.*$)|(?:^.*https.*$)|(^[pP]/[sS]:.*$\r?\n?)|(?:^P/S:.*$)|(?:^.*CẦU VOTE.*$)|(?:^.*CẢM ƠN MỌI NGƯỜI ĐÃ ĐỌC.*$)|(?:^.*Người convert.*$)|(?:^.*http://truyencv\\.com.*$)|(?:^.*[Cc]ầu bình chọn.*$)|(?:^Link:.*$)|(?:^.*Xin hãy vote.*$)|(?:^.*CẦU HOA TƯƠI.*$)|(?:^.*Tàng Thư Viện.*$)|(?:(Bạn đang đọc truyện được lấy tại chấm cơm.|Bạn đang đọc truyện được copy tại|Truyện được copy tại|truyện được lấy tại|Các bạn đang đọc truyện tại).*$)|(?:Bản dịch tại bạch ngọcc sách.)|(?:Bản dịch được dịch tại Bạch ngọc sách.)|(?:Bản dịch tại Bạch ngọc sáchh.)|(?:Bản dịch tại bạch ngọcc sách đó nha.)|(?:Bản dịch tại bạch ngọcc sách.)|(?:Bản dịch có phải tại Bạch ngọc sách không sư đệ?)|(?:Bản dịch được dịch nhanh nhất, hay nhất ở bạch ngọc sách.)|(?:Bản dịch được dịch bởi các anh đẹp giai tại Bạch ngọc sách, cấm copy nhé.)|(?:bản dịch của Bạch ngọcsách)|(?:Bản dịch full được đăng tại bạch ngọcc sách.)|(?:bản dịch tại bạch ngọc sách)|(?:Xem ra bản dịch này đúng là ở Bạchh ngọc sách rồi, lếu lều.)|(?:Bản dịch tại bạch ngọc sách chấm cơm)|(?:Bản dịch được dịch tại Bạch ngọcc sách. Mời bạn đọc đến đúng trang dịch để ủng hộ diễn đàn và dịch giả.)|(?:Bản dịch tịa bạch ngọcc sách.)|(?:Bản dịch được dịch tại Bạch ngọcc sách.)|(?:Bản dịch được dịch tại bạchh ngọc sách đó nha các vị đậu hủ.)|(?:Cấm copy bản dịch từ bns với mọi hình thức. Đứa nào copy là con chó.)|(?:Bản dịch được dịch tại bachngocsach.com)|(?:Tổ cha bọn truyện phân truyenfull đi ăn cắp bản dịch ko ghi dịch giả)|(?:Tổ cha mấy đứa copy bản dịch từ bạch ngọc sách mà không ghi nguồn)|(?:Tổ cha bọn truyenfull ăn cắp bản dịch khi chưa xin phép)|(?:Ai muốn xem bản dịch chuẩn thì qua bns nhe)|(?:Muốn xem bản dịch gốc thì về bạch ngọc sách xem nhé độc giả)|(?:Mời đọc bản dịch gốc tại bạch ngọc sáchh)|(?:Bản dịch chính tại bạch ngọc sáchh)|(?:dám ăn cắp bản dịch cuả Bạch ngọc sách)|(?:Bản dịch bạch ngọc sách)|(?:Bản dịch được dịch tại Bạchh ngọc sách. Mời bạn đọc đến đúng trang dịch để ủng hộ diễn đàn và dịch giả.)|(?:Bản dịch tại bạchh ngọc sách)|(?:dịch tại bns)|(?:dịch tại Bạch Ngọc Sách)|(?:dịch tại bạchngọc sách)|(?:dịch tại bạch ngọcsách)|(?:dịch tại bạchngọc sách)|(?:bns)|(?:dịch tại bach ngọc sách)|(?:dịch tại bạchh ngọc sách)|(?:Dịch tại bạch ngọcc sách)|(?:Dịch tại bạch ngoc sách)|(?:Dịch tại bahk ngọc sáchh)|(?:( các vị đạo hữu, sách mới vừa mới lên truyền, phiếu đề cử ủng hộ nhiều hơn a ^^ ).)|(?:Xin lưu ý:[\\s\\S]*?(?=Chương))|(?:PS:[\\s\\S]*?(?=Chương))|(?:PS;[\\s\\S]*?(?=Chương))|(?:Bạn đang đọc truyện tại - www.TruyệnFULL.vn)|(?:truyen full, truyenfull, truyenfullvn, truyenfulllive)|(?:Nguồn truyện:)|(?:Truyện  copy từ Diễn Đàn Tu Chân Giới TuChanGioi.com)|(?:Liễu Nghị - 4vn- dịch)|(?:https?://[^\\s\\)]+)|(?:Đăng kí bổn đứng người sử dụng đọc sách, được miễn phí giá sách, đọc sách không có bn r quảng cáo, có năng lực nhân huynh, nhiều hơn bang bổn đứng làm làm tuyên truyền.)|(?:\\(NBV:.*?\\))|(?:\\(ND:.*?\\))|(?:\\(Láng:.*?\\))|(?:\\(Thým:.*?\\))|(?:Happy new years 2025- CVTer.)|(?:Quyển sách chương mới nhất nội dung chưa xong, nhiều đặc sắc hơn nội dung điện thoại xin mời quét hình bên dưới Phương Nhị Duy mã download App. Tiểu thuyết càng toàn đổi mới càng nhanh. Mấy triệu tiểu thuyết đọc miễn phí. Trên mạng tìm không thấy nội hàm tiểu thuyết nơi này đều có nha!)|(?:Đề cử một cái App, rất giống bản cũ Truy Thư Thần Khí sống lại, có thể đổi nguyên thư tịch toàn Hoán Nguyên Thần Khí !)|(?:Đề cử dưới, ta gần nhất đang dùng tiểu thuyết App, « meo meo đọc App Dực » Android điện thoại quả táo đều duy trì!)|(?:Đánh giá điểm 9-10 cuối chương để ủng hộ converter.)|(?:Đánh giá điểm 9-10 là sự ủng lớn nhất đối với Converter....)|(?:Đánh giá điểm 9-10 cuối chương để ủng hộ converter bên trên.)|(?:Đánh giá điểm 9-10 là sự ủng lớn nhất đối với Converter...)|(?:Mọi người đánh giá 10 điểm cho mình nhé..)|(?:Tháng này mình tập trung Nguyệt Phiếu vào bộ Cửu Thiên Đế Tôn bạn nào có nhớ vào ủng hộ mình nhé)|(?:Ai có nguyệt phiếu thì đề cử vào bộ Thiên Đạo Thư Viện cho mình nhé.)|(?:๖ۣۜConvert by ๖ۣۜLiu)|(?:mọi người đánh giá tốt để converter có thêm động lực ^^.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !.)|(?:¶¶Convert: Cầu phiếu ''Đề cử'' ''Vote truyện'' và tích ''Cảm ơn''!!!.)|(?:→Cầu phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Thanks'' ở cuối mỗi chương để lấy tinh thần convert!.)|(?:→Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Thanks'' ở cuối mỗi chương để lấy tinh thần convert!.)|(?:♥Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Cảm ơn'' để lấy tinh thần convert!.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Cảm ơn'' để lấy tinh thần convert!)|(?:→Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Thanks'' ở cuối mỗi chương để lấy tinh thần convert!)|(?:☻ Chết ngất! May mà 1 vạn chữ mới ra thành một lời thoại trong lòng! Quá ảo não mà! ♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !\\n\\n.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !)|(?:♥ Đầu tháng mùng 1/4! Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !.)|(?:♥ Đầu tháng mùng 1/4! Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !.)|(?:♥ Đầu tháng! Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Cảm ơn'' để lấy tinh thần convert !.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Thanks'' để lấy tinh thần convert!.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và nhớ click vào ''Like'' để lấy tinh thần convert !.)|(?:Lời biên tập cvter ๖ۣۜLiu : Mọi người đánh giá tốt và thanks giúp mình nha..)|(?:Mọi người nhớ thanks sau mỗi chương truyện và đánh giá tốt cho mình, nếu chưa thì nhớ vào trang truyện gốc vote truyện 10 sao nhé.)|(?:Vào đây để thảo luận chém gió và yêu cầu thêm chương truyện do mình làm nhé: http:///showthread.php?t133)|(?:Mọi người nhớ thanks sau mỗi chương truyện và đánh giá tốt cho mình, thấy hay thì nhớ chia sẻ cho mọi người cùng đọc.)|(?:Trở xuống số lượng từ miễn phí:.)|(?:Cái đồ chơi này mới có thể xem như văn học quán www. wxguan. VIPthịt rết thân chi tinh túy chỗ, tự nhiên muốn đơn độc làm cái chậu nhỏ ngâm.)|(?:Mọi người tốt, chúng ta công chúng. Hào mỗi ngày đều sẽ phát hiện kim, điểm tệ hồng bao, chỉ cần chú ý liền có thể nhận lấy. Cuối năm một lần cuối cùng phúc lợi, mời mọi người nắm lấy cơ hội. WeChat công chúng)|(?:Offline mừng sinh nhật Tàng Thư Viện lần thứ 8 tại:.)|(?:Offline mừng sinh nhật Tàng Thư Viện lần thứ 8 tại:)|(?:Chương trình ủng hộ thương hiệu Việt của Tàng Thư Viện:.)|(?:《 muốn nhìn quyển sách chương mới nhất các thư hữu, một thoáng, hoặc thủ đoạn phỏng vấn 》)|(?:Mới nhất quyển sách đổi mới địa chỉ mời một chút mây tới. Các liền có thể thu hoạch được quyển sách chương mới nhất quan sát)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và \"Chia sẻ\" cho mọi người cùng vào đọc nhé!.)|(?:♥ Cầu nguyệt phiếu ''Đề cử'' ''Vote truyện'' và click vào ''Thanks'' để lấy tinh thần convert!)|(?:Mọi người nhớ thanks sau mỗi chương truyện, bình chọn mười sao và đánh giá tốt cho mình, thấy hay thì nhớ chia sẻ và kêu gọi mọi người cùng đọc.)|(?:Mọi người nhớ bình chọn mười sao cho truyện và đánh giá tốt cho mình, thấy hay thì nhớ chia sẻ và kêu gọi mọi người cùng đọc.)|(?:Vào trong diễn đàn và facebook comment để lại ý kiến đánh giá của bản thân về truyện nào.)|(?:Vote 9 - 10 giúp mình với nhé, cảm ơn.)|(?:Trọng yếu thanh minh: Tiểu thuyết \" tất cả văn tự \" bình luận, hình ảnh các loại, đều từ bạn trên mạng phát biểu hoặc truyền lên cũng giữ gìn hoặc đến từ Search Engine kết quả, chúc hành vi cá nhân, cùng lập trường bổn trạm không quan hệ)|(?:Thủy ấn quảng cáo khảo thí thủy ấn quảng cáo khảo thí)|(?:phản hồi phản hồi trang sách)|(?:Không có tại điểm xuất phát APP tiểu đồng bọn, có thể download điểm xuất phát App, tìm kiếm Mệnh Danh Thuật Của Đêm, trời tối ngày mai rạng sáng nhanh nhất nhìn thấy bạo chương chương tiết!(?:\\s*\\(\\s*cho các vị phiên dịch một chút:\\s*Có điều kiện kinh tế tiểu đồng bọn, xin ủng hộ một chút chính bản\\s*\\))?)|(?:« ổn định vận hành nhiều năm tiểu thuyết App, so sánh Lão Bản Truy Thư Thần Khí, lão thư trùng đều đang dùng đổi nguyên App, huan nguyên App. org »)|(?:« lại nói, trước mắt đọc chậm nghe sách dùng tốt nhất App, quả dại đọc, www. yeguo ọedu. com lắp đặt bản mới nhất. »)|(?:Nhỏshuting. org)|(?:bqgxsyd W. com)|(?:Nhỏshuting. la)",
+        "enabled": true,
+        "note": "Xóa cụm không phân biệt hoa thường",
+        "flags": "i",
+        "replace": ""
+      },
+      {
+        "regex": "Cắm truyền bá một cái app: Hoàn mỹ phục khắc truy sách Thần khí bản cũ bản có thể đổi nguyên APP .",
+        "enabled": true,
+        "note": "Cắm truyền bá một cái app: Hoàn mỹ phục khắc truy sách Thần khí bản cũ bản có thể đổi nguyên APP .",
+        "flags": "i",
+        "replace": ""
+      }
+    ]
+  },
+  "crawler": {
+    "delay_seconds": 1.0,
+    "timeout": 30,
+    "retries": 3,
+    "engine": "auto",
+    "impersonate": "chrome",
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "fix_broken_lines": true,
+    "strip_line_patterns": [
+      "sto9",
+      "思兔",
+      "獲取最新章節",
+      "获取最新章节",
+      "請訪問",
+      "请访问",
+      "還有更新",
+      "还有更新",
+      "本章未完",
+      "手機用戶請",
+      "手机用户请",
+      "天才一秒記住",
+      "天才一秒记住",
+      "69书吧",
+      "69書吧",
+      "69shuba",
+      "请记住本书首发域名"
+    ]
+  },
+  "edit": {
+    "apply_replacements": true,
+    "apply_replacements_to_vietnamese": true,
+    "chapters": "",
+    "gemini": {
+      "api_keys": [],
+      "model": "gemini-3.6-flash",
+      "model_choices": [
+		"gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+		"gemini-3.1-flash-lite"
+      ],
+      "models": [
+        "gemini-3.6-flash"
+      ],
+      "temperature": 0.3,
+      "max_output_tokens": 32768,
+      "thinking_budget": null,
+      "max_retries": 2,
+      "retry_delay_seconds": 10,
+      "quota_cooldown_seconds": 900,
+      "model_cooldown_seconds": 60,
+      "request_timeout": 180
+    }
+  },
+  "tts": {
+    "engine": "gtts",
+    "voice": "vi",
+    "rate": 4.0,
+    "volume": 1.0,
+    "auto_next": true,
+    "highlight": true,
+    "read_tab": "auto"
+  },
+  "app": {
+    "font_family": "Segoe UI",
+    "font_size": 17,
+    "line_spacing": 1.65,
+    "paragraph_spacing": 10,
+    "reader_max_width": 860
+  }
+}
