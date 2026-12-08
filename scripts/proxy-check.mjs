@@ -50,8 +50,22 @@ const text = `Chương 1: Kiểm tra\nBản kiểm tra tự động ${stamp}`;
 const p = await call('putChapter', { folder, key: folder, number: '1', title: 'Kiểm tra', text });
 ok('putChapter (ghi lên Drive)', p.ok, p.ok ? p.data.name : p.error);
 
+ok('lưu dạng EPUB (một file mỗi truyện)', p.ok && /\.epub$/i.test(p.data.name), p.ok ? p.data.name : '');
+
 const g = await call('getChapter', { folder, key: folder, number: '1' });
 ok('getChapter đọc lại đúng nội dung', g.ok && g.data && g.data.text === text, g.ok ? (g.data ? g.data.name : 'null') : g.error);
+
+// ghi đè chương 1 + thêm chương 2 có ký tự đặc biệt
+const text1 = `Chương 1: Kiểm tra (ghi đè)
+Đã ghi đè ${stamp}`;
+const text2 = `Chương 2: Ký tự <đặc biệt> & "trích dẫn"
+Dòng 2 ${stamp}`;
+const p1 = await call('putChapter', { folder, key: folder, number: '1', title: 'Kiểm tra', text: text1 });
+const p2 = await call('putChapter', { folder, key: folder, number: '2', title: 'Ký tự', text: text2 });
+const g1 = await call('getChapter', { folder, key: folder, number: '1' });
+const g2 = await call('getChapter', { folder, key: folder, number: '2' });
+ok('ghi đè chương đã có', p1.ok && g1.ok && g1.data && g1.data.text === text1, p1.error || g1.error || '');
+ok('chương có ký tự đặc biệt', p2.ok && g2.ok && g2.data && g2.data.text === text2, p2.error || g2.error || '');
 
 const f = await call('findStory', { folder, key: folder });
 ok('findStory', f.ok && f.data.folder === folder && f.data.chapters.length > 0, f.ok ? `${f.data.chapters.length} file` : f.error);

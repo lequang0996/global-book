@@ -108,7 +108,6 @@ export const vi = {
   notTranslated: 'Chưa có bản tiếng Anh',
   translateNow: 'Dịch ngay',
   editing: 'Đang biên tập…',
-  editText: 'Sửa văn bản',
   reEditChapter: 'Biên tập lại chương này',
   reEditStarted: 'Đang biên tập lại chương này bằng Gemini…',
   saved: 'Đã lưu',

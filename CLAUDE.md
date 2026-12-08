@@ -21,7 +21,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Mọi chương sau convert/biên tập phải có tiêu đề dạng `Chương X: Tên` (`normalizeHeading`/`ensureHeading` trong `src/core/text.ts`).
 - Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).
 - Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
-  Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated (thư mục `Tên Trung - Tên Việt` cho truyện Trung).
+  Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated (thư mục `Tên Trung - Tên Việt` cho truyện Trung), lưu thành
+  MỘT file EPUB mỗi truyện (`<thư mục>.epub`, Apps Script thêm/ghi đè chương, chương .txt cũ tự chuyển vào; dev dùng chung mã qua
+  `scripts/gas-epub.mjs`). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này" (Gemini, ghi đè lên Drive).
   Chương trên Drive được khoá theo số chương; chương không có số (lời cảm tạ, thông báo…) có `number` rỗng, không đẩy/lấy từ Drive
   và bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.

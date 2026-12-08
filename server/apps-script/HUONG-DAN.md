@@ -23,6 +23,11 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    Sao chép **Web app URL** (dạng `https://script.google.com/macros/s/.../exec`).
 6. Khi sửa `Code.gs`: **Deploy → Manage deployments → Edit → Version: New version** để giữ nguyên URL.
 
+### Bản biên tập trên Drive
+Mỗi truyện có một thư mục trong Translated, bên trong là **một file EPUB** (`<tên thư mục>.epub`) chứa mọi chương đã biên tập
+(mục lục tự cập nhật, tải về đọc được ngay). Chương mới được thêm vào, chương biên tập lại thì ghi đè.
+Các file `Chương N - ….txt` kiểu cũ tự được chuyển vào EPUB ở lần ghi tiếp theo rồi bỏ vào thùng rác.
+
 ### Kiểm tra và xử lý lỗi
 - Trên GitHub: **Actions → proxy-check → Run workflow**. Workflow gọi thử mọi hàm proxy và in ✔/✘:
   manifest, config, không lộ API key, từ chối token sai, configAppend,

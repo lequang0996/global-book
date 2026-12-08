@@ -5,7 +5,7 @@ import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select } from
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
-import { getStory, listChapters, getText, putNames, putText, deleteText, type Chapter, type Story } from '../core/db';
+import { getStory, listChapters, getText, putNames, putText, type Chapter, type Story } from '../core/db';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, setSource } from '../core/library';
 import { saveEdited } from '../core/editor';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
@@ -46,7 +46,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'edit' | 'ner'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner'>('');
   const [cfgPane, setCfgPane] = useState<CfgPane>('display');
   const [chrome, setChrome] = useState(false);
   const [tabMenu, setTabMenu] = useState(false);
@@ -475,9 +475,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           {renderBody()}
           {!loading && tab === 'edit' && content.edit && (
             <div class="row" style={{ justifyContent: 'center', marginTop: 24, fontFamily: 'var(--font-ui)' }}>
-              <button class="btn btn-sm btn-ghost" onClick={() => setSheet('edit')}>
-                <Icon name="pen" size={16} /> {t('editText')}
-              </button>
               <button class="btn btn-sm btn-ghost" disabled={!!jobHere || queuedHere} onClick={() => requestJob('edit', true)}>
                 {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
                 {jobHere || queuedHere ? t('editing') : t('reEditChapter')}
@@ -766,19 +763,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           }}
         />
       )}
-      {sheet === 'edit' && ch && content.edit && (
-        <EditSheet
-          lines={content.edit}
-          onClose={() => setSheet('')}
-          onSave={async (ls) => {
-            const fixed = await saveEdited(story, ch, ls, true);
-            await deleteText(story.id, ch.idx, 'tr:en');
-            setContent((c) => ({ ...c, edit: fixed, tr: null }));
-            setSheet('');
-            toast(t('saved'));
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -1064,33 +1048,6 @@ function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Sto
             </span>
           </button>
         </div>
-      </div>
-    </Sheet>
-  );
-}
-
-function EditSheet({ lines, onClose, onSave }: { lines: string[]; onClose: () => void; onSave: (l: string[]) => void }) {
-  const [text, setText] = useState(lines.join('\n\n'));
-  return (
-    <Sheet onClose={onClose} title={t('editText')}>
-      <textarea class="textarea" style={{ minHeight: '55vh', fontFamily: 'var(--font-serif)', fontSize: 16 }} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
-      <div class="row" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
-        <button class="btn btn-ghost" onClick={onClose}>
-          {t('cancel')}
-        </button>
-        <button
-          class="btn btn-primary"
-          onClick={() =>
-            onSave(
-              text
-                .split(/\n+/)
-                .map((l) => l.trim())
-                .filter(Boolean),
-            )
-          }
-        >
-          <Icon name="check" size={18} /> {t('save')}
-        </button>
       </div>
     </Sheet>
   );

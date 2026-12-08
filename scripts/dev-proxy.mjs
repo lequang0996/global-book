@@ -3,7 +3,8 @@
 //   GB_DEV_DICT_FOLDER, GB_DEV_NER_FOLDER, GB_DEV_CONFIG_FOLDER, GB_DEV_TRANSLATED_FOLDER
 // Ghi (putChapter, configAppend) chỉ lưu vào thư mục .devdrive/ trên máy dev.
 // Thêm /__gb/fetch?u=... để bản web đọc được nguồn truyện online (vượt CORS khi dev).
-import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { readEpub, setChapter, buildEpub, sortedNums, chapterText } from './gas-epub.mjs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -48,6 +49,7 @@ function stripKeys(text) {
     return JSON.stringify(o, null, 2);
   } catch { return '{}'; }
 }
+const epubPath = (folder) => join(LOCAL, 'Translated', safe(folder), `${safe(folder)}.epub`);
 const chapRe = (n) => new RegExp(`^ch(ư|u)(ơ|o)ng\\s*0*${String(n).replace(/[.\-]/g, '\\$&')}(\\s|[-:.]|$)`, 'i');
 
 export function gbDevProxy(env) {
@@ -86,30 +88,55 @@ export function gbDevProxy(env) {
     },
     findStory: async ({ folder, key }) => {
       const f = await findStory(folder, key);
-      const localDir = join(LOCAL, 'Translated', safe(folder));
-      const local = existsSync(localDir) ? readdirSync(localDir) : [];
+      const dir = join(LOCAL, 'Translated', safe(folder));
+      const local = [];
+      if (existsSync(dir)) {
+        const ep = epubPath(folder);
+        if (existsSync(ep)) { const b = readEpub(readFileSync(ep)); local.push(...sortedNums(b.meta).map((n) => b.meta[n])); }
+        local.push(...readdirSync(dir).filter((x) => !/\.epub$/i.test(x)));
+      }
       if (!f) return { folder: local.length ? safe(folder) : null, chapters: local };
       return { folder: f.name, chapters: [...(await listFolder(f.id)).map((e) => e.name), ...local] };
     },
     getChapter: async ({ folder, key, number }) => {
-      const localDir = join(LOCAL, 'Translated', safe(folder));
-      if (existsSync(localDir)) {
-        const n = readdirSync(localDir).find((x) => chapRe(number).test(x));
-        if (n) return { name: n, text: readFileSync(join(localDir, n), 'utf8') };
+      const dir = join(LOCAL, 'Translated', safe(folder));
+      const ep = epubPath(folder);
+      if (existsSync(ep)) {
+        const text = chapterText(readEpub(readFileSync(ep)), number);
+        if (text) return { name: `${safe(folder)}.epub`, text };
+      }
+      if (existsSync(dir)) {
+        const n = readdirSync(dir).find((x) => chapRe(number).test(x));
+        if (n) return { name: n, text: readFileSync(join(dir, n), 'utf8') };
       }
       const f = await findStory(folder, key);
       if (!f) return null;
-      const c = (await listFolder(f.id)).find((e) => !e.folder && chapRe(number).test(e.name));
+      const files = (await listFolder(f.id)).filter((e) => !e.folder);
+      const e = files.find((x) => /\.epub$/i.test(x.name));
+      if (e) {
+        const r = await fetch(dl(e.id), { headers: { 'User-Agent': UA } });
+        const text = r.ok ? chapterText(readEpub(Buffer.from(await r.arrayBuffer())), number) : null;
+        if (text) return { name: e.name, text };
+      }
+      const c = files.find((x) => chapRe(number).test(x.name));
       return c ? { name: c.name, text: await fileText(c.id) } : null;
     },
-    putChapter: async ({ folder, number, title, text }) => {
+    // giống Code.gs: mỗi truyện một file EPUB, chương .txt cũ được chuyển vào rồi xoá
+    putChapter: async ({ folder, number, text }) => {
       const dir = join(LOCAL, 'Translated', safe(folder));
       mkdirSync(dir, { recursive: true });
-      const t = safe(String(title || '').replace(/^\s*chương\s*[0-9]+\s*[:：.\-]?\s*/i, ''));
-      const name = `Chương ${number}${t ? ' - ' + t : ''}.txt`;
-      for (const x of readdirSync(dir)) if (chapRe(number).test(x) && x !== name) writeFileSync(join(dir, x), '');
-      writeFileSync(join(dir, name), text);
-      return { name };
+      const ep = epubPath(folder);
+      const book = readEpub(existsSync(ep) ? readFileSync(ep) : null);
+      for (const x of readdirSync(dir)) {
+        const m = /^ch(?:ư|u)(?:ơ|o)ng\s*0*([0-9][0-9.]*)\b.*\.txt$/i.exec(x);
+        if (!m) continue;
+        if (!book.meta[m[1]]) setChapter(book, m[1], readFileSync(join(dir, x), 'utf8'));
+        rmSync(join(dir, x));
+      }
+      setChapter(book, number, text);
+      const title = safe(folder).includes(' - ') ? safe(folder).split(' - ').slice(1).join(' - ') : safe(folder);
+      writeFileSync(ep, buildEpub(book, title));
+      return { name: `${safe(folder)}.epub` };
     },
   };
 
