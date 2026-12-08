@@ -30,6 +30,7 @@ export interface Settings {
   nerMinLen: number;
   nerMaxLen: number;
   nerMinFreq: number;
+  nerTypes: ('PER' | 'LOC' | 'ORG')[];
 }
 
 export const DEFAULTS: Settings = {
@@ -57,6 +58,7 @@ export const DEFAULTS: Settings = {
   nerMinLen: 2,
   nerMaxLen: 5,
   nerMinFreq: 2,
+  nerTypes: ['PER', 'LOC', 'ORG'],
 };
 
 const KEY = 'gb.settings.v1';

@@ -49,7 +49,7 @@ export function hanVietName(key: string, readings: Map<string, string>, person: 
   let complete = true;
   const syl: string[] = chars.map((c, i) => {
     if (DOTS.includes(c)) return '·';
-    let s = CHAR_OVERRIDE[c] || readings.get(c) || readings.get(toSimplified(c));
+    let s = CHAR_OVERRIDE[c] || readings.get(c);
     if (i === 0 && SURNAME_OVERRIDE[c]) s = SURNAME_OVERRIDE[c];
     if (!s) {
       complete = false;

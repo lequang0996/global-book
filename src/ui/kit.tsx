@@ -54,11 +54,11 @@ function closeTopOverlay(): boolean {
   return false;
 }
 
-export function Sheet({ onClose, children, title }: { onClose: () => void; children: ComponentChildren; title?: string }) {
+export function Sheet({ onClose, children, title, wide }: { onClose: () => void; children: ComponentChildren; title?: string; wide?: boolean }) {
   useOverlayClose(onClose);
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true">
+      <div class={`sheet${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
         <div class="grip" />
         {title && (
           <div class="row" style={{ marginBottom: 10 }}>

@@ -1,170 +1,355 @@
 /**
- * Phân tích tên riêng (Nhân danh / Địa danh / Tổ chức) của một truyện bằng LAC chạy trên máy.
- * Kết quả từng chương được nhớ (kv ner:<truyện>:<chương>) để lần sau không phải chạy lại.
- * Tên được duyệt sẽ lưu vào TỪ ĐIỂN RIÊNG của truyện (chỉ trên máy người dùng):
- *   chữ Hán = Hán Việt (đọc tiếng Việt) + Pinyin không dấu (đọc ngôn ngữ khác).
+ * Phân tích tên riêng (Nhân danh / Địa danh / Tổ chức) bằng LAC chạy trên máy — làm ĐÚNG như công cụ tham chiếu
+ * (Quick Translate Me: pipeline.analyze_names + analyzer.build_candidates + namehv):
+ *  1. Mỗi chương: nguyên văn đã xoá rác -> LAC (lacCore.tagChapter) -> {cụm: {loại: số lần}}; nhớ theo chữ ký nội dung.
+ *  2. Cộng dồn theo thứ tự chương; "loại đầu tiên" = loại gặp đầu tiên ở chương xuất hiện đầu tiên.
+ *  3. Lọc độ dài (số chữ), tổng số lần của các loại đang chọn ≥ tần suất tối thiểu.
+ *  4. Hán Việt: âm đầu tiên trong PhienAm của từ điển QT (names.ts), viết hoa từng âm tiết, hậu tố viết thường.
+ *  5. Đánh dấu đã có trong Names (từ điển QT) / từ điển riêng của truyện; tick sẵn tên chưa có và đủ phiên âm.
+ *  6. Sắp theo mã Unicode của chữ Hán; xuất file `Hán=Hán Việt` giống hệt file Name_<truyện>_<ngày giờ>.txt.
  */
-import { blobGet, getText, kvGet, kvSet, listChapters, listNames, putNames, type Story } from '../db';
-import { dictStore, firstMeaning, splitEntry } from '../qt/dict';
+import { blobGet, getText, kvGet, kvSet, listChapters, listNames, putNames, type Chapter, type Story } from '../db';
+import { dictStore, firstMeaning } from '../qt/dict';
+import { engine, toSimplified } from '../qt/engine';
+import { appConfig } from '../config';
+import { JunkCleaner } from '../postprocess';
+import { ensureSource } from '../library';
 import { hanVietName, pinyinName } from './names';
+import type { ChapterEnts } from './lacCore';
 import { settings } from '../settings';
-import { parseRange } from '../text';
 import LacWorker from '../../workers/lac.worker?worker';
 
+export type NerType = 'PER' | 'LOC' | 'ORG';
+export const NER_TYPES: NerType[] = ['PER', 'LOC', 'ORG'];
+
 export interface NameCandidate {
-  han: string;
+  han: string; // nguyên văn trong truyện (khoá file xuất)
+  dictKey: string; // giản thể (khoá từ điển)
   vi: string;
   pinyin: string;
-  type: 'PER' | 'LOC' | 'ORG';
+  type: NerType; // loại chiếm nhiều nhất
   count: number;
-  complete: boolean;
-  exists: boolean;
+  complete: boolean; // đủ phiên âm
+  exists: string | null; // nghĩa đã có trong Names / từ điển truyện
+  current: string; // convert hiện tại
+  sample: string; // ngữ cảnh ở chương xuất hiện đầu tiên
+  chapter: number; // vị trí chương xuất hiện đầu tiên (0-based)
   checked: boolean;
 }
 
-let worker: Worker | null = null;
-let seq = 0;
-const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
+export interface NamesResult {
+  candidates: NameCandidate[];
+  chapters: number; // số chương trong phạm vi
+  analyzed: number; // số chương chạy LAC
+  cached: number; // số chương lấy từ bộ nhớ đệm
+  skipped: number; // chương không có nguyên văn
+  first: number;
+  last: number;
+}
 
-function getWorker(): Worker {
-  if (!worker) {
-    worker = new LacWorker();
-    worker.onmessage = (e) => {
+export interface AnalyzeOpts {
+  /** vị trí chương (0-based); bỏ trống = cả truyện */
+  positions?: number[];
+  onProgress?: (p: { phase: 'lac' | 'build'; done: number; total: number }) => void;
+  cancel?: { cancelled: boolean };
+  /** tải nguyên văn còn thiếu (truyện nhập bằng link) — mặc định có */
+  fetchMissing?: boolean;
+}
+
+// ---------------------------------------------------------------- nhóm worker LAC
+interface Slot {
+  w: Worker;
+  busy: boolean;
+}
+let pool: Slot[] = [];
+let seq = 0;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+const pending = new Map<number, { resolve: (v: ChapterEnts) => void; reject: (e: Error) => void; slot: Slot }>();
+const waiters: (() => void)[] = [];
+
+function poolSize(): number {
+  const hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
+  return Math.max(1, Math.min(4, hc - 1));
+}
+
+function ensurePool() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+  while (pool.length < poolSize()) {
+    const slot: Slot = { w: new LacWorker(), busy: false };
+    slot.w.onmessage = (e) => {
       const { id, ok, res, error } = e.data;
       const p = pending.get(id);
       if (!p) return;
       pending.delete(id);
+      p.slot.busy = false;
+      waiters.shift()?.();
       ok ? p.resolve(res) : p.reject(new Error(error));
+      scheduleIdle();
     };
+    pool.push(slot);
   }
-  return worker;
 }
 
-function tag(lines: string[]): Promise<Record<string, Record<string, number>>> {
+function scheduleIdle() {
+  if (pending.size) return;
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(disposeLac, 60_000); // giải phóng ~35 MB/worker khi không dùng
+}
+
+async function tag(lines: string[]): Promise<ChapterEnts> {
+  ensurePool();
+  let slot = pool.find((s) => !s.busy);
+  while (!slot) {
+    await new Promise<void>((r) => waiters.push(r));
+    slot = pool.find((s) => !s.busy);
+  }
+  slot.busy = true;
   const id = ++seq;
+  const s = slot;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    getWorker().postMessage({ id, lines, maxLen: 8 });
+    pending.set(id, { resolve, reject, slot: s });
+    s.w.postMessage({ id, lines });
   });
 }
 
 export function disposeLac() {
-  worker?.terminate();
-  worker = null;
+  for (const s of pool) s.w.terminate();
+  pool = [];
+  for (const [, p] of pending) p.reject(new Error('cancelled'));
+  pending.clear();
+  waiters.splice(0).forEach((r) => r());
 }
 
-async function readings(): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const lac = await blobGet('lac:phienam');
-  if (lac && typeof lac.data === 'string') {
-    for (const line of lac.data.split(/\r?\n/)) {
-      const kv = splitEntry(line);
-      if (kv) out.set(kv[0], firstMeaning(kv[1]));
+// ---------------------------------------------------------------- nội dung chương
+function sigOf(lines: string[]): string {
+  // FNV-1a 32 bit + độ dài: đủ để biết nguyên văn có đổi không
+  let h = 0x811c9dc5, n = 0;
+  for (const l of lines) {
+    for (let i = 0; i < l.length; i++) {
+      h ^= l.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    h ^= 10;
+    h = Math.imul(h, 0x01000193);
+    n += l.length + 1;
+  }
+  return `${(h >>> 0).toString(36)}:${n}`;
+}
+
+const cacheKey = (storyId: string, idx: number) => `ner3:${storyId}:${idx}`;
+
+/** Nguyên văn đã xoá rác (bản dùng để hiển thị/convert) — null nếu chương chưa có nguyên văn. */
+async function bodyOf(story: Story, ch: Chapter, fetch: boolean): Promise<string[] | null> {
+  let src: string[] = [];
+  try {
+    src = fetch ? await ensureSource(story, ch) : (await getText(story.id, ch.idx, 'src')) || [];
+  } catch {
+    return null;
+  }
+  if (!src.length) return null;
+  return new JunkCleaner(appConfig.value).apply(src);
+}
+
+async function chapterEnts(story: Story, ch: Chapter, body: string[]): Promise<{ ents: ChapterEnts; cached: boolean }> {
+  const sig = sigOf(body);
+  const hit = await kvGet<{ sig: string; ents: ChapterEnts } | null>(cacheKey(story.id, ch.idx), null);
+  if (hit && hit.sig === sig) return { ents: hit.ents, cached: true };
+  const ents = await tag(body);
+  await kvSet(cacheKey(story.id, ch.idx), { sig, ents });
+  return { ents, cached: false };
+}
+
+/** So sánh theo mã Unicode (như sorted() của Python). */
+export function cmpCodePoint(a: string, b: string): number {
+  const x = [...a], y = [...b];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const d = x[i].codePointAt(0)! - y[i].codePointAt(0)!;
+    if (d) return d;
+  }
+  return x.length - y.length;
+}
+
+function snippet(line: string, key: string, width = 14): string {
+  const i = line.indexOf(key);
+  if (i < 0) return '';
+  const a = Math.max(0, i - width), b = Math.min(line.length, i + key.length + width);
+  return (a ? '…' : '') + line.slice(a, b) + (b < line.length ? '…' : '');
+}
+
+// ---------------------------------------------------------------- phân tích
+export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promise<NamesResult> {
+  if (!(await blobGet('lac:weights'))) throw new Error('LAC_MISSING');
+  const chs = await listChapters(story.id);
+  const positions = (opts.positions ?? chs.map((_, i) => i)).filter((p) => p >= 0 && p < chs.length);
+  const total = positions.length;
+  const fetchMissing = opts.fetchMissing !== false && story.kind === 'web';
+  const results: (ChapterEnts | null)[] = new Array(total).fill(null);
+  const bodies = new Map<number, string[]>();
+  let next = 0, done = 0, analyzed = 0, cached = 0, skipped = 0;
+  let failure: Error | null = null;
+  const conc = poolSize() + 2; // vài luồng tải nguyên văn chạy trước LAC
+  const runOne = async () => {
+    while (next < total && !failure) {
+      if (opts.cancel?.cancelled) return;
+      const i = next++;
+      const ch = chs[positions[i]];
+      const body = await bodyOf(story, ch, fetchMissing);
+      if (opts.cancel?.cancelled) return;
+      if (!body) skipped++;
+      else {
+        try {
+          const r = await chapterEnts(story, ch, body);
+          results[i] = r.ents;
+          r.cached ? cached++ : analyzed++;
+          if (total <= 50) bodies.set(i, body); // giữ để lấy ngữ cảnh (phạm vi nhỏ)
+        } catch (e) {
+          failure = e as Error;
+          return;
+        }
+      }
+      done++;
+      opts.onProgress?.({ phase: 'lac', done, total });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(conc, Math.max(1, total)) }, runOne));
+  if (opts.cancel?.cancelled) throw new Error('cancelled');
+  if (failure) throw failure;
+
+  // cộng dồn theo thứ tự chương
+  const totals = new Map<string, Record<string, number>>();
+  const firstType = new Map<string, string>();
+  const firstCh = new Map<string, number>();
+  results.forEach((ents, i) => {
+    if (!ents) return;
+    for (const [key, tc] of Object.entries(ents)) {
+      let d = totals.get(key);
+      if (!d) totals.set(key, (d = {}));
+      for (const [t, c] of Object.entries(tc)) {
+        d[t] = (d[t] || 0) + c;
+        if (!firstType.has(key)) firstType.set(key, t);
+      }
+      if (!firstCh.has(key)) firstCh.set(key, i);
+    }
+  });
+  opts.onProgress?.({ phase: 'build', done: 0, total: 1 });
+  const candidates = await buildCandidates(story, totals, firstType, firstCh);
+
+  // ngữ cảnh: dòng đầu tiên chứa tên ở chương xuất hiện đầu tiên
+  const need = new Map<number, NameCandidate[]>();
+  for (const c of candidates) {
+    const arr = need.get(c.chapter) || [];
+    arr.push(c);
+    need.set(c.chapter, arr);
+  }
+  for (const [i, list] of need) {
+    const body = bodies.get(i) || (await bodyOf(story, chs[positions[i]], false)) || [];
+    for (const c of list) {
+      const line = body.find((l) => l.includes(c.han));
+      c.sample = line ? snippet(line.trim(), c.han) : '';
+      c.chapter = positions[i];
     }
   }
-  for (const [k, v] of await dictStore.phienAm()) if (!out.has(k)) out.set(k, firstMeaning(v));
-  return out;
+  return { candidates, chapters: total, analyzed, cached, skipped, first: positions[0] ?? 0, last: positions[total - 1] ?? 0 };
 }
 
-export interface AnalyzeOpts {
-  range: string; // '' = mọi chương có nguyên văn, '1-50', '1-20,30'
-  onProgress?: (done: number, total: number) => void;
-  cancel?: { cancelled: boolean };
+async function buildCandidates(
+  story: Story,
+  totals: Map<string, Record<string, number>>,
+  firstType: Map<string, string>,
+  firstCh: Map<string, number>,
+): Promise<NameCandidate[]> {
+  const s = settings.value;
+  const minL = Math.max(1, Math.min(s.nerMinLen, s.nerMaxLen)), maxL = Math.max(s.nerMinLen, s.nerMaxLen);
+  const minF = Math.max(1, s.nerMinFreq);
+  const want = new Set<string>(s.nerTypes?.length ? s.nerTypes : NER_TYPES);
+  const keep: { key: string; sel: Record<string, number>; count: number }[] = [];
+  for (const [key, tc] of totals) {
+    const len = [...key].length;
+    if (len < minL || len > maxL) continue;
+    const sel: Record<string, number> = {};
+    let count = 0;
+    for (const [t, n] of Object.entries(tc)) {
+      if (!want.has(t)) continue;
+      sel[t] = n;
+      count += n;
+    }
+    if (count < minF) continue;
+    keep.push({ key, sel, count });
+  }
+  if (!keep.length) return [];
+  // âm Hán Việt của từng chữ: PhienAm của từ điển QT, thử chữ gốc rồi chữ giản thể; lấy âm đầu tiên
+  const readings = new Map<string, string>();
+  const chars = new Set<string>();
+  for (const k of keep) for (const c of k.key) if (c !== '·' && c !== '・') chars.add(c);
+  for (const c of chars) {
+    const v = (await dictStore.get('phienam', c)) || (await dictStore.get('phienam', toSimplified(c)));
+    if (v) readings.set(c, firstMeaning(v));
+  }
+  const storyNames = new Map((await listNames(story.id)).map((n) => [toSimplified(n.han), n.vi]));
+  const out: NameCandidate[] = [];
+  for (const k of keep) {
+    const dictKey = toSimplified(k.key);
+    const person = firstType.get(k.key) === 'PER';
+    const { vi, complete } = hanVietName(k.key, readings, person);
+    const exists = (await dictStore.get('name', dictKey)) ?? storyNames.get(dictKey) ?? null;
+    const type = (Object.entries(k.sel).sort((a, b) => b[1] - a[1])[0][0] || 'PER') as NerType;
+    out.push({
+      han: k.key, dictKey, vi, pinyin: pinyinName(k.key, person), type, count: k.count, complete, exists,
+      current: '', sample: '', chapter: firstCh.get(k.key) ?? 0, checked: exists === null && complete,
+    });
+  }
+  // convert hiện tại của từng tên
+  try {
+    const cur = await engine.translateLines(out.map((c) => c.dictKey), await dictStore.storyNames(story.id));
+    cur.forEach((r, i) => (out[i].current = r.text));
+  } catch {
+    /* không bắt buộc */
+  }
+  return out.sort((a, b) => cmpCodePoint(a.han, b.han));
+}
+
+/** Nội dung file Name: `Hán=Hán Việt`, sắp theo mã Unicode, LF, không dòng trống, không xuống dòng cuối. */
+export function exportNames(cands: NameCandidate[]): string {
+  const rows = new Map<string, string>();
+  for (const c of cands) {
+    const v = c.vi.split(/\s+/).filter(Boolean).join(' ');
+    if (c.han && v && !c.han.includes('=')) rows.set(c.han, v);
+  }
+  return [...rows.keys()].sort(cmpCodePoint).map((k) => `${k}=${rows.get(k)}`).join('\n');
+}
+
+/** Name_<Tên_truyện_không_dấu>_<yyyymmdd_hhmmss>.txt */
+export function exportFileName(story: Story, now = new Date()): string {
+  const slug = (s: string) =>
+    s.normalize('NFD').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  const p = (n: number) => String(n).padStart(2, '0');
+  const ts = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  return `Name_${slug(story.viName || '') || slug(story.name || '') || 'Truyen'}_${ts}.txt`;
 }
 
 /**
- * Tự động phân tích tên của các chương idxs (chỉ số 0-based) và lưu tên đủ tin cậy (đủ âm Hán Việt, chưa có)
- * vào từ điển riêng của truyện. Kết quả từng chương được nhớ nên gọi lại rất nhanh. Trả về số tên mới.
+ * Tự động phân tích các chương idxs (chương đang đọc + 3 chương sau) và lưu tên được tick sẵn
+ * (chưa có trong Names/từ điển truyện, đủ phiên âm) vào từ điển riêng của truyện. Trả về số tên mới.
  */
 const autoRunning = new Set<string>();
-/** Hậu tố xưng hô hợp lệ sau tên (陸哥, 楊叔...) */
-const TITLE_SUFFIX = new Set([...'哥姐叔伯兄弟妹姨爺爷婆嫂娘公氏郎君']);
-
 export async function autoNames(story: Story, idxs: number[]): Promise<number> {
   if (story.lang !== 'zh' || !idxs.length) return 0;
   if (!(await blobGet('lac:weights'))) return 0;
   const chs = await listChapters(story.id);
-  const pos = idxs.map((i) => chs.findIndex((c) => c.idx === i)).filter((p) => p >= 0);
-  if (!pos.length) return 0;
-  const lock = `${story.id}:${pos.join(',')}`;
+  const positions = idxs.map((i) => chs.findIndex((c) => c.idx === i)).filter((p) => p >= 0);
+  if (!positions.length) return 0;
+  const lock = `${story.id}:${positions.join(',')}`;
   if (autoRunning.has(lock)) return 0;
   autoRunning.add(lock);
   try {
-    const range = pos.map((p) => String(p + 1)).join(',');
-    const cands = await analyzeStory(story, { range });
-    const pick = cands.filter((c) => c.checked);
-    if (pick.length) {
-      await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
-    }
+    const res = await analyzeStory(story, { positions });
+    const pick = res.candidates.filter((c) => c.checked);
+    if (pick.length) await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
     return pick.length;
   } catch {
     return 0;
   } finally {
     autoRunning.delete(lock);
   }
-}
-
-export async function analyzeStory(story: Story, opts: AnalyzeOpts): Promise<NameCandidate[]> {
-  const chs = await listChapters(story.id);
-  const idxs = parseRange(opts.range, chs.length);
-  const totals = new Map<string, Record<string, number>>();
-  const firstType = new Map<string, string>();
-  let done = 0;
-  for (const i of idxs) {
-    if (opts.cancel?.cancelled) break;
-    const ch = chs[i];
-    if (!ch) continue;
-    const key = `ner:${story.id}:${ch.idx}`;
-    let res = await kvGet<Record<string, Record<string, number>> | null>(key, null);
-    if (!res) {
-      const src = await getText(story.id, ch.idx, 'src');
-      if (src && src.length) {
-        res = await tag(src);
-        await kvSet(key, res);
-      }
-    }
-    if (res) {
-      for (const [w, kinds] of Object.entries(res)) {
-        const t = totals.get(w) || {};
-        for (const [k, n] of Object.entries(kinds)) t[k] = (t[k] || 0) + n;
-        totals.set(w, t);
-        if (!firstType.has(w)) firstType.set(w, Object.keys(kinds)[0]);
-      }
-    }
-    done++;
-    opts.onProgress?.(done, idxs.length);
-  }
-  const s = settings.value;
-  const minL = Math.max(1, Math.min(s.nerMinLen, s.nerMaxLen)), maxL = Math.max(s.nerMinLen, s.nerMaxLen);
-  const existing = new Set((await listNames(story.id)).map((n) => n.han));
-  const rd = await readings();
-  const out: NameCandidate[] = [];
-  for (const [han, kinds] of totals) {
-    const len = [...han].length;
-    if (len < minL || len > maxL) continue;
-    const count = Object.values(kinds).reduce((a, b) => a + b, 0);
-    if (count < s.nerMinFreq) continue;
-    const type = (Object.entries(kinds).sort((a, b) => b[1] - a[1])[0][0] || 'PER') as NameCandidate['type'];
-    const person = (firstType.get(han) || type) === 'PER';
-    const { vi, complete } = hanVietName(han, rd, person);
-    const exists = existing.has(han);
-    out.push({ han, vi, pinyin: pinyinName(han, person), type, count, complete, exists, checked: !exists && complete });
-  }
-  // "Tên + động từ" do LAC dính chữ (vd 秦銘笑 = 秦銘 + 笑): bỏ chọn khi tên gốc xuất hiện nhiều hơn hẳn
-  const counts = new Map(out.map((c) => [c.han, c.count]));
-  for (const c of out) {
-    if (!c.checked) continue;
-    const chars = [...c.han];
-    for (let cut = 1; cut <= 2 && chars.length - cut >= 2; cut++) {
-      const base = chars.slice(0, -cut).join('');
-      const tail = chars.slice(-cut).join('');
-      if (cut === 1 && TITLE_SUFFIX.has(tail)) continue;
-      const baseN = counts.get(base) ?? (existing.has(base) ? Infinity : 0);
-      if (baseN >= c.count * 5) {
-        c.checked = false;
-        break;
-      }
-    }
-  }
-  return out.sort((a, b) => b.count - a.count);
 }

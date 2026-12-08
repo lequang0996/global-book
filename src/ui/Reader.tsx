@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from './icons';
 import { back, go, Sheet, toast, Seg, Switch, ProgressRing } from './kit';
-import { ChapterList, NerSheet } from './Story';
+import { ChapterList } from './Story';
+import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, putText, deleteText, type Chapter, type Story } from '../core/db';
 import { convertChapter, ensureSource, sourceHeading, touchStory } from '../core/library';
@@ -465,7 +466,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       {sheet === 'ner' && ch && (
         <NerSheet
           story={story}
-          initialRange={String(chs.findIndex((c) => c.idx === idx) + 1)}
+          positions={[chs.findIndex((c) => c.idx === idx)]}
           autoRun
           onClose={() => setSheet('')}
           onSaved={async () => {

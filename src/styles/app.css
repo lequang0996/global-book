@@ -1572,3 +1572,40 @@ input[type='range'] {
 }
 .chip-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .sel-pop .btn { background: var(--danger); color: #fff; border: 0; box-shadow: none; }
+
+/* Phân tích tên */
+.sheet.wide {
+  max-width: 980px;
+}
+.ner-list .name-row {
+  align-items: flex-start;
+}
+.ner-vi {
+  flex: 1 1 200px;
+  min-width: 160px;
+  padding: 6px 10px;
+  height: auto;
+}
+.ner-meta .ok {
+  color: var(--ok, #2e7d4f);
+}
+.ner-meta .warn {
+  color: var(--danger, #c0392b);
+}
+.ner-ctx {
+  font-family: var(--font-han, inherit);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ner-actions {
+  position: sticky;
+  bottom: calc(-22px - var(--sab));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0 4px;
+  margin-top: 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}

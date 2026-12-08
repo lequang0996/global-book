@@ -24,6 +24,10 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated (thư mục `Tên Trung - Tên Việt` cho truyện Trung).
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
+- Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +
+  namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
+  `scripts/wasm/gemv.wat`), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
+  `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện.
 - Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +1 linh thạch, tối đa 10/ngày.
   Premium Plus/Pro tắt toàn bộ quảng cáo.
 

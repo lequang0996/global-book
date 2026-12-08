@@ -9,9 +9,8 @@ import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, t
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick } from '../core/queue';
-import { readingLang, settings, patchSettings, isPro } from '../core/settings';
-import { lacReady } from '../core/resources';
-import { analyzeStory, type NameCandidate } from '../core/ner/analyze';
+import { readingLang, isPro } from '../core/settings';
+import { NerSheet } from './NerSheet';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
 
@@ -199,125 +198,6 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
 }
 
 // ---------------------------------------------------------------- NER
-export function NerSheet({ story, onClose, initialRange = '', autoRun = false, onSaved }: { story: S; onClose: () => void; initialRange?: string; autoRun?: boolean; onSaved?: () => void }) {
-  const [range, setRange] = useState(initialRange);
-  const [prog, setProg] = useState<[number, number] | null>(null);
-  const [cands, setCands] = useState<NameCandidate[] | null>(null);
-  const [cancel] = useState({ cancelled: false });
-  const s = settings.value;
-  useEffect(() => () => void (cancel.cancelled = true), []);
-  useEffect(() => {
-    if (autoRun && lacReady.value) void run();
-  }, []);
-
-  const run = async () => {
-    setProg([0, 1]);
-    try {
-      const res = await analyzeStory(story, { range, onProgress: (d, tt) => setProg([d, tt]), cancel });
-      setCands(res);
-    } catch (e) {
-      toast((e as Error).message === 'LAC_MISSING' ? t('nerNeedModel') : (e as Error).message);
-    } finally {
-      setProg(null);
-    }
-  };
-  const save = async () => {
-    if (!cands) return;
-    const pick = cands.filter((c) => c.checked);
-    await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
-    toast(t('nerSaved', { n: pick.length }));
-    onSaved?.();
-    onClose();
-  };
-  const upd = (i: number, p: Partial<NameCandidate>) => setCands(cands!.map((c, j) => (j === i ? { ...c, ...p } : c)));
-  const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('nerLoc') : t('nerOrg'));
-
-  return (
-    <Sheet onClose={onClose} title={t('nerTitle')}>
-      {!lacReady.value && (
-        <div class="notice" style={{ marginBottom: 12 }}>
-          <Icon name="download" />
-          <div class="grow">
-            {t('nerNeedModel')}{' '}
-            <button class="btn btn-sm btn-gold" style={{ marginTop: 8 }} onClick={() => go({ name: 'resources' })}>
-              {t('resTitle')}
-            </button>
-          </div>
-        </div>
-      )}
-      {!cands && (
-        <div class="stack">
-          <div class="field">
-            <label>{t('nerRange')}</label>
-            <input class="input" value={range} placeholder="1-50" onInput={(e) => setRange((e.target as HTMLInputElement).value)} />
-            <span class="tiny faint">{t('nerRangeHint')}</span>
-          </div>
-          <div class="row wrap small">
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMinLen')}
-              <input class="input" type="number" min={1} max={8} style={{ width: 64 }} value={s.nerMinLen} onInput={(e) => patchSettings({ nerMinLen: +(e.target as HTMLInputElement).value || 2 })} />
-            </label>
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMaxLen')}
-              <input class="input" type="number" min={1} max={8} style={{ width: 64 }} value={s.nerMaxLen} onInput={(e) => patchSettings({ nerMaxLen: +(e.target as HTMLInputElement).value || 5 })} />
-            </label>
-            <label class="row" style={{ gap: 6 }}>
-              {t('nerMinFreq')}
-              <input class="input" type="number" min={1} style={{ width: 64 }} value={s.nerMinFreq} onInput={(e) => patchSettings({ nerMinFreq: +(e.target as HTMLInputElement).value || 2 })} />
-            </label>
-          </div>
-          {prog ? (
-            <div>
-              <div class="row small" style={{ marginBottom: 8 }}>
-                <div class="spinner" /> {t('nerRunning', { d: prog[0], t: prog[1] })}
-              </div>
-              <div class="progress">
-                <i style={{ width: `${(prog[0] / Math.max(1, prog[1])) * 100}%` }} />
-              </div>
-            </div>
-          ) : (
-            <button class="btn btn-primary" onClick={run} disabled={!lacReady.value}>
-              <Icon name="userSearch" size={19} /> {t('nerRun')}
-            </button>
-          )}
-        </div>
-      )}
-      {cands && cands.length === 0 && <div class="empty">{t('nerEmpty')}</div>}
-      {cands && cands.length > 0 && (
-        <>
-          <div class="small faint" style={{ marginBottom: 6 }}>
-            {t('nerSettings', { a: s.nerMinLen, b: s.nerMaxLen, c: s.nerMinFreq })}
-          </div>
-          <div>
-            {cands.slice(0, 400).map((c, i) => (
-              <div class="name-row" key={c.han}>
-                <button class={`check ${c.checked ? 'on' : ''}`} onClick={() => upd(i, { checked: !c.checked })}>
-                  <Icon name="check" size={14} stroke={3} />
-                </button>
-                <div class="stack" style={{ gap: 6 }}>
-                  <div class="row">
-                    <span class="han">{c.han}</span>
-                    <span class="badge">{typeLabel(c.type)}</span>
-                    <span class="tiny faint">{t('nerTimes', { n: c.count })}</span>
-                    {c.exists && <span class="badge ok">{t('nerExists')}</span>}
-                  </div>
-                  <div class="row">
-                    <input class="input" value={c.vi} aria-label={t('hanviet')} onInput={(e) => upd(i, { vi: (e.target as HTMLInputElement).value })} />
-                    <input class="input" value={c.pinyin} aria-label={t('pinyin')} onInput={(e) => upd(i, { pinyin: (e.target as HTMLInputElement).value })} />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <button class="btn btn-primary btn-block" style={{ marginTop: 14 }} onClick={save}>
-            {t('nerSave', { n: cands.filter((c) => c.checked).length })}
-          </button>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
 function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
   const [names, setNames] = useState<StoryName[] | null>(null);
   const [q, setQ] = useState('');
