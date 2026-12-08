@@ -251,7 +251,8 @@ export async function collectExport(
     onProgress?.(i, chs.length);
     let lines: string[] | null = null;
     if (mode === 'edit') lines = await getText(story.id, ch.idx, 'edit');
-    if (!lines && (mode === 'convert' || fillConvert)) {
+    // chỉ dùng chương đã tải nguyên văn: không tự tải thêm chương
+    if (!lines && (mode === 'convert' || fillConvert) && (await getText(story.id, ch.idx, 'src'))?.length) {
       try {
         lines = (await convertChapter(story, ch)).map((r) => r.text);
       } catch {

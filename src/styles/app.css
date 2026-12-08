@@ -2,9 +2,10 @@
    Global Book — giao diện sang trọng, hai chế độ sáng (mặc định) / tối
    ========================================================================= */
 :root {
-  --font-ui: 'Be Vietnam Pro', 'Roboto', 'Segoe UI', system-ui, -apple-system, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-comic: 'Comic Sans MS', 'Comic Sans', 'Mali', 'Chalkboard SE', 'Comic Neue', 'Roboto', system-ui, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-ui: 'Comic Sans MS', 'Comic Sans', 'Mali', 'Chalkboard SE', 'Roboto', 'Segoe UI', system-ui, -apple-system, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-serif: 'Literata Variable', 'Literata', 'Noto Serif', 'Georgia', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', serif;
-  --font-display: 'Literata Variable', 'Literata', 'Noto Serif', 'Georgia', 'Noto Serif CJK SC', 'Songti SC', serif;
+  --font-display: var(--font-comic);
 
   --bg: #fbf7f0;
   --bg-glow-1: rgba(120, 160, 230, 0.28);
@@ -102,8 +103,15 @@ body::before {
   pointer-events: none;
   background:
     radial-gradient(40vmax 40vmax at 8% 0%, var(--bg-glow-1), transparent 60%),
-    radial-gradient(42vmax 42vmax at 100% 18%, var(--bg-glow-2), transparent 62%);
+    radial-gradient(42vmax 42vmax at 100% 18%, var(--bg-glow-2), transparent 62%),
+    var(--doodle, none) 0 0 / 280px 280px repeat;
   z-index: 0;
+}
+:root {
+  --doodle: var(--doodle-l);
+}
+:root[data-theme='dark'] {
+  --doodle: var(--doodle-d);
 }
 button,
 input,
@@ -3093,6 +3101,7 @@ input[type='range'] {
   content-visibility: auto;
   contain-intrinsic-size: auto 58px;
   transition: background 0.15s;
+  cursor: pointer;
 }
 .chx:last-child {
   border-bottom: 0;
@@ -3590,4 +3599,67 @@ input[type='range'] {
 }
 :root[data-theme='dark'] .unlock-bal {
   color: var(--gold);
+}
+
+/* tải chương */
+.dl-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.dl-ic {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.dl-card b {
+  display: block;
+  font-size: 15px;
+}
+.dl-card small {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.dl-card .btn {
+  flex: none;
+  gap: 6px;
+}
+.chx-dl {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.chx-dl:active {
+  transform: scale(0.94);
+}
+.export-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  background: var(--accent-soft);
+  color: var(--ink-2);
+}
+.export-note.warn {
+  background: rgba(208, 69, 91, 0.1);
+  color: var(--danger);
 }

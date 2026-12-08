@@ -4,12 +4,13 @@ import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
-// Font đóng gói trong app (đọc offline): Literata cho nội dung truyện/tiêu đề, Be Vietnam Pro cho giao diện
+// Font đóng gói trong app (đọc offline): Literata cho kiểu chữ có chân; Mali thay Comic Sans MS trên máy không có sẵn (Android)
 import '@fontsource-variable/literata';
-import '@fontsource/be-vietnam-pro/400.css';
-import '@fontsource/be-vietnam-pro/500.css';
-import '@fontsource/be-vietnam-pro/600.css';
-import '@fontsource/be-vietnam-pro/700.css';
+import { doodleTile } from './assets/doodle.js';
+import '@fontsource/mali/400.css';
+import '@fontsource/mali/500.css';
+import '@fontsource/mali/600.css';
+import '@fontsource/mali/700.css';
 import './styles/app.css';
 import { App } from './ui/App';
 import { back } from './ui/kit';
@@ -21,6 +22,10 @@ import { initAds } from './core/ads';
 import { initBilling } from './core/billing';
 import { checkFlexibleUpdate } from './core/update';
 import { isNative } from './core/platform';
+
+// hình nền doodle tự vẽ cho toàn app (sáng: nét xanh đậm, tối: nét xanh ngọc)
+document.documentElement.style.setProperty('--doodle-l', doodleTile('#1E3A6E', 0.14));
+document.documentElement.style.setProperty('--doodle-d', doodleTile('#43D4F2', 0.1));
 
 let servicesStarted = false;
 /** Các dịch vụ chạy sau khi người dùng đã chọn ngôn ngữ (UMP phải hiện sau popup ngôn ngữ). */

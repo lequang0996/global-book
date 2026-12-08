@@ -3,22 +3,33 @@ import { signal } from '@preact/signals';
 import { Modal, go } from './kit';
 import { Icon } from './icons';
 import { t } from '../i18n';
-import { settings, isPro } from '../core/settings';
+import { settings, isPro, isPremium } from '../core/settings';
 import { UNLOCK_COST, spendStones } from '../core/stones';
 
-const state = signal<{ feature: string; resolve: (ok: boolean) => void } | null>(null);
+interface UnlockOpts {
+  plan: 'plus' | 'pro';
+  sub: string;
+  cost: number;
+}
+const state = signal<({ feature: string; resolve: (ok: boolean) => void } & UnlockOpts) | null>(null);
 
-/** true nếu được dùng tính năng (gói Pro, hoặc vừa trả linh thạch). */
+/** true nếu được dùng tính năng (đủ gói, hoặc vừa trả linh thạch). */
+export function unlockFeature(feature: string, o: UnlockOpts): Promise<boolean> {
+  if (o.plan === 'pro' ? isPro() : isPremium()) return Promise.resolve(true);
+  return new Promise((resolve) => (state.value = { feature, ...o, resolve }));
+}
+
+/** Tính năng Pro: gói Pro, hoặc 500 linh thạch cho 1 lần dùng. */
 export function unlockPro(feature: string): Promise<boolean> {
-  if (isPro()) return Promise.resolve(true);
-  return new Promise((resolve) => (state.value = { feature, resolve }));
+  return unlockFeature(feature, { plan: 'pro', sub: t('unlockSub', { n: UNLOCK_COST }), cost: UNLOCK_COST });
 }
 
 export function UnlockHost() {
   const st = state.value;
   if (!st) return null;
   const bal = settings.value.stones;
-  const enough = bal >= UNLOCK_COST;
+  const cost = st.cost;
+  const enough = bal >= cost;
   const done = (ok: boolean) => {
     state.value = null;
     st.resolve(ok);
@@ -30,15 +41,15 @@ export function UnlockHost() {
           <Icon name="lock" size={26} />
         </div>
         <h3>{st.feature}</h3>
-        <p>{t('unlockSub', { n: UNLOCK_COST })}</p>
+        <p>{st.sub}</p>
         <div class="unlock-bal">
           <Icon name="gem" size={16} /> {t('stonesBalance', { n: bal })}
         </div>
         <button class="btn btn-gold btn-block" onClick={() => (done(false), go({ name: 'premium' }))}>
-          <Icon name="crown" size={18} /> {t('unlockPro')}
+          <Icon name="crown" size={18} /> {st.plan === 'pro' ? t('unlockPro') : t('unlockPlus')}
         </button>
-        <button class="btn btn-primary btn-block" disabled={!enough} onClick={() => done(spendStones(UNLOCK_COST))}>
-          <Icon name="gem" size={18} /> {enough ? t('unlockStones', { n: UNLOCK_COST }) : t('unlockLack', { n: UNLOCK_COST - bal })}
+        <button class="btn btn-primary btn-block" disabled={!enough} onClick={() => done(spendStones(cost))}>
+          <Icon name="gem" size={18} /> {enough ? (st.plan === 'pro' ? t('unlockStones', { n: cost }) : t('unlockStonesStory', { n: cost })) : t('unlockLack', { n: cost - bal })}
         </button>
         {!enough && (
           <button class="btn btn-ghost btn-block" onClick={() => (done(false), go({ name: 'stones' }))}>

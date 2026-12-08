@@ -20,6 +20,7 @@ export interface Story {
   lastScroll: number;
   chapterCount: number;
   editedCount: number;
+  dlUnlocked?: boolean; // gói miễn phí đã trả linh thạch để tải truyện này
 }
 
 export interface Chapter {

@@ -195,7 +195,8 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
   const chs = await listChapters(story.id);
   const positions = (opts.positions ?? chs.map((_, i) => i)).filter((p) => p >= 0 && p < chs.length);
   const total = positions.length;
-  const fetchMissing = opts.fetchMissing !== false && story.kind === 'web';
+  // chỉ phân tích chương đã tải; chỉ tải thêm khi được yêu cầu rõ (fetchMissing: true)
+  const fetchMissing = opts.fetchMissing === true && story.kind === 'web';
   const results: (ChapterEnts | null)[] = new Array(total).fill(null);
   const bodies = new Map<number, string[]>();
   let next = 0, done = 0, analyzed = 0, cached = 0, skipped = 0;

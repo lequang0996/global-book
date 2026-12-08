@@ -27,9 +27,12 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +
   namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
-  `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện.
+  `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải, không tự tải thêm).
 - Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 linh thạch, tối đa 10/ngày; xuất EPUB / xuất danh sách tên: gói Pro hoặc 500 linh thạch mỗi lần (`src/ui/Unlock.tsx`); điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
   Premium Plus/Pro tắt toàn bộ quảng cáo.
+- Tải chương (`src/core/download.ts`): Plus 1 luồng nghỉ 1 s/chương, Pro 2 luồng 500 ms; gói miễn phí mở khoá từng truyện bằng 500 linh thạch.
+  Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
+- Font giao diện: Comic Sans MS, thay bằng Mali (đóng gói, có tiếng Việt) trên máy không có. Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc
 - `src/core/`: logic (db IndexedDB, settings, text/heading, qt/ engine + dict, postprocess, gemini, editor, queue,

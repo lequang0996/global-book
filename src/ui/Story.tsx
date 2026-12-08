@@ -9,9 +9,10 @@ import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, t
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick } from '../core/queue';
-import { readingLang, isPro } from '../core/settings';
+import { readingLang, isPro, isPremium } from '../core/settings';
 import { NerSheet } from './NerSheet';
-import { unlockPro } from './Unlock';
+import { unlockPro, unlockFeature } from './Unlock';
+import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, DL_UNLOCK_COST } from '../core/download';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -132,7 +133,7 @@ export function StoryPage({ id }: { id: string }) {
               <button class="action" onClick={onEditAll}>
                 <Icon name="sparkles" size={20} /> {t('editAll')}
               </button>
-              <button class="action" onClick={async () => (await unlockPro(t('exportEpub'))) && setSheet('export')}>
+              <button class="action" onClick={() => setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
                 {!isPro() && <span class="badge gold" style={{ marginLeft: 'auto' }}>Pro</span>}
               </button>
@@ -172,8 +173,58 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
     requestAnimationFrame(() => document.getElementById(`ch-${current}`)?.scrollIntoView({ block: 'center' }));
   }, [current, chapters.length]);
   const zh = story.lang === 'zh';
+  const web = story.kind === 'web';
+  const job = dlJobs.value[story.id];
+  void dlDone.value; // cập nhật khi có chương tải xong
+  const missing = web ? chapters.filter((c) => !isDownloaded(c)) : [];
+  const ensureAccess = async () => {
+    if (canDownload(story)) return true;
+    const ok = await unlockFeature(t('dlTitle'), { plan: 'plus', sub: t('dlSub', { n: DL_UNLOCK_COST }), cost: DL_UNLOCK_COST });
+    if (ok && !isPremium()) await markUnlocked(story);
+    return ok;
+  };
+  const dl = async (list: Chapter[]) => {
+    if (await ensureAccess()) downloadChapters(story, list);
+  };
+  const sp = dlSpeed();
   return (
     <div class="chl">
+      {web && (
+        <div class="dl-card">
+          <div class="dl-ic">
+            <Icon name={canDownload(story) ? 'download' : 'lock'} size={20} />
+          </div>
+          <div class="grow" style={{ minWidth: 0 }}>
+            <b>{job?.running ? t('dlRunning', { a: job.done, b: job.total }) : missing.length ? t('dlTitle') : t('dlAllDone', { n: chapters.length })}</b>
+            <small>
+              {job?.running
+                ? t('dlSpeed', { t: sp.threads, ms: sp.delay })
+                : missing.length
+                  ? t('dlAllSub', { n: missing.length.toLocaleString(lang.value) })
+                  : job && job.failed
+                    ? t('dlFailed', { n: job.failed })
+                    : ''}
+            </small>
+            {job?.running && (
+              <div class="progress" style={{ marginTop: 6 }}>
+                <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
+              </div>
+            )}
+          </div>
+          {job?.running ? (
+            <button class="btn btn-sm btn-ghost" onClick={() => cancelDownload(story.id)}>
+              {t('dlCancel')}
+            </button>
+          ) : (
+            missing.length > 0 && (
+              <button class="btn btn-sm btn-primary" onClick={() => dl(missing)}>
+                {t('dlAll')}
+                {!canDownload(story) && <span class="badge gold">Plus</span>}
+              </button>
+            )
+          )}
+        </div>
+      )}
       <div class="search chl-search">
         <Icon name="search" size={18} />
         <input class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
@@ -199,15 +250,25 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
             const num = c.number && chapters[i + 1]?.number !== c.number ? c.number : '';
             const title = zh ? c.viTitle || c.title : c.title || `#${c.idx + 1}`;
             return (
-              <button key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
+              <div role="button" tabIndex={0} key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
                 <span class="chx-n">{num || <Icon name="book" size={14} />}</span>
                 <span class="chx-t">
                   <b>{title}</b>
                   {zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
-                <span class={`dot ${c.edited ? 'ok' : c.hasSource ? 'src' : ''}`} title={c.edited ? t('statusEdited') : c.hasSource ? t('statusSource') : t('statusOnline')} />
-              </button>
+                {web && !isDownloaded(c) && !c.edited && (
+                  <button
+                    class="chx-dl"
+                    onClick={(e) => (e.stopPropagation(), void dl([c]))}
+                    aria-label={t('dlOne')}
+                    title={t('dlOne')}
+                  >
+                    <Icon name="download" size={16} />
+                  </button>
+                )}
+                <span class={`dot ${c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`} title={c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')} />
+              </div>
             );
           })}
         </div>
@@ -317,7 +378,13 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
   const [mode, setMode] = useState<'edit' | 'convert'>('edit');
   const [fill, setFill] = useState(true);
   const [prog, setProg] = useState<[number, number] | null>(null);
+  const [have, setHave] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    void listChapters(story.id).then((l) => setHave([l.filter((c) => c.hasSource || c.edited).length, l.length]));
+  }, []);
   const run = async () => {
+    if (have && !have[0]) return toast(t('exportNone'));
+    if (!(await unlockPro(t('exportEpub')))) return;
     setProg([0, 1]);
     try {
       const chapters = await collectExport(story, mode, fill, (d, tt) => setProg([d, tt]));
@@ -356,6 +423,11 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
   return (
     <Sheet onClose={onClose} title={t('exportEpub')}>
       <div class="stack">
+        {have && (
+          <div class={`export-note ${have[0] ? '' : 'warn'}`}>
+            <Icon name="download" size={16} /> {have[0] ? t('dlOnlyDownloaded', { n: have[0].toLocaleString(lang.value), total: have[1].toLocaleString(lang.value) }) : t('exportNone')}
+          </div>
+        )}
         <div class="field">
           <label>{t('exportMode')}</label>
           <Seg value={mode} onChange={setMode} options={[{ v: 'edit', label: t('exportEdited') }, { v: 'convert', label: t('exportConvert') }]} />
