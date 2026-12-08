@@ -44,7 +44,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Tải chương (`src/core/download.ts`): Plus 1 luồng nghỉ 1 s/chương, Pro 2 luồng 500 ms; gói miễn phí mở khoá từng truyện bằng 500 linh thạch hoặc tải lẻ 1 linh thạch/chương (hoàn lại nếu lỗi).
   Mặc định đọc online (nguyên văn chỉ giữ trong bộ nhớ tạm, `ensureSource(.., save=false)`); chương đã tải đọc offline từ máy.
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
-- Font giao diện: Comic Sans MS, thay bằng Mali (đóng gói, có tiếng Việt) trên máy không có. Nền doodle tự vẽ: `src/assets/doodle.js`.
+- Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc
 - `src/core/`: logic (db IndexedDB, settings, text/heading, qt/ engine + dict, postprocess, gemini, editor, queue,

@@ -4,13 +4,11 @@ import { App as CapApp } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
-// Font đóng gói trong app (đọc offline): Literata cho kiểu chữ có chân; Mali thay Comic Sans MS trên máy không có sẵn (Android)
-import '@fontsource-variable/literata';
+// Font duy nhất, đóng gói trong app (đọc offline): Itim (OFL, có tiếng Việt) cho giao diện và nội dung truyện
+import '@fontsource/itim/latin-400.css'; // font duy nhất của app (OFL, kiểu Comic)
+import '@fontsource/itim/latin-ext-400.css';
+import '@fontsource/itim/vietnamese-400.css';
 import { doodleTile } from './assets/doodle.js';
-import '@fontsource/mali/400.css';
-import '@fontsource/mali/500.css';
-import '@fontsource/mali/600.css';
-import '@fontsource/mali/700.css';
 import './styles/app.css';
 import { App } from './ui/App';
 import { back } from './ui/kit';

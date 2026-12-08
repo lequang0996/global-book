@@ -10,7 +10,7 @@ import { saveFile, stamp } from './files';
 const STORES = ['stories', 'chapters', 'texts', 'names', 'overlay', 'kv'] as const;
 type StoreName = (typeof STORES)[number];
 const SETTING_KEYS: (keyof Settings)[] = [
-  'theme', 'readLang', 'fontSize', 'lineHeight', 'fontFamily', 'paper', 'autoEdit',
+  'theme', 'readLang', 'fontSize', 'lineHeight', 'paper', 'autoEdit',
   'ttsRate', 'ttsPitch', 'ttsVoice', 'ttsAutoNext', 'nerMinLen', 'nerMaxLen', 'nerMinFreq', 'nerTypes', 'sleepCustom',
 ];
 const skipKv = (k: string) => /^(ner\d*:|res:)/.test(k);

@@ -435,7 +435,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         onWheel={() => ttsOnHere && setFollow(false)}
       >
         <article
-          class={`prose ${s.fontFamily === 'serif' ? 'serif' : ''}`}
+          class="prose"
           style={{ fontSize: `${s.fontSize}px`, lineHeight: s.lineHeight }}
           lang={tab === 'raw' && story.lang === 'zh' ? 'zh' : tab === 'tr' ? 'en' : 'vi'}
         >
@@ -819,10 +819,6 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
               {t('lineHeight')} · {s.lineHeight.toFixed(2)}
             </label>
             <input type="range" min={1.3} max={2.4} step={0.05} value={s.lineHeight} onInput={(e) => patchSettings({ lineHeight: +(e.target as HTMLInputElement).value })} />
-          </div>
-          <div class="field">
-            <label>{t('fontFamily')}</label>
-            <Seg value={s.fontFamily} onChange={(v) => patchSettings({ fontFamily: v })} options={[{ v: 'serif', label: t('fontSerif') }, { v: 'sans', label: t('fontSans') }]} />
           </div>
           <div class="field">
             <label>{t('theme')}</label>

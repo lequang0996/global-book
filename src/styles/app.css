@@ -2,10 +2,9 @@
    Global Book — giao diện sang trọng, hai chế độ sáng (mặc định) / tối
    ========================================================================= */
 :root {
-  --font-comic: 'Comic Sans MS', 'Comic Sans', 'Mali', 'Chalkboard SE', 'Comic Neue', 'Roboto', system-ui, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-ui: 'Comic Sans MS', 'Comic Sans', 'Mali', 'Chalkboard SE', 'Roboto', 'Segoe UI', system-ui, -apple-system, 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --font-serif: 'Literata Variable', 'Literata', 'Noto Serif', 'Georgia', 'Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', serif;
-  --font-display: var(--font-comic);
+  /* một font duy nhất: Itim (đóng gói); chữ Hán dùng font hệ thống vì Itim không có */
+  --font-ui: 'Itim', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-display: var(--font-ui);
 
   --bg: #fbf7f0;
   --bg-glow-1: rgba(120, 160, 230, 0.28);
@@ -1175,9 +1174,6 @@ input[type='range'] {
 .reader.paper .prose {
   color: var(--paper-ink);
 }
-.prose.serif {
-  font-family: var(--font-serif);
-}
 .prose p {
   margin: 0 0 0.85em;
 }
@@ -2002,7 +1998,7 @@ input[type='range'] {
 
 /* nhật ký */
 .log {
-  font-family: ui-monospace, 'Roboto Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 11.5px;
   line-height: 1.55;
   max-height: 40vh;
@@ -2302,7 +2298,7 @@ input[type='range'] {
 }
 .ner-stats b {
   font-size: 20px;
-  font-family: var(--font-serif);
+  font-family: var(--font-ui);
   color: var(--ink);
 }
 .ner-stats span {
@@ -2351,7 +2347,7 @@ input[type='range'] {
   background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
 }
 .ner-han {
-  font-family: var(--font-serif);
+  font-family: var(--font-ui);
   font-size: 17px;
   font-weight: 700;
   color: var(--gold);
@@ -3295,7 +3291,7 @@ input[type='range'] {
 }
 .dict-han {
   grid-area: han;
-  font-family: var(--font-serif);
+  font-family: var(--font-ui);
   font-size: 20px;
   font-weight: 700;
   color: var(--gold);
@@ -3695,7 +3691,7 @@ input[type='range'] {
 }
 .key-row code {
   flex: 1;
-  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 14px;
   letter-spacing: 0.04em;
   color: var(--ink);
@@ -3744,7 +3740,7 @@ input[type='range'] {
 }
 .key-row code {
   flex: 1;
-  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 14px;
   letter-spacing: 0.04em;
   color: var(--ink);
@@ -3776,6 +3772,6 @@ input[type='range'] {
 }
 .key-input {
   min-height: 84px;
-  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-family: var(--font-ui);
   font-size: 13px;
 }

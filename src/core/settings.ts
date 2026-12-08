@@ -11,8 +11,6 @@ export interface Settings {
   readLang: 'auto' | UiLang; // ngôn ngữ đọc; auto = theo ngôn ngữ giao diện
   fontSize: number;
   lineHeight: number;
-  fontFamily: 'serif' | 'sans'; // sans = Comic (Comic Sans MS / Mali)
-  fontV: number; // 2 = đã chuyển sang font Comic mặc định
   paper: boolean; // nền giấy ngà ở chế độ sáng
   autoEdit: 'next3' | 'full';
   geminiKeys: string[]; // API key của người dùng, chỉ lưu trên máy (không vào config/Drive)
@@ -42,8 +40,6 @@ export const DEFAULTS: Settings = {
   readLang: 'auto',
   fontSize: 19,
   lineHeight: 1.8,
-  fontFamily: 'sans',
-  fontV: 3,
   paper: true,
   autoEdit: 'next3',
   geminiKeys: [],
@@ -77,7 +73,6 @@ export async function loadSettings(): Promise<void> {
     if (value) {
       const v = { ...DEFAULTS, ...JSON.parse(value) };
       if (v.autoEdit !== 'full') v.autoEdit = 'next3';
-      if ((v.fontV || 0) < 3) (v.fontFamily = 'sans'), (v.fontV = 3); // font Comic mặc định cho cả nội dung truyện
       v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
       settings.value = v;
     }
