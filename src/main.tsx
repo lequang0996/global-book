@@ -35,7 +35,7 @@ async function boot() {
     const dark = settings.value.theme === 'dark';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = settings.value.uiLang || 'vi';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0e0c1b' : '#fbf7f0');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0A1222' : '#fbf7f0');
     if (isNative) void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {});
   });
 

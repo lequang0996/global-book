@@ -4,6 +4,8 @@
  * Link Google Drive KHÔNG có trong ứng dụng: chúng chỉ nằm trong Script Properties của Apps Script.
  */
 const SEALED = import.meta.env.VITE_GB_SEALED || '';
+/** Chỉ khi chạy `npm run dev`: dùng proxy giả lập trong scripts/dev-proxy.mjs (không có trong bản build). */
+export const DEV_PROXY = import.meta.env.DEV && import.meta.env.VITE_GB_DEV_PROXY === '1';
 
 function unseal(s: string): { url: string; token: string } {
   try {
@@ -22,7 +24,7 @@ function unseal(s: string): { url: string; token: string } {
 
 let cache: { url: string; token: string } | null = null;
 export function proxyInfo(): { url: string; token: string } {
-  if (!cache) cache = unseal(SEALED);
+  if (!cache) cache = DEV_PROXY && !SEALED ? { url: '/__gb', token: 'dev' } : unseal(SEALED);
   return cache;
 }
 export const hasProxy = (): boolean => !!proxyInfo().url;

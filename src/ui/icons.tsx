@@ -229,8 +229,8 @@ export function Logo({ size = 40 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" class="logo">
       <defs>
         <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#2A1F5C" />
-          <stop offset="1" stop-color="#120E2A" />
+          <stop offset="0" stop-color="#1C3260" />
+          <stop offset="1" stop-color="#0A1428" />
         </linearGradient>
         <linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stop-color="#F6DFA4" />
@@ -242,7 +242,7 @@ export function Logo({ size = 40 }: { size?: number }) {
       <circle cx="32" cy="25" r="11" fill="none" stroke="url(#lg-gold)" stroke-width="2.4" />
       <path d="M21 25h22M32 14c3.4 3.2 4.8 7 4.8 11s-1.4 7.8-4.8 11c-3.4-3.2-4.8-7-4.8-11s1.4-7.8 4.8-11Z" fill="none" stroke="url(#lg-gold)" stroke-width="2" />
       <path d="M32 44c-5-3.4-11.5-4.4-19-3.6V50c7.5-.8 14 .2 19 3.6 5-3.4 11.5-4.4 19-3.6v-9.6c-7.5-.8-14 .2-19 3.6Z" fill="url(#lg-gold)" />
-      <path d="M32 44v9.6" stroke="#2A1F5C" stroke-width="1.4" />
+      <path d="M32 44v9.6" stroke="#1C3260" stroke-width="1.4" />
     </svg>
   );
 }

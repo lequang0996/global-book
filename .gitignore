@@ -18,3 +18,4 @@ keystore.properties
 # scratch
 .idea/
 .vscode/
+.devdrive/

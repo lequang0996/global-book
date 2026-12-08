@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  readonly VITE_GB_DEV_PROXY?: string;
   readonly VITE_GB_SEALED?: string;
   readonly VITE_ADMOB_BANNER?: string;
   readonly VITE_ADMOB_APP_OPEN?: string;

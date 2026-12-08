@@ -154,7 +154,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const chTitle = ch ? (story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
 
   const requestJob = (kind: 'edit' | 'tr:en') => {
-    if (!remote.available() && !settings.value.geminiKeys.length) {
+    if (!settings.value.geminiKeys.length) {
       toast(t('geminiNoKey'));
       return;
     }

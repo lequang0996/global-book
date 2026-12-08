@@ -3,6 +3,10 @@
  */
 import { CapacitorHttp } from '@capacitor/core';
 import { isNative } from './platform';
+import { DEV_PROXY } from './env';
+
+/** Bản web khi dev: đi qua proxy của vite để tránh CORS với nguồn truyện online. */
+const viaDev = (url: string) => (DEV_PROXY && /^https:\/\//.test(url) && !/googleapis\.com/.test(url) ? `/__gb/fetch?u=${encodeURIComponent(url)}` : url);
 
 export interface HttpOpts {
   method?: 'GET' | 'POST';
@@ -40,7 +44,7 @@ export async function httpText(url: string, opts: HttpOpts = {}): Promise<string
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(url, { method, headers: opts.headers, body: opts.body, signal: ctl.signal, redirect: 'follow' });
+    const r = await fetch(viaDev(url), { method, headers: opts.headers, body: opts.body, signal: ctl.signal, redirect: 'follow' });
     const body = await r.text();
     if (!r.ok) throw new HttpError(r.status, `HTTP ${r.status}`, body);
     return body;

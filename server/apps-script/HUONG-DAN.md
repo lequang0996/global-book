@@ -11,7 +11,7 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
 
    | Property | Giá trị |
    |---|---|
-   | `TOKEN` | giá trị `GB_PROXY_TOKEN` trong file `secrets.txt` (thư mục keystore) |
+   | `TOKEN` | token ngẫu nhiên (mục 2.4, hoặc `GB_PROXY_TOKEN` trong `secrets.txt`) |
    | `DICT_FOLDER` | ID thư mục từ điển QT |
    | `NER_FOLDER` | ID thư mục NER (chứa `analyzer.zip`) |
    | `TRANSLATED_FOLDER` | ID thư mục `Translated` |
@@ -31,16 +31,38 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
 
 ## 2. Keystore ký ứng dụng
 
-Keystore đã được tạo sẵn **ngoài repo** tại `C:\Users\admin\Desktop\github\global-book-keystore\`:
+Một keystore đã được tạo sẵn **ngoài repo** tại `C:\Users\admin\Desktop\github\global-book-keystore\`
+(`globalbook-release.jks`, `KEYSTORE_BASE64.txt`, `secrets.txt`). Bạn có thể dùng luôn, hoặc tự tạo keystore mới theo các bước dưới.
 
-- `globalbook-release.jks`: keystore (PKCS12, RSA 4096, alias `globalbook`, hạn ~27 năm)
-- `KEYSTORE_BASE64.txt`: keystore đã mã hoá base64 để dán vào GitHub Secret
-- `secrets.txt`: mật khẩu, alias và token proxy
+### Tự tạo keystore (Windows, PowerShell)
 
-⚠️ Sao lưu cả thư mục này vào nơi an toàn (USB, trình quản lý mật khẩu). Mất keystore thì chỉ có thể yêu cầu
-Google đặt lại khoá tải lên. **Không** commit thư mục này lên GitHub.
+1. Cần JDK. Nếu đã cài Android Studio thì có sẵn `C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe`. Kiểm tra:
+   ```powershell
+   keytool -help
+   ```
+   Nếu báo không tìm thấy lệnh, thay `keytool` bằng `& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe"`.
+2. Tạo thư mục **ngoài repo** rồi tạo keystore. Lệnh sẽ hỏi mật khẩu (nhập 2 lần, ghi lại cẩn thận):
+   ```powershell
+   mkdir C:\Users\admin\Desktop\github\global-book-keystore -Force; cd C:\Users\admin\Desktop\github\global-book-keystore
+   keytool -genkeypair -v -keystore globalbook-release.jks -storetype PKCS12 -alias globalbook -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=FWs Studio, O=FWs Studio, C=VN"
+   ```
+   Với PKCS12, mật khẩu key trùng mật khẩu keystore.
+3. Chuyển keystore sang base64 để dán vào GitHub Secret `KEYSTORE_BASE64`:
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\globalbook-release.jks")) | Set-Content -NoNewline KEYSTORE_BASE64.txt
+   ```
+4. Tạo token ngẫu nhiên cho Apps Script (dùng cho `TOKEN` và `GB_PROXY_TOKEN`):
+   ```powershell
+   -join (1..48 | ForEach-Object { '0123456789abcdef'[(Get-Random -Maximum 16)] })
+   ```
+5. Xem vân tay SHA-256 khi cần:
+   ```powershell
+   keytool -list -v -keystore globalbook-release.jks -alias globalbook
+   ```
 
-Khuyến nghị: bật **Play App Signing** (mặc định cho ứng dụng mới). Keystore trên là *khoá tải lên* (upload key).
+⚠️ Sao lưu `globalbook-release.jks` và mật khẩu vào nơi an toàn (USB, trình quản lý mật khẩu). **Không** commit lên GitHub
+(`.gitignore` đã chặn `*.jks`). Nên bật **Play App Signing** (mặc định cho ứng dụng mới): khi đó keystore này là *khoá tải lên*,
+nếu mất có thể yêu cầu Google đặt lại.
 
 ## 3. GitHub Secrets
 
@@ -53,7 +75,7 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 | `KEY_ALIAS` | `globalbook` |
 | `KEY_PASSWORD` | `KEY_PASSWORD` trong `secrets.txt` |
 | `GB_PROXY_URL` | Web app URL ở bước 1.5 |
-| `GB_PROXY_TOKEN` | `GB_PROXY_TOKEN` trong `secrets.txt` (trùng `TOKEN` của Apps Script) |
+| `GB_PROXY_TOKEN` | token ở bước 2.4 hoặc trong `secrets.txt` (trùng `TOKEN` của Apps Script) |
 | `ADMOB_APP_ID`, `ADMOB_BANNER`, `ADMOB_APP_OPEN`, `ADMOB_REWARDED` | đã có |
 
 Hoặc dùng GitHub CLI (PowerShell, chạy trong thư mục repo):
@@ -92,3 +114,16 @@ Mỗi lần push lên `main` (hoặc chạy tay ở tab **Actions → Build Andr
 3. Bật GitHub Pages: repo → **Settings → Pages** → Source *Deploy from a branch* → `main` / `/docs`.
 4. Ảnh: `store/icon-512.png`, `store/feature-graphic-1024x500.png`, ảnh màn hình trong `store/phone` và `store/tablet`.
 5. AdMob: liên kết ứng dụng sau khi xuất bản, và tạo thông báo GDPR (Privacy & messaging → European regulations).
+
+## 6. Chạy thử bản web với dữ liệu thật (chỉ khi dev)
+
+`npm run dev` dùng proxy giả lập trong `scripts/dev-proxy.mjs`, đọc ID thư mục từ `.env.local` (đã gitignore):
+
+```
+VITE_GB_DEV_PROXY=1
+GB_DEV_DICT_FOLDER=...
+GB_DEV_NER_FOLDER=...
+GB_DEV_TRANSLATED_FOLDER=...
+GB_DEV_CONFIG_FOLDER=...
+```
+Proxy này chỉ có khi chạy dev, không nằm trong APK/AAB. Bản biên tập/cấu hình ghi khi dev được lưu vào `.devdrive/` trên máy.

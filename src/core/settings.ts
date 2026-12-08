@@ -14,7 +14,7 @@ export interface Settings {
   fontFamily: 'serif' | 'sans';
   paper: boolean; // nền giấy ngà ở chế độ sáng
   autoEdit: 'next3' | 'full';
-  geminiKeys: string[]; // key riêng của người dùng (tuỳ chọn)
+  geminiKeys: string[]; // API key của người dùng, chỉ lưu trên máy (không vào config/Drive)
   geminiModel: string; // '' = theo cấu hình trên Drive
   ttsRate: number;
   ttsPitch: number;

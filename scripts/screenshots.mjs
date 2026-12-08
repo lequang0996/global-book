@@ -29,6 +29,7 @@ async function shoot(device, theme, lang) {
     colorScheme: theme,
   });
   const page = await ctx.newPage();
+  await page.route('**/__gb**', (r) => r.abort()); // không tải dữ liệu Drive khi chụp ảnh
   await page.addInitScript(([theme, lang]) => {
     const s = { uiLang: lang, theme, introSeen: true, launches: 1, stones: 7 };
     localStorage.setItem('CapacitorStorage.gb.settings.v1', JSON.stringify(s));

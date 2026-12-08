@@ -7,7 +7,7 @@
  * findStory, getChapter, putChapter.
  */
 import { httpJson } from './http';
-import { proxyInfo, hasProxy } from './env';
+import { proxyInfo, hasProxy, DEV_PROXY } from './env';
 import { safeName } from './text';
 import type { Story } from './db';
 
@@ -52,7 +52,7 @@ export const remote = {
 
 /** Đường dẫn tải trực tiếp file công khai trên Drive (dùng cho file từ điển/model lớn). */
 export const driveDownloadUrl = (id: string) =>
-  `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+  DEV_PROXY ? `/__gb/dl?id=${encodeURIComponent(id)}` : `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
 
 /** Tên thư mục truyện trên Drive: truyện Trung "Tên Trung - Tên Việt", truyện Việt "Tên". */
 export function storyFolder(s: Pick<Story, 'name' | 'viName' | 'lang'>): string {
