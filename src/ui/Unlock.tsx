@@ -10,6 +10,7 @@ interface UnlockOpts {
   plan: 'plus' | 'pro';
   sub: string;
   cost: number;
+  stoneLabel?: string; // chữ trên nút trả linh thạch (mặc định theo gói)
 }
 const state = signal<({ feature: string; resolve: (ok: boolean) => void } & UnlockOpts) | null>(null);
 
@@ -49,7 +50,7 @@ export function UnlockHost() {
           <Icon name="crown" size={18} /> {st.plan === 'pro' ? t('unlockPro') : t('unlockPlus')}
         </button>
         <button class="btn btn-primary btn-block" disabled={!enough} onClick={() => done(spendStones(cost))}>
-          <Icon name="gem" size={18} /> {enough ? (st.plan === 'pro' ? t('unlockStones', { n: cost }) : t('unlockStonesStory', { n: cost })) : t('unlockLack', { n: cost - bal })}
+          <Icon name="gem" size={18} /> {enough ? st.stoneLabel || (st.plan === 'pro' ? t('unlockStones', { n: cost }) : t('unlockStonesStory', { n: cost })) : t('unlockLack', { n: cost - bal })}
         </button>
         {!enough && (
           <button class="btn btn-ghost btn-block" onClick={() => (done(false), go({ name: 'stones' }))}>

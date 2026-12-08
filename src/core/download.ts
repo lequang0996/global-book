@@ -6,7 +6,7 @@
 import { signal } from '@preact/signals';
 import { getStory, putStory, type Chapter, type Story } from './db';
 import { ensureSource } from './library';
-import { isPremium, isPro } from './settings';
+import { isPremium, isPro, settings, patchSettings } from './settings';
 
 export interface DlJob {
   total: number;
@@ -24,6 +24,9 @@ const cancelled = new Set<string>();
 const pending = new Map<string, Chapter[]>();
 
 export const DL_UNLOCK_COST = 500;
+/** Gói miễn phí tải lẻ từng chương: 5 linh thạch / chương (hoàn lại nếu tải lỗi). */
+export const DL_CHAPTER_COST = 5;
+const paid = new Map<string, number>(); // `${storyId}|${idx}` -> số linh thạch đã trả
 export const canDownload = (story: Story) => isPremium() || !!story.dlUnlocked;
 export const dlSpeed = () => (isPro() ? { threads: 2, delay: 500 } : { threads: 1, delay: 1000 });
 
@@ -48,10 +51,17 @@ export function isDownloaded(c: Chapter) {
 }
 
 /** Thêm chương vào hàng tải của truyện (bỏ qua chương đã có). Chạy nền, có thể huỷ. */
-export function downloadChapters(story: Story, chapters: Chapter[]) {
+export function isQueued(storyId: string, idx: number) {
+  return !!pending.get(storyId)?.some((c) => c.idx === idx) || active.has(`${storyId}|${idx}`);
+}
+const active = new Set<string>();
+
+/** cost: số linh thạch đã trả cho mỗi chương (tải lẻ ở gói miễn phí) — hoàn lại nếu tải lỗi. */
+export function downloadChapters(story: Story, chapters: Chapter[], cost = 0) {
   if (story.kind !== 'web') return;
-  const want = chapters.filter((c) => !isDownloaded(c) && c.url);
+  const want = chapters.filter((c) => !isDownloaded(c) && c.url && !isQueued(story.id, c.idx));
   if (!want.length) return;
+  if (cost) for (const c of want) paid.set(`${story.id}|${c.idx}`, cost);
   const job = dlJobs.value[story.id];
   if (job?.running) {
     const q = pending.get(story.id) || [];
@@ -69,6 +79,14 @@ export function downloadChapters(story: Story, chapters: Chapter[]) {
 
 export function cancelDownload(storyId: string) {
   cancelled.add(storyId);
+  // chương đã trả linh thạch mà chưa tải -> hoàn lại
+  let back = 0;
+  for (const c of pending.get(storyId) || []) {
+    const k = `${storyId}|${c.idx}`;
+    back += paid.get(k) || 0;
+    paid.delete(k);
+  }
+  if (back) patchSettings({ stones: settings.value.stones + back });
   pending.delete(storyId);
 }
 
@@ -81,11 +99,17 @@ async function run(story: Story) {
       const ch = pending.get(id)?.shift();
       if (!ch) return;
       let ok = false;
+      const key = `${id}|${ch.idx}`;
+      active.add(key);
       try {
         ok = (await ensureSource(story, ch)).length > 0;
       } catch {
         ok = false;
       }
+      active.delete(key);
+      const refund = paid.get(key);
+      paid.delete(key);
+      if (!ok && refund) patchSettings({ stones: settings.value.stones + refund });
       const j = dlJobs.value[id];
       if (j) setJob(id, { ...j, done: j.done + 1, failed: j.failed + (ok ? 0 : 1) });
       if (ok) {

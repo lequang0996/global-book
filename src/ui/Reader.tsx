@@ -184,7 +184,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   }, [tts.ttsState.value]);
 
   // dừng TTS khi rời màn hình đọc
-  useEffect(() => () => tts.stop(), []);
+  useEffect(() => () => (rememberTts(), tts.stop()), []);
   // đổi sang chế độ xem khác (Convert / Biên tập / Nguyên văn / Bản dịch) -> dừng đọc, ẩn bong bóng
   useEffect(() => {
     const k = tts.ttsSeg.value?.key;
@@ -392,10 +392,19 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const ttsOnHere = ttsState !== 'stopped' && seg?.key?.startsWith(`${id}|${idx}|`);
   const pos = chs.findIndex((c) => c.idx === idx);
   const openCfg = (p: CfgPane) => (setCfgPane(p), setSheet('config'));
+  /** Bắt đầu nghe: tiếp tục từ câu đã tắt lần trước ở chương này, nếu không thì từ dòng đang thấy. */
+  const listenHere = () => {
+    const at = resumeLine(id, idx);
+    startTts(at !== null && at < lines.length ? at : firstVisibleLine());
+  };
+  const stopTts = () => {
+    rememberTts();
+    tts.stop();
+  };
   const togglePlay = () => {
     if (ttsOnHere && ttsState === 'playing') tts.pause();
     else if (ttsOnHere && ttsState === 'paused') tts.resume();
-    else startTts(firstVisibleLine());
+    else listenHere();
   };
   /** Dòng đầu tiên đang thấy trên màn hình (bắt đầu nghe từ chỗ đang đọc). */
   const firstVisibleLine = () => {
@@ -564,7 +573,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 <Icon name="list" size={24} />
                 <span>{t('chapterList')}</span>
               </button>
-              <button class={ttsOnHere ? 'on' : ''} onClick={() => (ttsOnHere ? setPlayer(true) : startTts(firstVisibleLine()))} aria-label={t('rdListen')}>
+              <button class={ttsOnHere ? 'on' : ''} onClick={() => (ttsOnHere ? setPlayer(true) : listenHere())} aria-label={t('rdListen')}>
                 <Icon name="headphones" size={24} />
                 <span>{t('rdListen')}</span>
               </button>
@@ -589,7 +598,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           <button onClick={() => tts.skip(1)} aria-label={t('rdForward')}>
             <Icon name="forward" size={20} />
           </button>
-          <button onClick={() => tts.stop()} aria-label={t('ttsStop')}>
+          <button onClick={() => tts.skipChapter(1)} aria-label={t('rdNextCh')} disabled={pos >= chs.length - 1}>
+            <Icon name="skipNext" size={20} />
+          </button>
+          <button onClick={stopTts} aria-label={t('ttsStop')}>
             <Icon name="close" size={20} />
           </button>
         </div>
@@ -602,7 +614,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               <Icon name="chevronDown" />
             </button>
             <div class="grow" />
-            <button class="icon-btn" onClick={() => (tts.stop(), setPlayer(false))} aria-label={t('ttsStop')}>
+            <button class="icon-btn" onClick={() => (stopTts(), setPlayer(false))} aria-label={t('ttsStop')}>
               <Icon name="close" />
             </button>
           </div>
@@ -981,6 +993,27 @@ function srcSpan(r: LineResult, start: number, end: number): string {
   const a = toSrc(start, false);
   const b = toSrc(end, true);
   return (b > a ? r.src.slice(a, b) : r.src).trim();
+}
+
+// ---------------------------------------------------------------- nhớ chỗ đang nghe (tắt rồi bật lại thì đọc tiếp)
+const RESUME_KEY = 'gb.ttsResume';
+function rememberTts() {
+  const seg = tts.ttsSeg.value;
+  if (!seg || tts.ttsState.value === 'stopped') return;
+  const [sid, sidx] = seg.key.split('|');
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ k: `${sid}|${sidx}`, line: seg.line }));
+  } catch {
+    /* bỏ qua */
+  }
+}
+function resumeLine(storyId: string, idx: number): number | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+    return v && v.k === `${storyId}|${idx}` && typeof v.line === 'number' ? v.line : null;
+  } catch {
+    return null;
+  }
 }
 
 function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Story; src: string; initial: string; kind?: Kind; onClose: () => void; onSaved: () => void }) {

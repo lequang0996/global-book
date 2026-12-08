@@ -42,41 +42,31 @@ export function Library() {
   return (
     <div class="page bg-lib">
       <div class="page-inner">
-        <header class="lib-hero">
-          <svg class="lib-hero-art" viewBox="0 0 200 200" aria-hidden="true">
-            <g fill="none" stroke="currentColor" stroke-width="1.4">
-              <circle cx="100" cy="100" r="92" />
-              <ellipse cx="100" cy="100" rx="38" ry="92" />
-              <ellipse cx="100" cy="100" rx="70" ry="92" />
-              <path d="M100 8v184M8 100h184M20 54h160M20 146h160" />
-            </g>
-          </svg>
-          <div class="lib-hero-top">
-            <Logo size={44} />
-            <div class="lib-hero-t">
-              <small>{greeting()}</small>
-              <h1>{t('appName')}</h1>
-            </div>
-            <button class="lib-chip gold" onClick={() => go({ name: 'stones' })} aria-label={t('stonesTitle')}>
-              <Icon name="gem" size={15} /> {s.stones}
-            </button>
-            <button class={`lib-chip ${s.tier !== 'free' ? 'pro' : ''}`} onClick={() => go({ name: 'premium' })} aria-label={t('navPremium')}>
-              <Icon name="crown" size={15} />
-              {s.tier === 'free' ? '' : s.tier === 'pro' ? 'Pro' : 'Plus'}
-            </button>
+        <header class="ph lib-head">
+          <Logo size={42} />
+          <div class="ph-t">
+            <small>{greeting()}</small>
+            <h1>{t('appName')}</h1>
           </div>
-          {list.length > 0 && (
-            <label class="lib-search">
-              <Icon name="search" size={18} />
-              <input placeholder={t('searchStories')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-              {q && (
-                <button onClick={() => setQ('')} aria-label="×">
-                  <Icon name="close" size={16} />
-                </button>
-              )}
-            </label>
-          )}
+          <button class="lib-chip gold" onClick={() => go({ name: 'stones' })} aria-label={t('stonesTitle')}>
+            <Icon name="gem" size={15} /> {s.stones}
+          </button>
+          <button class={`lib-chip ${s.tier !== 'free' ? 'pro' : ''}`} onClick={() => go({ name: 'premium' })} aria-label={t('navPremium')}>
+            <Icon name="crown" size={15} />
+            {s.tier === 'free' ? '' : s.tier === 'pro' ? 'Pro' : 'Plus'}
+          </button>
         </header>
+        {list.length > 0 && (
+          <label class="lib-search">
+            <Icon name="search" size={18} />
+            <input placeholder={t('searchStories')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+            {q && (
+              <button onClick={() => setQ('')} aria-label="×">
+                <Icon name="close" size={16} />
+              </button>
+            )}
+          </label>
+        )}
 
         <ResourceBanner />
 
