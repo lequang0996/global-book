@@ -317,7 +317,7 @@ export const vi = {
   plusF3: 'Sao lưu & khôi phục dữ liệu',
   plusF5: 'Giao diện tối',
   darkPlusOnly: 'Giao diện tối dành cho gói Plus hoặc Pro.',
-  exportDictNote: 'Truyện được xuất theo bản convert từ điển (QT), gồm các chương đã tải.',
+  dictLoading: 'Từ điển đang được tải về máy, thử lại sau ít phút.',
   plusF4: 'Tải chương đọc offline mọi truyện (1 chương/giây)',
   proF4: 'Tải chương nhanh gấp 4 lần (2 luồng, 0,5 giây/chương)',
   planBest: 'Nổi bật',

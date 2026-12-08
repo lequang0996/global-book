@@ -3,7 +3,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, PageHeader } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
@@ -403,18 +403,21 @@ function Intro({ text }: { text: string }) {
 }
 
 function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
+  const [mode, setMode] = useState<'edit' | 'convert'>('edit');
+  const [fill, setFill] = useState(true);
   const [prog, setProg] = useState<[number, number] | null>(null);
   const [have, setHave] = useState<[number, number] | null>(null);
   useEffect(() => {
-    void listChapters(story.id).then((l) => setHave([l.filter((c) => c.hasSource).length, l.length]));
+    void listChapters(story.id).then((l) => setHave([l.filter((c) => c.hasSource || c.edited).length, l.length]));
   }, []);
   const run = async () => {
     if (have && !have[0]) return toast(t('exportNone'));
-    if (story.lang === 'zh' && !(await dictStore.ready())) return toast(t('needDict'));
+    // bản convert cần từ điển QT (tự tải từ Drive khi mở app lần đầu; chỉ báo nếu đang tải dở)
+    if (story.lang === 'zh' && (mode === 'convert' || fill) && !(await dictStore.ready())) return toast(t('dictLoading'));
     if (!(await unlockPro(t('exportEpub')))) return;
     setProg([0, 1]);
     try {
-      const chapters = await collectExport(story, 'convert', false, (d, tt) => setProg([d, tt]));
+      const chapters = await collectExport(story, mode, fill, (d, tt) => setProg([d, tt]));
       if (!chapters.length) throw new Error(t('exportEmpty'));
       const title = storyTitle(story);
       const bytes = buildEpub(
@@ -428,7 +431,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
         },
         chapters,
       );
-      const name = `${safeName(title)}.epub`;
+      const name = `${safeName(title)}${mode === 'convert' ? ' (convert)' : ''}.epub`;
       if (isNative) {
         const r = await Filesystem.writeFile({ path: name, data: bytesToBase64(bytes), directory: Directory.Cache });
         await Share.share({ title: name, url: r.uri, dialogTitle: t('exportEpub') });
@@ -455,7 +458,16 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
             <Icon name="download" size={16} /> {have[0] ? t('dlOnlyDownloaded', { n: have[0].toLocaleString(lang.value), total: have[1].toLocaleString(lang.value) }) : t('exportNone')}
           </div>
         )}
-        <p class="small muted">{t('exportDictNote')}</p>
+        <div class="field">
+          <label>{t('exportMode')}</label>
+          <Seg value={mode} onChange={setMode} options={[{ v: 'edit', label: t('exportEdited') }, { v: 'convert', label: t('exportConvert') }]} />
+        </div>
+        {mode === 'edit' && (
+          <div class="row">
+            <span class="grow small">{t('exportFill')}</span>
+            <Switch on={fill} onChange={setFill} />
+          </div>
+        )}
         {prog ? (
           <div class="row small">
             <div class="spinner" /> {t('exporting', { d: prog[0], t: prog[1] })}

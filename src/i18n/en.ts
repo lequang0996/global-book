@@ -305,7 +305,7 @@ export const en: Record<keyof typeof vi, string> = {
   plusF3: 'Back up & restore your data',
   plusF5: 'Dark theme',
   darkPlusOnly: 'Dark theme is available with Plus or Pro.',
-  exportDictNote: 'The book is exported as the dictionary (QT) conversion of your downloaded chapters.',
+  dictLoading: 'Dictionaries are still downloading. Try again in a few minutes.',
   plusF4: 'Download chapters of any book to read offline (1 chapter/s)',
   proF4: '4× faster downloads (2 threads, 0.5 s/chapter)',
   planBest: 'Best',
