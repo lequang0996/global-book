@@ -5,7 +5,7 @@
  *  - Người dùng nhập API key ở Cài đặt (mỗi project Google Cloud một key) -> gọi thẳng Gemini API,
  *    tự xoay vòng key khi hết quota. Không có key -> báo lỗi 'nokey' (ứng dụng không có key mặc định).
  * Lỗi: hết quota -> key tiếp theo, hết mọi key -> model tiếp theo (MODEL_ORDER); lỗi khác -> thử lại tối đa 3 lần (5, 10, 15 giây);
- * lệch số dòng -> chia đôi đoạn rồi biên tập lại; một dòng vẫn lỗi -> giữ nguyên dòng gốc.
+ * lệch số dòng cũng tính là lỗi; hết 3 lượt thử lại -> bỏ qua chương (hôm sau / người khác thử lại).
  */
 import { appConfig } from './config';
 import { settings } from './settings';
@@ -90,6 +90,11 @@ async function callOnce(model: string, keys: string[], keyIdx: number, system: s
 
 /** Thời gian chờ trước mỗi lần thử lại khi lỗi (không phải hết quota): tối đa 3 lần. */
 const RETRY_DELAYS = [5000, 10000, 15000];
+/** Lượt thử lại dùng chung cho cả một chương (mọi phần): mỗi người tối đa 3 lần. */
+export interface RetryBudget {
+  used: number;
+}
+export const newRetryBudget = (): RetryBudget => ({ used: 0 });
 
 function waitCancellable(ms: number, cancel?: CancelToken) {
   return (async () => {
@@ -106,12 +111,12 @@ function waitCancellable(ms: number, cancel?: CancelToken) {
  * - Model theo thứ tự MODEL_ORDER. Với mỗi model: hết quota một key -> chuyển key tiếp theo; hết quota mọi key -> model tiếp theo.
  * - Key sai -> bỏ key đó. Model không tồn tại -> model tiếp theo.
  * - Lỗi khác (mạng, lệch số dòng…) -> thử lại tối đa 3 lần, chờ 5, 10, 15 giây; vẫn lỗi thì báo lỗi
- *   (processLines sẽ chia nhỏ đoạn rồi gửi lại).
+ *   (cả chương bị bỏ qua).
  */
 export async function generate(
   system: string,
   text: string,
-  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void } = {},
+  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget } = {},
 ): Promise<string> {
   const keys = settings.value.geminiKeys.filter((k) => k.trim());
   if (!keys.length) throw new GeminiError('NO_KEY', 'nokey');
@@ -124,7 +129,7 @@ export async function generate(
     curKey = 0;
   }
   const cooldown = Number(appConfig.value.gemini.quota_cooldown_seconds ?? 900) * 1000;
-  let retries = 0;
+  const budget = opts.retry || newRetryBudget();
   let lastErr: GeminiError | null = null;
   for (const model of MODEL_ORDER) {
     let tried = 0; // số key đã thử với model này (không tính lần thử lại)
@@ -163,9 +168,9 @@ export async function generate(
           opts.log?.(`[${model}] không dùng được → model tiếp theo`);
           break;
         }
-        if (retries >= RETRY_DELAYS.length) throw ge;
-        const d = RETRY_DELAYS[retries++];
-        opts.log?.(`[${model}] ${ge.message} — thử lại ${retries}/${RETRY_DELAYS.length} sau ${d / 1000}s`);
+        if (budget.used >= RETRY_DELAYS.length) throw ge;
+        const d = RETRY_DELAYS[budget.used++];
+        opts.log?.(`[${model}] ${ge.message} — thử lại ${budget.used}/${RETRY_DELAYS.length} sau ${d / 1000}s`);
         await waitCancellable(d, opts.cancel);
       }
     }
@@ -225,6 +230,12 @@ export function splitEvenByWords(ids: number[], lines: string[], max: number): n
   return out;
 }
 
+/**
+ * Biên tập/dịch danh sách dòng, 1 dòng vào = 1 dòng ra. Chương dài được chia thành nhiều phần; kết quả mỗi phần ghi lại
+ * đúng vị trí dòng gốc nên ghép lại thành một chương hoàn chỉnh như ban đầu.
+ * Lỗi (mạng, lệch số dòng…) dùng chung tối đa 3 lần thử lại cho cả chương; hết lượt thì báo lỗi, chương được bỏ qua
+ * (không lưu nửa vời), người khác hoặc hôm sau sẽ thử lại.
+ */
 export async function processLines(
   system: string,
   lines: string[],
@@ -233,39 +244,26 @@ export async function processLines(
   const result = [...lines];
   const idx = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
   if (!idx.length) return result;
-  let done = 0;
-  const run = async (ids: number[]): Promise<void> => {
-    const src = ids.map((i) => lines[i]);
-    try {
-      const out = await generate(system, src.join('\n'), {
-        cancel: opts.cancel,
-        log: opts.log,
-        validate: (o) => {
-          const got = splitOut(o);
-          return got.length === src.length ? null : `Line mismatch (${got.length}/${src.length})`;
-        },
-      });
-      splitOut(out).forEach((t, j) => (result[ids[j]] = t));
-      done += ids.length;
-      opts.onProgress?.(done, idx.length);
-    } catch (e) {
-      const ge = e as GeminiError;
-      if (ge.code === 'cancel' || ge.code === 'quota' || ge.code === 'nokey' || ge.code === 'key') throw e;
-      if (ids.length === 1) {
-        done += 1;
-        opts.onProgress?.(done, idx.length);
-        return;
-      }
-      const mid = Math.floor(ids.length / 2);
-      opts.log?.(`split ${ids.length} lines (${ge.message})`);
-      await run(ids.slice(0, mid));
-      await run(ids.slice(mid));
-    }
-  };
-  // chương dài hơn MAX_WORDS từ -> chia ĐỀU thành nhiều phần (theo số từ, không cắt giữa đoạn)
+  const retry = newRetryBudget();
+  // chương dài hơn MAX_WORDS từ -> chia ĐỀU thành nhiều phần (theo số từ, không cắt giữa đoạn, mỗi phần ≥ MIN_WORDS)
   const chunks = splitEvenByWords(idx, lines, MAX_WORDS);
   if (chunks.length > 1) opts.log?.(`${chunks.length} parts`);
-  for (const c of chunks) await run(c);
+  let done = 0;
+  for (const ids of chunks) {
+    const src = ids.map((i) => lines[i]);
+    const out = await generate(system, src.join('\n'), {
+      cancel: opts.cancel,
+      log: opts.log,
+      retry,
+      validate: (o) => {
+        const got = splitOut(o);
+        return got.length === src.length ? null : `Line mismatch (${got.length}/${src.length})`;
+      },
+    });
+    splitOut(out).forEach((t, j) => (result[ids[j]] = t));
+    done += ids.length;
+    opts.onProgress?.(done, idx.length);
+  }
   return result;
 }
 

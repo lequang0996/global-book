@@ -341,14 +341,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         </div>
       );
     }
-    const conv = tab === 'convert' ? content.convert : undefined;
     return lines.map((text, li) => {
       const isHead = li === 0;
       const segHere = seg && seg.key === ttsKey && seg.line === li ? seg : null;
       let inner: preact.ComponentChildren = text;
-      if (conv && conv[li] && conv[li].tokens.length && !segHere) {
-        inner = renderTokens(conv[li], li);
-      } else if (segHere) {
+      if (segHere) {
         inner = (
           <>
             {text.slice(0, segHere.start)}
@@ -367,37 +364,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         </p>
       );
     });
-  };
-
-  const renderTokens = (r: LineResult, li: number) => {
-    const out: preact.ComponentChildren[] = [];
-    let pos = 0;
-    r.tokens.forEach((tk, ti) => {
-      if (tk.os > pos) out.push(r.text.slice(pos, tk.os));
-      const clickable = tk.kind !== 'punct';
-      out.push(
-        clickable ? (
-          <span
-            key={ti}
-            class={`tok k-${tk.kind} ${word && word.line === li && word.tok === ti ? 'sel' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              // chạm lần đầu chỉ hiện thanh công cụ; khi thanh đang hiện, chạm vào từ để tra/sửa
-              if (!chrome) return setChrome(true);
-              setWord({ src: r.src.slice(tk.ss, tk.se), meaning: r.text.slice(tk.os, tk.oe), kind: tk.kind, line: li, tok: ti });
-              setSheet('word');
-            }}
-          >
-            {r.text.slice(tk.os, tk.oe)}
-          </span>
-        ) : (
-          r.text.slice(tk.os, tk.oe)
-        ),
-      );
-      pos = tk.oe;
-    });
-    if (pos < r.text.length) out.push(r.text.slice(pos));
-    return out;
   };
 
   const ttsState = tts.ttsState.value;
@@ -424,7 +390,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     return 0;
   };
   const onBodyClick = (e: MouseEvent) => {
-    if ((e.target as Element).closest('button, a, input, textarea, .tok')) return;
+    if ((e.target as Element).closest('button, a, input, textarea')) return;
     if (window.getSelection()?.toString()) return;
     setTabMenu(false);
     setChrome((c) => !c);

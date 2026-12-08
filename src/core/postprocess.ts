@@ -226,6 +226,11 @@ export function capitalizeSentences(line: string): string {
       let j = i + 1;
       while (chars[j] === '!' || chars[j] === '?') j++;
       capNext = !/["”’»」』]/.test(chars[j] || '');
+    } else if (ch === ':') {
+      // lời thoại sau dấu hai chấm: Hắn nói: "Đi thôi"
+      let j = i + 1;
+      while (chars[j] === ' ') j++;
+      if (/["“‘«「『]/.test(chars[j] || '')) capNext = true;
     } else if (ch === '.') {
       const prev = chars[i - 1], next = chars[i + 1];
       const ellipsis = prev === '.' || next === '.';
@@ -234,4 +239,34 @@ export function capitalizeSentences(line: string): string {
     }
   }
   return chars.join('');
+}
+
+/** Tên riêng để giữ chữ hoa: mẫu khớp (không phân biệt hoa/thường, tên dài khớp trước) + dạng đúng theo từ điển. */
+export interface NamesMatcher {
+  rx: RegExp;
+  canon: Map<string, string>;
+}
+export function namesPattern(names: Iterable<string>): NamesMatcher | null {
+  const list = [...new Set([...names].map((n) => n.trim().normalize('NFC')).filter((n) => n && /\p{Lu}/u.test(n)))].sort((a, b) => b.length - a.length);
+  if (!list.length) return null;
+  try {
+    const canon = new Map<string, string>();
+    for (const n of list) if (!canon.has(n.toLocaleLowerCase('vi'))) canon.set(n.toLocaleLowerCase('vi'), n);
+    return { rx: new RegExp(list.map(wb).join('|'), 'giu'), canon };
+  } catch {
+    return null;
+  }
+}
+
+export function fixCase(line: string, names: NamesMatcher | null): string {
+  if (!line.trim()) return line;
+  const saved: string[] = [];
+  let t = line.normalize('NFC');
+  if (names) {
+    // khớp tên: giữ/khôi phục dạng đúng của từ điển; cụm viết thường hoàn toàn (vd. "thông minh") không phải tên -> bỏ qua
+    t = t.replace(names.rx, (m) => (/\p{Lu}/u.test(m) ? `${PL}${saved.push(names.canon.get(m.toLocaleLowerCase('vi')) || m) - 1}${PR}` : m));
+  }
+  t = t.replace(/\p{L}+/gu, (w) => (w.length > 1 && w === w.toLocaleUpperCase('vi') && w !== w.toLocaleLowerCase('vi') ? w : w.toLocaleLowerCase('vi')));
+  if (saved.length) t = t.replace(new RegExp(`${PL}(\\d+)${PR}`, 'g'), (_m, d) => saved[+d]);
+  return capitalizeSentences(t);
 }

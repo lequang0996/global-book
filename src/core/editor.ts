@@ -12,7 +12,7 @@
 import { appConfig, appendLocal, type ReplaceEntry } from './config';
 import { getText, putText, putChapters, listNames, type Chapter, type Story } from './db';
 import { convertChapter, ensureSource, touchStory } from './library';
-import { PostProcessor, JunkCleaner, capitalizeSentences } from './postprocess';
+import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
 import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
@@ -78,9 +78,12 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   onProgress?.(0.05);
   const src = await ensureSource(story, ch);
   let lines: string[];
+  let names: NamesMatcher | null = null; // tên riêng (Names + tên riêng của truyện) có trong chương, giữ chữ hoa
   if (story.lang === 'zh') {
     log('Convert…');
-    lines = (await convertChapter(story, ch)).map((r) => r.text);
+    const conv = await convertChapter(story, ch);
+    lines = conv.map((r) => r.text);
+    names = namesPattern(conv.flatMap((r) => r.tokens.filter((k) => k.kind === 'name' || k.kind === 'story').map((k) => r.text.slice(k.os, k.oe))));
   } else {
     const body = new JunkCleaner(cfg).apply(src);
     lines = [heading(story, ch), ...body];
@@ -96,8 +99,11 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   });
   // áp tu_cum_thay_the (giữ nguyên các cụm trong cum_ngoai_le)
   edited = new PostProcessor(cfg).applyLines(edited);
+  // chính tả viết hoa (chỉ truyện Trung: có danh sách tên riêng để giữ chữ hoa)
+  const caseFix = (ls: string[]) => (story.lang === 'zh' ? ls.map((l) => fixCase(l, names)) : ls);
+  edited = caseFix(edited);
   onProgress?.(0.82);
-  edited = await fixLeftovers(edited, cancel, log);
+  edited = caseFix(await fixLeftovers(edited, cancel, log));
   edited = checkHeading(edited, lines[0], ch);
   onProgress?.(0.95);
   const fixed = await saveEdited(story, ch, edited, true, log);

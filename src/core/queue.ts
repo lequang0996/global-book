@@ -41,6 +41,28 @@ export function log(m: string) {
   logLines.value = [...logLines.value.slice(-199), `${t}  ${m}`];
 }
 
+// ---------------------------------------------------------------- chương lỗi trong ngày
+const FAIL_KEY = 'gb.editFail';
+const today = () => new Date().toISOString().slice(0, 10);
+const failKey = (j: Job) => `${j.storyId}|${j.idx}|${j.kind}`;
+function failMap(): Record<string, string> {
+  try {
+    const m = JSON.parse(localStorage.getItem(FAIL_KEY) || '{}') as Record<string, string>;
+    const d = today();
+    for (const k of Object.keys(m)) if (m[k] !== d) delete m[k]; // chỉ giữ lỗi của hôm nay
+    return m;
+  } catch {
+    return {};
+  }
+}
+function markFailed(j: Job) {
+  const m = failMap();
+  m[failKey(j)] = today();
+  localStorage.setItem(FAIL_KEY, JSON.stringify(m));
+}
+/** Chương đã thử đủ 3 lần hôm nay mà vẫn lỗi -> không tự xếp lại (nút "Biên tập lại" vẫn dùng được). */
+export const failedToday = (j: Job) => !!failMap()[failKey(j)];
+
 const same = (a: Job, b: Job) => a.storyId === b.storyId && a.idx === b.idx && a.kind === b.kind;
 
 export function enqueue(jobs: Job[], front = false) {
@@ -93,6 +115,8 @@ async function pump() {
         }
         lastError.value = (e as any).code === 'nokey' ? t('geminiNoKey') : msg;
         log(`✗ ${msg}`);
+        // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
+        if (!['quota', 'nokey', 'key'].includes((e as any).code)) markFailed(job);
         if ((e as any).code === 'quota' || (e as any).code === 'nokey' || (e as any).code === 'key') {
           queue.value = [];
           break;
@@ -119,7 +143,9 @@ export async function autoQueue(story: Story, idx: number) {
   for (const c of targets) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
     if (kind === 'edit' && c.edited) continue;
-    jobs.push({ storyId: story.id, idx: c.idx, kind });
+    const job: Job = { storyId: story.id, idx: c.idx, kind };
+    if (failedToday(job)) continue;
+    jobs.push(job);
   }
   enqueue(jobs);
 }
