@@ -43,7 +43,7 @@ export const DEFAULTS: Settings = {
   fontSize: 19,
   lineHeight: 1.8,
   fontFamily: 'sans',
-  fontV: 2,
+  fontV: 3,
   paper: true,
   autoEdit: 'next3',
   geminiKeys: [],
@@ -77,7 +77,7 @@ export async function loadSettings(): Promise<void> {
     if (value) {
       const v = { ...DEFAULTS, ...JSON.parse(value) };
       if (v.autoEdit !== 'full') v.autoEdit = 'next3';
-      if ((v.fontV || 0) < 2) (v.fontFamily = 'sans'), (v.fontV = 2);
+      if ((v.fontV || 0) < 3) (v.fontFamily = 'sans'), (v.fontV = 3); // font Comic mặc định cho cả nội dung truyện
       v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
       settings.value = v;
     }

@@ -435,7 +435,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         onWheel={() => ttsOnHere && setFollow(false)}
       >
         <article
-          class={`prose ${s.fontFamily === 'sans' ? 'sans' : ''}`}
+          class={`prose ${s.fontFamily === 'serif' ? 'serif' : ''}`}
           style={{ fontSize: `${s.fontSize}px`, lineHeight: s.lineHeight }}
           lang={tab === 'raw' && story.lang === 'zh' ? 'zh' : tab === 'tr' ? 'en' : 'vi'}
         >
