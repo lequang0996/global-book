@@ -85,6 +85,43 @@ const P: Record<string, JSX.Element> = {
       <path d="M15.5 9a4 4 0 0 1 0 6M18.5 6a8 8 0 0 1 0 12" />
     </>
   ),
+  headphones: (
+    <>
+      <path d="M3.5 18v-5a8.5 8.5 0 0 1 17 0v5" />
+      <path d="M20.5 15v3a2.5 2.5 0 0 1-2.5 2.5h-1v-7h1a2.5 2.5 0 0 1 2.5 2.5M3.5 15v3A2.5 2.5 0 0 0 6 20.5h1v-7H6A2.5 2.5 0 0 0 3.5 16" />
+    </>
+  ),
+  skipPrev: (
+    <>
+      <path d="M18 5.5v13L9 12l9-6.5Z" fill="currentColor" stroke="none" />
+      <path d="M6 5.5v13" stroke-width="2.2" />
+    </>
+  ),
+  skipNext: (
+    <>
+      <path d="M6 5.5v13l9-6.5-9-6.5Z" fill="currentColor" stroke="none" />
+      <path d="M18 5.5v13" stroke-width="2.2" />
+    </>
+  ),
+  rewind: (
+    <>
+      <path d="M11.5 6.5v11L4 12l7.5-5.5Z" />
+      <path d="M20 6.5v11L12.5 12 20 6.5Z" />
+    </>
+  ),
+  forward: (
+    <>
+      <path d="M4 6.5v11l7.5-5.5L4 6.5Z" />
+      <path d="M12.5 6.5v11L20 12l-7.5-5.5Z" />
+    </>
+  ),
+  chevronDown: <path d="m5 9 7 7 7-7" />,
+  gauge: (
+    <>
+      <path d="M4.2 17.5a9 9 0 1 1 15.6 0" />
+      <path d="m12 13.5 4-5" stroke-width="2.2" />
+    </>
+  ),
   list: <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />,
   pen: (
     <>

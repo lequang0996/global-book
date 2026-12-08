@@ -185,6 +185,29 @@ export function speak(k: string, lines: string[], startLine: number, language: '
   void loop(token);
 }
 
+/** Nhảy d câu (âm = lùi), giữ trạng thái đang đọc / tạm dừng. */
+export function skip(d: number) {
+  if (ttsState.value === 'stopped' || !segs.length) return;
+  pos = Math.max(0, Math.min(segs.length - 1, pos + d));
+  const s = segs[pos];
+  ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
+  if (ttsState.value === 'playing') {
+    token++;
+    void TextToSpeech.stop().catch(() => {});
+    void loop(token);
+  }
+}
+
+/** Sang chương trước/sau ngay trong TTS (giao diện mở theo qua ttsChapter). */
+export function skipChapter(d: 1 | -1) {
+  void jump(d > 0 ? opts.next : opts.prev);
+}
+
+/** Tiến độ trong chương hiện tại (0..1) theo câu đang đọc. */
+export function progress(): number {
+  return segs.length ? Math.min(1, pos / segs.length) : 0;
+}
+
 export function pause() {
   if (ttsState.value !== 'playing') return;
   token++;

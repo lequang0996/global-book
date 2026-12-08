@@ -59,14 +59,18 @@ export function Sheet({ onClose, children, title, wide }: { onClose: () => void;
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class={`sheet${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
-        <div class="grip" />
-        {title && (
-          <div class="row" style={{ marginBottom: 10 }}>
-            <h2 class="grow">{title}</h2>
-            <button class="icon-btn plain" onClick={onClose} aria-label={t('close')}>
-              <Icon name="close" />
-            </button>
+        {title ? (
+          <div class="sheet-head">
+            <div class="grip" />
+            <div class="sheet-bar">
+              <h2>{title}</h2>
+              <button class="sheet-x" onClick={onClose} aria-label={t('close')}>
+                <Icon name="close" size={18} stroke={2.2} />
+              </button>
+            </div>
           </div>
+        ) : (
+          <div class="grip" />
         )}
         {children}
       </div>

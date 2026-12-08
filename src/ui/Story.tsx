@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { t } from '../i18n';
+import { t, lang } from '../i18n';
 import { Icon } from './icons';
 import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch } from './kit';
 import { storyTitle } from './Library';
@@ -221,7 +221,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
         <>
           <div class="search" style={{ marginBottom: 8 }}>
             <Icon name="search" size={18} />
-            <input class="input" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+            <input class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
           </div>
           {list.slice(0, 500).map((n) => (
             <div class="name-row" key={n.han} style={{ gridTemplateColumns: '1fr auto' }}>

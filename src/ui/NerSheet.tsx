@@ -249,17 +249,23 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
               )}
 
               <div class="ner-actions">
-                <div class="row" style={{ gap: 4 }}>
-                  <button class="link-btn" onClick={() => setAll(true)}>{t('nerSelectAll')}</button>
-                  <span class="faint">·</span>
-                  <button class="link-btn" onClick={() => setAll(false)}>{t('nerSelectNone')}</button>
+                <div class="ner-bar">
+                  <button class="ner-all" onClick={() => setAll(checked.length < visible.length)} aria-pressed={checked.length === visible.length}>
+                    <span class={`check ${checked.length === visible.length ? 'on' : checked.length ? 'some' : ''}`}>
+                      <Icon name="check" size={14} stroke={3} />
+                    </span>
+                    <span class="ner-all-t">
+                      <b>{t('nerSelectAll')}</b>
+                      <small>{t('nerSelected', { n: checked.length.toLocaleString(lang.value), total: visible.length.toLocaleString(lang.value) })}</small>
+                    </span>
+                  </button>
+                  <button class={`ner-export ${isPro() ? '' : 'locked'}`} onClick={exportTxt} title={t('nerExportTxt')} aria-label={t('nerExportTxt')}>
+                    <Icon name={isPro() ? 'download' : 'lock'} size={16} />
+                    <span>TXT</span>
+                    {!isPro() && <span class="badge gold">Pro</span>}
+                  </button>
                 </div>
-                <div class="grow" />
-                <button class="btn btn-sm" onClick={exportTxt}>
-                  <Icon name={isPro() ? 'download' : 'lock'} size={16} /> {t('nerExportTxt')}
-                  {!isPro() && <span class="badge gold">Pro</span>}
-                </button>
-                <button class="btn btn-sm btn-primary" onClick={save} disabled={!checked.length}>
+                <button class="btn btn-primary btn-block" onClick={save} disabled={!checked.length}>
                   {checked.length ? t('nerAdd', { n: checked.length.toLocaleString(lang.value) }) : t('nerAddNone')}
                 </button>
               </div>

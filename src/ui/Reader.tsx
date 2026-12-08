@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import { t } from '../i18n';
+import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { back, go, Sheet, toast, Seg, Switch, ProgressRing } from './kit';
+import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover } from './kit';
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
@@ -41,6 +41,14 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'para' | 'edit' | 'ner'>('');
+  const [cfgPane, setCfgPane] = useState<CfgPane>('display');
+  const [chrome, setChrome] = useState(false);
+  const [tabMenu, setTabMenu] = useState(false);
+  const [player, setPlayer] = useState(false);
+  const [scrollPct, setScrollPct] = useState(0);
+  const [slide, setSlide] = useState<number | null>(null);
+  const [follow, setFollow] = useState(true);
+  const [ttsOff, setTtsOff] = useState(false);
   const [junkMode, setJunkMode] = useState(false);
   const [sel, setSel] = useState<{ line: number; text: string; src: string; x: number; y: number } | null>(null);
   const [word, setWord] = useState<{ line: number; tok: number } | null>(null);
@@ -94,6 +102,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     void touchStory(story, { lastChapter: ch.idx });
     void autoQueue(story, ch.idx);
     bodyRef.current?.scrollTo({ top: 0 });
+    setScrollPct(0);
     setSel(null);
     // phân tích tên chương đang đọc + 3 chương sau (chạy nền), có tên mới -> convert lại chương hiện tại
     if (story.lang === 'zh' && lacReady.value) {
@@ -165,6 +174,20 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       })();
     }
   }, [doneJob.value]);
+
+  // theo câu đang đọc (trừ khi người dùng tự cuộn đi chỗ khác)
+  useEffect(() => {
+    if (!seg || !follow || !seg.key.startsWith(`${id}|${idx}|`)) return;
+    const el = bodyRef.current?.querySelector(`[data-line="${seg.line}"]`) as HTMLElement | null;
+    const b = bodyRef.current;
+    if (!el || !b) return;
+    const r = el.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    if (r.top < br.top + 40 || r.bottom > br.bottom - 80) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [seg?.line, seg?.key, follow]);
+  useEffect(() => {
+    if (tts.ttsState.value === 'stopped') (setFollow(true), setTtsOff(false), setPlayer(false));
+  }, [tts.ttsState.value]);
 
   // dừng TTS khi rời màn hình đọc
   useEffect(() => () => tts.stop(), []);
@@ -324,6 +347,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             class={`tok k-${tk.kind} ${word && word.line === li && word.tok === ti ? 'sel' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
+              // chạm lần đầu chỉ hiện thanh công cụ; khi thanh đang hiện, chạm vào từ để tra/sửa
+              if (!chrome) return setChrome(true);
               setWord({ line: li, tok: ti });
               setSheet('word');
             }}
@@ -342,48 +367,58 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
 
   const ttsState = tts.ttsState.value;
   const ttsOnHere = ttsState !== 'stopped' && seg?.key?.startsWith(`${id}|${idx}|`);
+  const pos = chs.findIndex((c) => c.idx === idx);
+  const openCfg = (p: CfgPane) => (setCfgPane(p), setSheet('config'));
+  const togglePlay = () => {
+    if (ttsOnHere && ttsState === 'playing') tts.pause();
+    else if (ttsOnHere && ttsState === 'paused') tts.resume();
+    else startTts(firstVisibleLine());
+  };
+  /** Dòng đầu tiên đang thấy trên màn hình (bắt đầu nghe từ chỗ đang đọc). */
+  const firstVisibleLine = () => {
+    const box = bodyRef.current;
+    if (!box) return 0;
+    const top = box.getBoundingClientRect().top;
+    for (const el of box.querySelectorAll<HTMLElement>('[data-line]')) if (el.getBoundingClientRect().bottom > top + 8) return Number(el.dataset.line);
+    return 0;
+  };
+  const onBodyClick = (e: MouseEvent) => {
+    if (junkMode || (e.target as Element).closest('button, a, input, textarea, .tok')) return;
+    if (window.getSelection()?.toString()) return;
+    setTabMenu(false);
+    setChrome((c) => !c);
+  };
+  const onScroll = () => {
+    const b = bodyRef.current;
+    if (!b) return;
+    const max = b.scrollHeight - b.clientHeight;
+    setScrollPct(max > 0 ? Math.min(1, b.scrollTop / max) : 1);
+    if (ttsOnHere && !follow) {
+      const m = b.querySelector('mark');
+      if (m) {
+        const r = m.getBoundingClientRect();
+        const br = b.getBoundingClientRect();
+        setTtsOff(r.bottom < br.top || r.top > br.bottom);
+      }
+    }
+  };
+  const scrollToTts = () => {
+    bodyRef.current?.querySelector('mark')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setFollow(true);
+    setTtsOff(false);
+  };
+  const fmtPct = (x: number) => `${(x * 100).toFixed(1).replace('.', lang.value === 'vi' ? ',' : '.')}%`;
+  const bookPct = chs.length ? (pos + 1) / chs.length : 0;
+  const shownPos = slide ?? pos;
+  const shownCh = chs[shownPos];
+  const chHead = (!loading && tab !== 'raw' && lines[0]) || chTitle;
+  const shownTitle = slide === null ? chHead : shownCh ? (story.lang === 'zh' ? shownCh.viTitle || shownCh.title : shownCh.title) : chTitle;
+  const tabLabel = tabs.find((x) => x.v === tab)?.label || '';
+  const linePct = ttsOnHere && seg && lines.length > 1 ? tts.progress() : 0;
 
   return (
-    <div class={`reader ${s.paper ? 'paper' : ''}`}>
-      <div class="reader-top">
-        <button class="icon-btn plain" onClick={back} aria-label={t('back')}>
-          <Icon name="back" />
-        </button>
-        <div class="ttl">
-          <b>{chTitle || '…'}</b>
-          <small>{title}</small>
-        </div>
-        {(jobHere || job) && (
-          <span class="chip" title={job?.label}>
-            <ProgressRing p={job?.progress || 0.02} size={18} />
-            {queue.value.length ? `+${queue.value.length}` : ''}
-          </span>
-        )}
-        {story.lang === 'zh' && (
-          <button class="icon-btn plain" onClick={() => setSheet('ner')} aria-label={t('nerChapter')} title={t('nerChapter')}>
-            <Icon name="userSearch" />
-          </button>
-        )}
-        <button
-          class={`icon-btn plain ${junkMode ? 'on' : ''}`}
-          onClick={() => {
-            const on = !junkMode;
-            setJunkMode(on);
-            setSel(null);
-            if (on) toast(t('junkModeHint'));
-          }}
-          aria-label={t('junkMode')}
-          title={t('junkMode')}
-        >
-          <Icon name="eraser" />
-        </button>
-        <button class="icon-btn plain" onClick={() => setSheet('toc')} aria-label={t('chapterList')}>
-          <Icon name="list" />
-        </button>
-        <button class="icon-btn plain" onClick={() => setSheet('config')} aria-label={t('readerSettings')} title={t('readerSettings')}>
-          <Icon name="settings" />
-        </button>
-      </div>
+    <div class={`reader ${s.paper ? 'paper' : ''} ${chrome ? 'chrome' : ''}`}>
+      <div class="rd-stat top">{chHead}</div>
       {junkMode && (
         <div class="junk-bar">
           <Icon name="eraser" size={16} /> <span class="grow">{t('junkModeHint')}</span>
@@ -392,10 +427,14 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           </button>
         </div>
       )}
-      <div class="reader-tabs">
-        <Seg value={tab} onChange={(v) => (tts.stop(), setTab(v))} options={tabs.map((x) => ({ v: x.v, label: x.label }))} />
-      </div>
-      <div class="reader-body" ref={bodyRef}>
+      <div
+        class="reader-body"
+        ref={bodyRef}
+        onClick={onBodyClick}
+        onScroll={onScroll}
+        onTouchStart={() => ttsOnHere && setFollow(false)}
+        onWheel={() => ttsOnHere && setFollow(false)}
+      >
         <article
           class={`prose ${s.fontFamily === 'sans' ? 'sans' : ''}`}
           style={{ fontSize: `${s.fontSize}px`, lineHeight: s.lineHeight }}
@@ -424,30 +463,188 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           )}
         </article>
       </div>
-      <div class="reader-bottom">
-        <button class="icon-btn" onClick={() => goChapter(-1)} aria-label={t('prevChapter')}>
-          <Icon name="chevronLeft" />
-        </button>
-        <button
-          class="icon-btn play"
-          onClick={() => {
-            if (ttsOnHere && ttsState === 'playing') tts.pause();
-            else if (ttsOnHere && ttsState === 'paused') tts.resume();
-            else startTts(0);
-          }}
-          aria-label={ttsState === 'playing' ? t('ttsPause') : t('ttsPlay')}
-        >
-          <Icon name={ttsOnHere && ttsState === 'playing' ? 'pause' : 'speaker'} />
-        </button>
-        {ttsOnHere && (
-          <button class="icon-btn" onClick={() => tts.stop()} aria-label={t('ttsStop')}>
-            <Icon name="stop" size={18} />
-          </button>
-        )}
-        <button class="icon-btn" onClick={() => goChapter(1)} aria-label={t('nextChapter')}>
-          <Icon name="chevronRight" />
-        </button>
+      <div class="rd-stat bottom">
+        <span>
+          {pos + 1}/{chs.length}
+        </span>
+        <span>{fmtPct(scrollPct)}</span>
       </div>
+
+      {ttsOnHere && ttsOff && !follow && !chrome && (
+        <button class="rd-follow" onClick={scrollToTts}>
+          {t('rdScrollToTts')}
+        </button>
+      )}
+
+      {chrome && (
+        <>
+          <div class="rd-top">
+            <div class="rd-top-row">
+              <button class="icon-btn plain" onClick={back} aria-label={t('back')}>
+                <Icon name="close" />
+              </button>
+              <div class="grow" />
+              {(jobHere || job) && (
+                <span class="chip" title={job?.label}>
+                  <ProgressRing p={job?.progress || 0.02} size={18} />
+                  {queue.value.length ? `+${queue.value.length}` : ''}
+                </span>
+              )}
+            </div>
+            <div class="rd-title">
+              <b>{title}</b>
+              <button onClick={() => setSheet('toc')}>
+                <span>{chHead || '…'}</span> <Icon name="chevronDown" size={14} />
+              </button>
+            </div>
+          </div>
+          {tabs.length > 1 && (
+            <div class="rd-pills">
+              <button class="rd-pill" onClick={() => setTabMenu(!tabMenu)}>
+                <span class="rd-pill-ic">
+                  <Icon name="book" size={15} />
+                </span>
+                {tabLabel} <Icon name="chevronDown" size={14} />
+              </button>
+              {tabMenu && (
+                <div class="rd-menu">
+                  {tabs.map((x) => (
+                    <button key={x.v} class={x.v === tab ? 'on' : ''} onClick={() => (tts.stop(), setTab(x.v), setTabMenu(false))}>
+                      {x.label}
+                      {x.v === tab && <Icon name="check" size={16} stroke={2.4} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <div class="rd-bottom">
+            <div class="rd-prog">
+              <span class="pct">{fmtPct(slide !== null && chs.length ? (slide + 1) / chs.length : bookPct)}</span>
+              <span class="ttl">{shownTitle}</span>
+            </div>
+            <div class="rd-slide">
+              <button onClick={() => goChapter(-1)} disabled={pos <= 0}>
+                {t('rdPrev')}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, chs.length - 1)}
+                value={shownPos}
+                aria-label={t('chapterList')}
+                onInput={(e) => setSlide(+(e.target as HTMLInputElement).value)}
+                onChange={(e) => {
+                  const v = +(e.target as HTMLInputElement).value;
+                  setSlide(null);
+                  if (chs[v] && v !== pos) go({ name: 'reader', id, idx: chs[v].idx }, true);
+                }}
+              />
+              <button onClick={() => goChapter(1)} disabled={pos >= chs.length - 1}>
+                {t('rdNext')}
+              </button>
+            </div>
+            <div class="rd-acts">
+              <button onClick={() => setSheet('toc')} aria-label={t('chapterList')}>
+                <Icon name="list" size={24} />
+                <span>{t('chapterList')}</span>
+              </button>
+              <button class={ttsOnHere ? 'on' : ''} onClick={() => (ttsOnHere ? setPlayer(true) : startTts(firstVisibleLine()))} aria-label={t('rdListen')}>
+                <Icon name="headphones" size={24} />
+                <span>{t('rdListen')}</span>
+              </button>
+              <button onClick={() => openCfg('display')} aria-label={t('cfgDisplay')}>
+                <Icon name="type" size={24} />
+                <span>{t('cfgDisplay')}</span>
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      {ttsOnHere && !player && (
+        <div class="tts-bubble">
+          <button class="tb-cover" onClick={() => setPlayer(true)} aria-label={t('rdPlayer')}>
+            {story.cover ? <img src={story.cover} alt="" referrerpolicy="no-referrer" /> : <span>{title}</span>}
+          </button>
+          <button class="tb-play" onClick={togglePlay} aria-label={ttsState === 'playing' ? t('ttsPause') : t('ttsPlay')}>
+            <Ring p={linePct} />
+            <Icon name={ttsState === 'playing' ? 'pause' : 'play'} size={18} />
+          </button>
+          <button onClick={() => tts.skip(1)} aria-label={t('rdForward')}>
+            <Icon name="forward" size={20} />
+          </button>
+          <button onClick={() => tts.stop()} aria-label={t('ttsStop')}>
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+      )}
+
+      {player && (
+        <div class="player">
+          <div class="pl-top">
+            <button class="icon-btn" onClick={() => setPlayer(false)} aria-label={t('close')}>
+              <Icon name="chevronDown" />
+            </button>
+            <div class="grow" />
+            <button class="icon-btn" onClick={() => (tts.stop(), setPlayer(false))} aria-label={t('ttsStop')}>
+              <Icon name="close" />
+            </button>
+          </div>
+          <div class="pl-cover">
+            <Cover title={title} src={story.cover} seal={story.lang === 'zh' ? '書' : '✦'} />
+          </div>
+          <div class="pl-name">{title}</div>
+          <input
+            class="pl-seek"
+            type="range"
+            min={0}
+            max={Math.max(1, lines.length - 1)}
+            value={ttsOnHere && seg ? seg.line : 0}
+            aria-label={t('rdSeek')}
+            onChange={(e) => startTts(+(e.target as HTMLInputElement).value)}
+          />
+          <div class="pl-ch">{chHead}</div>
+          <div class="pl-ctrl">
+            <button onClick={() => tts.skip(-1)} aria-label={t('rdRewind')}>
+              <Icon name="rewind" size={22} />
+            </button>
+            <button onClick={() => goChapter(-1)} disabled={pos <= 0} aria-label={t('prevChapter')}>
+              <Icon name="skipPrev" size={20} />
+            </button>
+            <button class="pl-play" onClick={togglePlay} aria-label={ttsState === 'playing' ? t('ttsPause') : t('ttsPlay')}>
+              <svg viewBox="0 0 100 100" class="pl-wave" aria-hidden="true">
+                <path d={WAVE} />
+              </svg>
+              <Icon name={ttsOnHere && ttsState === 'playing' ? 'pause' : 'play'} size={30} />
+            </button>
+            <button onClick={() => goChapter(1)} disabled={pos >= chs.length - 1} aria-label={t('nextChapter')}>
+              <Icon name="skipNext" size={20} />
+            </button>
+            <button onClick={() => tts.skip(1)} aria-label={t('rdForward')}>
+              <Icon name="forward" size={22} />
+            </button>
+          </div>
+          <div class="pl-tools">
+            <button onClick={() => setSheet('toc')}>
+              <Icon name="list" />
+              <span>{t('chapterList')}</span>
+            </button>
+            <button class={tts.sleepTimer.value !== null ? 'on' : ''} onClick={() => openCfg('timer')}>
+              <Icon name="timer" />
+              <span>{sleepLabel()}</span>
+            </button>
+            <button onClick={() => openCfg('voice')}>
+              <Icon name="gauge" />
+              <span>{`${+s.ttsRate.toFixed(1)}x`}</span>
+            </button>
+            <button onClick={() => openCfg('display')}>
+              <Icon name="type" />
+              <span>{t('cfgDisplay')}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {sheet === 'toc' && (
         <Sheet onClose={() => setSheet('')} title={t('chapterList')}>
@@ -462,7 +659,35 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           />
         </Sheet>
       )}
-      {sheet === 'config' && <ConfigSheet onClose={() => setSheet('')} ttsLang={tab === 'tr' ? 'en' : 'vi'} />}
+      {sheet === 'config' && (
+        <ConfigSheet
+          pane={cfgPane}
+          onClose={() => setSheet('')}
+          ttsLang={tab === 'tr' ? 'en' : 'vi'}
+          tools={
+            <div class="cfg-tools">
+              {story.lang === 'zh' && (
+                <button onClick={() => setSheet('ner')}>
+                  <Icon name="userSearch" size={18} /> {t('nerChapter')}
+                </button>
+              )}
+              <button
+                class={junkMode ? 'on' : ''}
+                onClick={() => {
+                  const on = !junkMode;
+                  setJunkMode(on);
+                  setSel(null);
+                  setSheet('');
+                  setChrome(false);
+                  if (on) toast(t('junkModeHint'));
+                }}
+              >
+                <Icon name="eraser" size={18} /> {t('junkMode')}
+              </button>
+            </div>
+          }
+        />
+      )}
       {sheet === 'ner' && ch && (
         <NerSheet
           story={story}
@@ -569,9 +794,49 @@ async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[
 const SLEEP_OPTS = [15, 30, 45, 60, 90, 120];
 
 /** Cấu hình màn đọc: Hiển thị (chữ, giãn dòng, phông, chế độ) · Giọng đọc · Hẹn giờ tắt. */
-function ConfigSheet({ onClose, ttsLang }: { onClose: () => void; ttsLang: 'vi' | 'en' }) {
+type CfgPane = 'display' | 'voice' | 'timer';
+
+function sleepLabel() {
+  const v = tts.sleepTimer.value;
+  if (v === 'chapter') return t('sleepEndChapter');
+  if (typeof v === 'number') return t('minutes', { m: Math.max(0, Math.ceil((v - Date.now()) / 60000)) });
+  return t('cfgTimer');
+}
+
+/** Viền tiến độ quanh nút phát của bong bóng nghe. */
+function Ring({ p }: { p: number }) {
+  const r = 20;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg class="tb-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle cx="22" cy="22" r={r} />
+      <circle cx="22" cy="22" r={r} class="on" stroke-dasharray={c} stroke-dashoffset={c * (1 - p)} />
+    </svg>
+  );
+}
+
+/** Nút phát hình bông (9 cánh) của trình nghe. */
+const WAVE = (() => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    const r = 44 + 4 * Math.cos(9 * a);
+    pts.push(`${(50 + r * Math.cos(a)).toFixed(2)},${(50 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
+})();
+
+function ConfigSheet({ onClose, ttsLang, pane: initial = 'display', tools }: { onClose: () => void; ttsLang: 'vi' | 'en'; pane?: CfgPane; tools?: preact.ComponentChildren }) {
   const s = settings.value;
-  const [pane, setPane] = useState<'display' | 'voice' | 'timer'>('display');
+  const [pane, setPane] = useState<CfgPane>(initial);
+  const [custom, setCustom] = useState('');
+  const setCustomSleep = () => {
+    const m = Math.round(Number(custom));
+    if (!(m >= 1 && m <= 1440)) return toast(t('sleepCustomBad'));
+    tts.setSleep(m);
+    setCustom('');
+    toast(t('sleepLeft', { m }));
+  };
   const [vlist, setVlist] = useState<{ name: string; lang: string; i: number }[]>([]);
   const [, setNow] = useState(Date.now());
   useEffect(() => {
@@ -598,6 +863,7 @@ function ConfigSheet({ onClose, ttsLang }: { onClose: () => void; ttsLang: 'vi' 
       </div>
       {pane === 'display' && (
         <div class="stack" style={{ gap: 18 }}>
+          {tools}
           <div class="field">
             <label>
               {t('fontSize')} · {s.fontSize}px
@@ -678,6 +944,23 @@ function ConfigSheet({ onClose, ttsLang }: { onClose: () => void; ttsLang: 'vi' 
               {t('sleepEndChapter')}
             </button>
           </div>
+          <div class="sleep-custom">
+            <input
+              class="input"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1440}
+              value={custom}
+              placeholder={t('sleepCustom')}
+              onInput={(e) => setCustom((e.target as HTMLInputElement).value)}
+              onKeyDown={(e) => e.key === 'Enter' && setCustomSleep()}
+            />
+            <span class="unit">{t('sleepMinUnit')}</span>
+            <button class="btn btn-primary" onClick={setCustomSleep} disabled={!custom}>
+              {t('sleepSet')}
+            </button>
+          </div>
           {timer !== null && (
             <button class="btn btn-ghost" onClick={() => tts.setSleep(null)}>
               {t('sleepCancel')}
@@ -756,11 +1039,11 @@ function WordSheet({ story, line, tok, onClose, onSaved }: { story: Story; line:
         <button class="btn btn-primary" onClick={saveStory} disabled={!meaning.trim()}>
           <Icon name="book" size={18} /> {t('wordSaveStory')}
         </button>
-        <div class="row">
-          <button class="btn btn-ghost grow btn-sm" onClick={() => saveTable('name')} disabled={!meaning.trim()}>
+        <div class="word-alt">
+          <button class="btn btn-ghost btn-sm" onClick={() => saveTable('name')} disabled={!meaning.trim()}>
             {t('wordSaveNames')}
           </button>
-          <button class="btn btn-ghost grow btn-sm" onClick={() => saveTable('vp')} disabled={!meaning.trim()}>
+          <button class="btn btn-ghost btn-sm" onClick={() => saveTable('vp')} disabled={!meaning.trim()}>
             {t('wordSaveVp')}
           </button>
         </div>
