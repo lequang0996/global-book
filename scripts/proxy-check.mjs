@@ -29,8 +29,11 @@ const c = await call('config');
 const files = c.ok ? Object.keys(c.data.files) : [];
 ok('config', c.ok && files.length > 0, c.ok ? `${files.join(', ')} · version ${c.data.version}` : c.error);
 if (c.ok && c.data.files['config.json']) {
-  const leaked = /api_keys?|AIza[0-9A-Za-z_-]{20,}/.test(c.data.files['config.json']);
-  ok('config.json không lộ API key', !leaked);
+  const cj = c.data.files['config.json'];
+  const real = (cj.match(/AIza[0-9A-Za-z_-]{20,}/g) || []).length;
+  const field = /"api_?keys?"/i.test(cj);
+  ok('config.json không chứa API key thật', real === 0, real ? `${real} key bị gửi về app!` : '');
+  ok('config.json không còn trường api_keys', !field, field ? 'trường vẫn còn (cần cập nhật Code.gs)' : '');
 }
 
 const bad = await call('manifest', {}, 'sai-token');

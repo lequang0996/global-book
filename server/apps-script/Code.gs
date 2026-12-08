@@ -167,11 +167,17 @@ function firstFile_(folder, name) {
   return it.hasNext() ? it.next() : null;
 }
 
+/** Xoá mọi trường API key (ở bất kỳ cấp nào, vd. edit.gemini.api_keys) trước khi gửi cấu hình cho ứng dụng. */
 function stripKeys_(text) {
   try {
     var obj = JSON.parse(text);
-    delete obj.api_keys;
-    if (obj.gemini) { delete obj.gemini.api_keys; delete obj.gemini.api_key; }
+    (function walk(o) {
+      if (!o || typeof o !== 'object') return;
+      Object.keys(o).forEach(function (k) {
+        if (/^api_?keys?$/i.test(k) || /^(gemini_)?api_?key/i.test(k)) delete o[k];
+        else walk(o[k]);
+      });
+    })(obj);
     return JSON.stringify(obj, null, 2);
   } catch (e) {
     return '{}';
@@ -222,11 +228,20 @@ function hash_(s) {
   return d.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 12);
 }
 
-/** Chạy thử trong trình soạn thảo Apps Script để cấp quyền và kiểm tra cấu hình. */
+/**
+ * Chạy thử trong trình soạn thảo Apps Script (chọn selfTest → Run) để cấp quyền và kiểm tra cấu hình.
+ * Có thử GHI vào thư mục Translated (tạo rồi xoá một file tạm): nếu lỗi "Access denied" thì tài khoản chạy script
+ * không có quyền sửa thư mục đó, hoặc chưa cấp quyền Google Drive đầy đủ.
+ */
 function selfTest() {
   ['TOKEN', 'DICT_FOLDER', 'NER_FOLDER', 'TRANSLATED_FOLDER', 'CONFIG_FOLDER'].forEach(function (k) {
     if (!prop_(k)) throw new Error('Thiếu Script Property: ' + k);
   });
   var m = ACTIONS.manifest();
   Logger.log('Từ điển: %s file, NER: %s file, cấu hình: %s file', m.dicts.length, m.ner.length, m.config.length);
+  var root = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER'));
+  Logger.log('Thư mục Translated: %s (chủ sở hữu: %s)', root.getName(), root.getOwner() ? root.getOwner().getEmail() : '?');
+  var tmp = root.createFile('_gb_selftest.txt', 'ok ' + new Date().toISOString(), 'text/plain');
+  tmp.setTrashed(true);
+  Logger.log('Ghi vào Translated: OK');
 }
