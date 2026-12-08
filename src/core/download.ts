@@ -102,7 +102,7 @@ async function run(story: Story) {
       const key = `${id}|${ch.idx}`;
       active.add(key);
       try {
-        ok = (await ensureSource(story, ch)).length > 0;
+        ok = (await ensureSource(story, ch, true)).length > 0;
       } catch {
         ok = false;
       }

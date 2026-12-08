@@ -13,7 +13,7 @@ import { dictStore, firstMeaning } from '../qt/dict';
 import { engine, toSimplified } from '../qt/engine';
 import { appConfig } from '../config';
 import { JunkCleaner } from '../postprocess';
-import { ensureSource } from '../library';
+import { ensureSource, sourceIfAvailable } from '../library';
 import { hanVietName, pinyinName } from './names';
 import type { ChapterEnts } from './lacCore';
 import { settings } from '../settings';
@@ -152,9 +152,10 @@ function junk() {
 }
 
 /** Nguyên văn đã lưu của chương (tải về nếu cần) — null nếu chương chưa có nguyên văn. */
-async function srcOf(story: Story, ch: Chapter, fetch: boolean): Promise<string[] | null> {
+async function srcOf(story: Story, ch: Chapter, fetch: boolean, online = false): Promise<string[] | null> {
   try {
-    const src = fetch ? await ensureSource(story, ch) : (await getText(story.id, ch.idx, 'src')) || [];
+    // cả truyện: chỉ chương đã tải; vài chương quanh chỗ đang đọc (positions): dùng cả chương đang đọc online
+    const src = fetch ? await ensureSource(story, ch, true) : online ? await sourceIfAvailable(story, ch) : (await getText(story.id, ch.idx, 'src')) || [];
     return src.length ? src : null;
   } catch {
     return null;
@@ -207,7 +208,7 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
       if (opts.cancel?.cancelled) return;
       const i = next++;
       const ch = chs[positions[i]];
-      const src = await srcOf(story, ch, fetchMissing);
+      const src = await srcOf(story, ch, fetchMissing, !!opts.positions);
       if (opts.cancel?.cancelled) return;
       if (!src) skipped++;
       else {
@@ -256,7 +257,7 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
     need.set(c.chapter, arr);
   }
   for (const [i, list] of need) {
-    const body = bodies.get(i) || (await srcOf(story, chs[positions[i]], false)) || [];
+    const body = bodies.get(i) || (await srcOf(story, chs[positions[i]], false, !!opts.positions)) || [];
     for (const c of list) {
       const line = body.find((l) => l.includes(c.han));
       c.sample = line ? snippet(line.trim(), c.han) : '';

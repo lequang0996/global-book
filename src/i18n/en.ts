@@ -376,6 +376,7 @@ export const en: Record<keyof typeof vi, string> = {
   dlOneSub: 'Download just this chapter for {n} stones (refunded if it fails). Premium Plus/Pro download for free.',
   dlOneStones: 'Download this chapter · {n} stones',
   rdNextCh: 'Next chapter',
+  dlNote: 'Chapters are read online by default. Downloaded chapters are saved on the device for offline reading and advanced features: EPUB export, full-story name analysis, name-list export.',
   nerChapter: 'Analyze names in this chapter',
   removeJunk: 'Remove junk',
   showLess: 'Show less',

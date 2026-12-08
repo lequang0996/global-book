@@ -388,6 +388,7 @@ export const vi = {
   dlOneSub: 'Tải lẻ chương này với {n} linh thạch (hoàn lại nếu tải lỗi). Gói Premium Plus/Pro tải miễn phí không giới hạn.',
   dlOneStones: 'Tải chương này · {n} linh thạch',
   rdNextCh: 'Chương sau',
+  dlNote: 'Mặc định đọc online. Chương đã tải được lưu trên máy để đọc offline và dùng các tính năng nâng cao: xuất EPUB, phân tích tên cả truyện, xuất danh sách tên.',
   nerChapter: 'Phân tích tên chương này',
   removeJunk: 'Xoá rác',
   showLess: 'Thu gọn',

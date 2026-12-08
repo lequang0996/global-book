@@ -240,6 +240,12 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
           )}
         </div>
       )}
+      {web && (
+        <div class="dl-note">
+          <Icon name="globe" size={16} />
+          <span>{t('dlNote')}</span>
+        </div>
+      )}
       <div class="search chl-search">
         <Icon name="search" size={18} />
         <input class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />

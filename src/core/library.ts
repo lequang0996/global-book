@@ -185,17 +185,48 @@ export async function checkNewChapters(story: Story): Promise<number> {
 }
 
 // ---------------------------------------------------------------- nội dung chương
-export async function ensureSource(story: Story, ch: Chapter): Promise<string[]> {
+// Mặc định đọc online: chương mở ra chỉ giữ trong bộ nhớ tạm (không lưu vào máy). Chỉ khi người dùng TẢI chương
+// (download.ts, save = true) nguyên văn mới được lưu -> đọc offline, xuất EPUB, phân tích tên cả truyện.
+const ONLINE_MAX = 120;
+const online = new Map<string, string[]>();
+const okey = (storyId: string, idx: number) => `${storyId}|${idx}`;
+function remember(k: string, lines: string[]) {
+  online.delete(k);
+  online.set(k, lines);
+  while (online.size > ONLINE_MAX) online.delete(online.keys().next().value!);
+}
+
+/** Nguyên văn đang có (đã tải hoặc đang đọc online trong phiên) — không tải mạng. */
+export async function sourceIfAvailable(story: Story, ch: Chapter): Promise<string[]> {
+  const have = await getText(story.id, ch.idx, 'src');
+  if (have && have.length) return have;
+  return online.get(okey(story.id, ch.idx)) || [];
+}
+
+/** Cập nhật nguyên văn (vd. sau khi xoá rác): chương đã tải -> lưu máy, chương online -> bộ nhớ tạm. */
+export async function setSource(story: Story, ch: Chapter, lines: string[]) {
+  if (ch.hasSource || (await getText(story.id, ch.idx, 'src'))?.length) await putText(story.id, ch.idx, 'src', lines);
+  else remember(okey(story.id, ch.idx), lines);
+}
+
+export async function ensureSource(story: Story, ch: Chapter, save = false): Promise<string[]> {
   const have = await getText(story.id, ch.idx, 'src');
   if (have && have.length) return have;
   if (story.kind !== 'web' || !ch.url) return have || [];
-  const cl = junk();
-  const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
-  const raw = await fetchChapter(ch.url, ch.title, (l) => strip.test(l));
-  const lines = cl.apply(raw);
-  await putText(story.id, ch.idx, 'src', lines);
-  ch.hasSource = true;
-  await putChapters([ch]);
+  const k = okey(story.id, ch.idx);
+  let lines = online.get(k);
+  if (!lines) {
+    const cl = junk();
+    const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
+    const raw = await fetchChapter(ch.url, ch.title, (l) => strip.test(l));
+    lines = cl.apply(raw);
+  }
+  if (save && lines.length) {
+    await putText(story.id, ch.idx, 'src', lines);
+    ch.hasSource = true;
+    await putChapters([ch]);
+    online.delete(k);
+  } else remember(k, lines);
   return lines;
 }
 

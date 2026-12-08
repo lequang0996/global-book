@@ -69,13 +69,13 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   if (found) return found;
   const cfg = appConfig.value;
   onProgress?.(0.05);
-  await ensureSource(story, ch);
+  const src = await ensureSource(story, ch);
   let lines: string[];
   if (story.lang === 'zh') {
     log('Convert…');
     lines = (await convertChapter(story, ch)).map((r) => r.text);
   } else {
-    const body = new JunkCleaner(cfg).apply((await getText(story.id, ch.idx, 'src')) || []);
+    const body = new JunkCleaner(cfg).apply(src);
     lines = [heading(story, ch), ...body];
   }
   if (!lines.some((l) => l.trim())) throw new Error('EMPTY_CHAPTER');

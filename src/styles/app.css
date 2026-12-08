@@ -3614,3 +3614,16 @@ input[type='range'] {
 .tts-bubble button:disabled {
   opacity: 0.35;
 }
+.dl-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: -4px 2px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+.dl-note .icon {
+  margin-top: 1px;
+  color: var(--accent);
+}

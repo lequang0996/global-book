@@ -6,7 +6,7 @@ import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, putText, deleteText, type Chapter, type Story } from '../core/db';
-import { convertChapter, ensureSource, sourceHeading, touchStory } from '../core/library';
+import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, setSource } from '../core/library';
 import { saveEdited } from '../core/editor';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang } from '../core/settings';
@@ -250,7 +250,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   /** Xoá đoạn bôi đen: thêm vào regex_rules (trên máy + Drive), áp dụng ngay cho chương đang đọc. */
   const removeJunk = async (x: { line: number; text: string; src: string }) => {
     const useSrc = tab === 'raw' || tab === 'convert';
-    const stored = useSrc && ch ? (await getText(story.id, ch.idx, 'src')) || [] : [];
+    const stored = useSrc && ch ? await sourceIfAvailable(story, ch) : [];
     let piece = useSrc ? x.src : x.text;
     if (useSrc && tab === 'convert' && story.lang === 'zh') {
       // bản convert dùng chữ giản thể: lấy lại đúng đoạn nguyên văn (có thể là phồn thể) để mẫu khớp với nguồn đã lưu
@@ -276,7 +276,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const rx = compileJunk(p);
       const cleaned = rx ? cur.map((l) => l.replace(rx[0], rx[1]).replace(/\s{2,}/g, ' ').trim()).filter(Boolean) : cur;
       const changed = cleaned.length !== cur.length || cleaned.some((l, i) => l !== cur[i]);
-      if (changed) await putText(story.id, ch.idx, 'src', cleaned);
+      if (changed) await setSource(story, ch, cleaned);
       const raw = [sourceHeading(story, ch), ...cleaned];
       const convert = story.lang === 'vi' || dictReady.value ? await convertChapter(story, ch) : content.convert;
       setContent((c) => ({ ...c, raw, convert }));
