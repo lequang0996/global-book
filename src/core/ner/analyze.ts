@@ -77,6 +77,9 @@ export interface AnalyzeOpts {
  * vào từ điển riêng của truyện. Kết quả từng chương được nhớ nên gọi lại rất nhanh. Trả về số tên mới.
  */
 const autoRunning = new Set<string>();
+/** Hậu tố xưng hô hợp lệ sau tên (陸哥, 楊叔...) */
+const TITLE_SUFFIX = new Set([...'哥姐叔伯兄弟妹姨爺爷婆嫂娘公氏郎君']);
+
 export async function autoNames(story: Story, idxs: number[]): Promise<number> {
   if (story.lang !== 'zh' || !idxs.length) return 0;
   if (!(await blobGet('lac:weights'))) return 0;
@@ -146,6 +149,22 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts): Promise<Nam
     const { vi, complete } = hanVietName(han, rd, person);
     const exists = existing.has(han);
     out.push({ han, vi, pinyin: pinyinName(han, person), type, count, complete, exists, checked: !exists && complete });
+  }
+  // "Tên + động từ" do LAC dính chữ (vd 秦銘笑 = 秦銘 + 笑): bỏ chọn khi tên gốc xuất hiện nhiều hơn hẳn
+  const counts = new Map(out.map((c) => [c.han, c.count]));
+  for (const c of out) {
+    if (!c.checked) continue;
+    const chars = [...c.han];
+    for (let cut = 1; cut <= 2 && chars.length - cut >= 2; cut++) {
+      const base = chars.slice(0, -cut).join('');
+      const tail = chars.slice(-cut).join('');
+      if (cut === 1 && TITLE_SUFFIX.has(tail)) continue;
+      const baseN = counts.get(base) ?? (existing.has(base) ? Infinity : 0);
+      if (baseN >= c.count * 5) {
+        c.checked = false;
+        break;
+      }
+    }
   }
   return out.sort((a, b) => b.count - a.count);
 }

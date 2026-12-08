@@ -87,7 +87,9 @@ jobs:
               console.log(`Proxy OK: từ điển ${d.dicts.length} file, NER ${d.ner.length} file, cấu hình ${d.config.length} file`);
               const names = d.dicts.map(f => f.name).join(", ");
               console.log("Từ điển: " + names);
-              if (!d.ner.some(f => /analyzer\.zip$/i.test(f.name))) console.log("::warning::Không thấy analyzer.zip trong thư mục NER");
+              const nn = d.ner.map(f => f.name.toLowerCase());
+              const lacOk = nn.some(n => n.endsWith("analyzer.zip")) || ["lac_weights.bin","word.dic","tag.dic","q2b.dic"].every(n => nn.includes(n));
+              console.log(lacOk ? "Model NER: OK" : "::warning::Thư mục NER thiếu model (analyzer.zip hoặc lac_weights.bin, word.dic, tag.dic, q2b.dic)");
             })'
 
       - name: Typecheck

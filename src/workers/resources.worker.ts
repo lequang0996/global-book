@@ -3,7 +3,7 @@
  * Worker nạp tài nguyên tải về vào IndexedDB:
  *  - từ điển name/pronoun/vp -> chia xô theo ký tự đầu (dict store)
  *  - phienam/rule -> lưu nguyên văn bản (blobs)
- *  - analyzer.zip (model LAC) -> giải nén, lưu trọng số + từ điển model (blobs)
+ *  - model LAC (analyzer.zip hoặc file rời) -> lưu trọng số + từ điển model (blobs)
  */
 import { unzipSync, strFromU8 } from 'fflate';
 import { db } from '../core/db';
@@ -12,7 +12,7 @@ import { decodeText } from '../core/text';
 
 type Msg =
   | { type: 'dict'; table: 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'; buf: ArrayBuffer }
-  | { type: 'lac'; buf: ArrayBuffer };
+  | { type: 'lac'; buf?: ArrayBuffer; files?: Record<string, ArrayBuffer> };
 
 async function storeDict(table: 'name' | 'pronoun' | 'vp', text: string) {
   const buckets = bucketize(text);
@@ -51,9 +51,15 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
         postMessage({ type: 'done', count: n });
       }
     } else if (m.type === 'lac') {
-      const files = unzipSync(new Uint8Array(m.buf));
+      // analyzer.zip, hoặc các file model để rời trên Drive (khoá = tên file)
+      const files: Record<string, Uint8Array> = m.buf ? unzipSync(new Uint8Array(m.buf)) : {};
+      if (m.files) {
+        for (const [name, b] of Object.entries(m.files)) {
+          files[/\.(bin|dic)$/i.test(name) ? `model/${name}` : name] = new Uint8Array(b);
+        }
+      }
       const need = ['model/lac_weights.bin', 'model/word.dic', 'model/tag.dic', 'model/q2b.dic'];
-      for (const n of need) if (!files[n]) throw new Error(`analyzer.zip thiếu ${n}`);
+      for (const n of need) if (!files[n]) throw new Error(`Model NER thiếu ${n}`);
       const w = files['model/lac_weights.bin'];
       const weights = w.buffer.slice(w.byteOffset, w.byteOffset + w.byteLength);
       await d.put('blobs', { key: 'lac:weights', data: weights as ArrayBuffer, at: Date.now() });

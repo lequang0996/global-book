@@ -2,7 +2,7 @@
  * Tải tài nguyên lần đầu từ kho Drive dùng chung (qua Apps Script):
  *  - Cấu hình biên tập (5 file)  -> mỗi lần mở app kiểm tra bản mới
  *  - Từ điển QT (Names, PhienAm, Pronouns, Rule, VietPhrase) -> tải 1 lần, tải lại khi file trên Drive đổi
- *  - Model NER (analyzer.zip)    -> tải 1 lần, tải lại khi file trên Drive đổi
+ *  - Model NER (zip hoặc file rời) -> tải 1 lần, tải lại khi file trên Drive đổi
  * Chạy ngầm: kiểm tra khi mở app, khi quay lại app (tối đa 30 phút/lần) và tự thử lại khi lỗi.
  * Chỉ dùng dữ liệu từ kho Drive, không có nhập thủ công.
  */
@@ -43,6 +43,20 @@ const DICT_FILES: Record<string, 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'>
 export function dictTableFor(fileName: string) {
   const n = fileName.toLowerCase().replace(/_merged/, '');
   return DICT_FILES[n];
+}
+
+const LAC_NEED = ['lac_weights.bin', 'word.dic', 'tag.dic', 'q2b.dic'];
+const LAC_OPT = ['nhanxung.txt', 'phienam.txt'];
+
+/** Model NER trên Drive: analyzer.zip, hoặc các file model để rời (lac_weights.bin, word.dic, tag.dic, q2b.dic). */
+function lacFiles(ner: RemoteFile[]): { files: RemoteFile[]; version: string } | null {
+  const zip = ner.find((f) => /analyzer\.zip$/i.test(f.name));
+  if (zip) return { files: [zip], version: zip.updated };
+  const pick = (n: string) => ner.find((f) => f.name.toLowerCase() === n);
+  const need = LAC_NEED.map(pick);
+  if (need.some((f) => !f)) return null;
+  const files = [...(need as RemoteFile[]), ...(LAC_OPT.map(pick).filter(Boolean) as RemoteFile[])];
+  return { files, version: files.map((f) => `${f.name}@${f.updated}`).join('|') };
 }
 
 export async function refreshReadyFlags() {
@@ -149,9 +163,9 @@ export async function syncResources(force = false): Promise<void> {
     const man = await remote.manifest();
     const meta = force ? {} : await kvGet<Record<string, string>>('res:dicts', {});
     const todo = man.dicts.filter((f) => dictTableFor(f.name) && meta[f.name] !== f.updated);
-    const lacFile = man.ner.find((f) => /analyzer\.zip$/i.test(f.name));
+    const lac = lacFiles(man.ner);
     const lacMeta = await kvGet<string>('res:lac', '');
-    const needLac = !!lacFile && (force || lacMeta !== lacFile.updated || !(await blobGet('lac:weights')));
+    const needLac = !!lac && (force || lacMeta !== lac.version || !(await blobGet('lac:weights')));
     const total = todo.length + (needLac ? 1 : 0);
     if (!total) {
       retryCount = 0;
@@ -173,11 +187,20 @@ export async function syncResources(force = false): Promise<void> {
       done++;
     }
     dictStore.invalidate();
-    if (needLac && lacFile) {
-      setStatus({ step: lacFile.name, progress: 0, done });
-      const buf = await download(lacFile, (p) => setStatus({ progress: p * 0.8 }));
-      await runWorker({ type: 'lac', buf }, [buf], () => {});
-      await kvSet('res:lac', lacFile.updated);
+    if (needLac && lac) {
+      setStatus({ step: 'NER', progress: 0, done });
+      const totalSize = lac.files.reduce((a, f) => a + (f.size || 1), 0) || 1;
+      let got = 0;
+      const bufs: Record<string, ArrayBuffer> = {};
+      for (const f of lac.files) {
+        const share = (f.size || 1) / totalSize;
+        bufs[f.name] = await download(f, (p) => setStatus({ step: f.name, progress: (got + p * share) * 0.8 }));
+        got += share;
+      }
+      const zip = lac.files.length === 1 && /\.zip$/i.test(lac.files[0].name) ? bufs[lac.files[0].name] : undefined;
+      const msg = zip ? { type: 'lac', buf: zip } : { type: 'lac', files: bufs };
+      await runWorker(msg, Object.values(bufs), () => {});
+      await kvSet('res:lac', lac.version);
       done++;
     }
     await refreshReadyFlags();

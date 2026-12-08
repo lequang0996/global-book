@@ -6,7 +6,7 @@
  *
  *   TOKEN              chuỗi ngẫu nhiên dài, phải trùng với GB_PROXY_TOKEN trong GitHub Secrets
  *   DICT_FOLDER        ID thư mục từ điển QT (Names, PhienAm, Pronouns, Rule, VietPhrase)
- *   NER_FOLDER         ID thư mục NER (analyzer.zip)
+ *   NER_FOLDER         ID thư mục NER (analyzer.zip hoặc thư mục model/ chứa lac_weights.bin, word.dic, tag.dic, q2b.dic)
  *   TRANSLATED_FOLDER  ID thư mục "Translated" chứa bản biên tập
  *   CONFIG_FOLDER      ID thư mục cấu hình (config.json, regex_rules.json, ...)
  *

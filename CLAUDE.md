@@ -30,7 +30,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 ## Cấu trúc
 - `src/core/`: logic (db IndexedDB, settings, text/heading, qt/ engine + dict, postprocess, gemini, editor, queue,
   library, sto9, epub, resources, ner/, tts, ads, billing, update, remote, env)
-- `src/workers/`: `resources.worker.ts` (nhập từ điển + analyzer.zip), `lac.worker.ts` (suy luận LAC BiGRU-CRF)
+- `src/workers/`: `resources.worker.ts` (nhập từ điển + model NER: analyzer.zip hoặc file rời), `lac.worker.ts` (suy luận LAC BiGRU-CRF)
 - `src/ui/`: App (rail ≥900px, tabbar dưới), Library, Story, Reader, Settings, Premium, Onboarding (chọn ngôn ngữ, giới thiệu, hướng dẫn), kit, icons
 - `src/assets/default-config/`: cấu hình mặc định (bị ghi đè bởi bản trên Drive); `src/assets/pinyin.json`
 - `server/apps-script/`: proxy Drive + hướng dẫn cài đặt (`HUONG-DAN.md`)

@@ -13,7 +13,7 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    |---|---|
    | `TOKEN` | token ngẫu nhiên (mục 2.4, hoặc `GB_PROXY_TOKEN` trong `secrets.txt`) |
    | `DICT_FOLDER` | ID thư mục từ điển QT |
-   | `NER_FOLDER` | ID thư mục NER (chứa `analyzer.zip`) |
+   | `NER_FOLDER` | ID thư mục NER (chứa `analyzer.zip`, hoặc thư mục `model/` với `lac_weights.bin`, `word.dic`, `tag.dic`, `q2b.dic`) |
    | `TRANSLATED_FOLDER` | ID thư mục `Translated` |
    | `CONFIG_FOLDER` | ID thư mục cấu hình |
 
