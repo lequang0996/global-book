@@ -24,8 +24,8 @@ const cancelled = new Set<string>();
 const pending = new Map<string, Chapter[]>();
 
 export const DL_UNLOCK_COST = 500;
-/** Gói miễn phí tải lẻ từng chương: 5 linh thạch / chương (hoàn lại nếu tải lỗi). */
-export const DL_CHAPTER_COST = 5;
+/** Gói miễn phí tải lẻ từng chương: 1 linh thạch / chương (hoàn lại nếu tải lỗi). */
+export const DL_CHAPTER_COST = 1;
 const paid = new Map<string, number>(); // `${storyId}|${idx}` -> số linh thạch đã trả
 export const canDownload = (story: Story) => isPremium() || !!story.dlUnlocked;
 export const dlSpeed = () => (isPro() ? { threads: 2, delay: 500 } : { threads: 1, delay: 1000 });

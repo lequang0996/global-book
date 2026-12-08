@@ -30,7 +30,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải, không tự tải thêm).
 - Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 linh thạch, tối đa 10/ngày; xuất EPUB / xuất danh sách tên: gói Pro hoặc 500 linh thạch mỗi lần (`src/ui/Unlock.tsx`); điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
   Premium Plus/Pro tắt toàn bộ quảng cáo.
-- Tải chương (`src/core/download.ts`): Plus 1 luồng nghỉ 1 s/chương, Pro 2 luồng 500 ms; gói miễn phí mở khoá từng truyện bằng 500 linh thạch hoặc tải lẻ 5 linh thạch/chương (hoàn lại nếu lỗi).
+- Tải chương (`src/core/download.ts`): Plus 1 luồng nghỉ 1 s/chương, Pro 2 luồng 500 ms; gói miễn phí mở khoá từng truyện bằng 500 linh thạch hoặc tải lẻ 1 linh thạch/chương (hoàn lại nếu lỗi).
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Font giao diện: Comic Sans MS, thay bằng Mali (đóng gói, có tiếng Việt) trên máy không có. Nền doodle tự vẽ: `src/assets/doodle.js`.
 
