@@ -23,6 +23,20 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    Sao chép **Web app URL** (dạng `https://script.google.com/macros/s/.../exec`).
 6. Khi sửa `Code.gs`: **Deploy → Manage deployments → Edit → Version: New version** để giữ nguyên URL.
 
+### Kiểm tra và xử lý lỗi
+- Trên GitHub: **Actions → proxy-check → Run workflow**. Workflow gọi thử mọi hàm proxy và in ✔/✘:
+  manifest, config, không lộ API key, từ chối token sai, configAppend,
+  và ghi/đọc/tìm chương trong `Translated/_GB_SelfTest` (có thể xoá thư mục này sau khi kiểm tra).
+- `putChapter … Access denied: DriveApp`: tài khoản chạy Apps Script **không ghi được** vào thư mục Translated.
+  Khi đó chương biên tập không bao giờ được đẩy lên Drive, nên người dùng khác cũng không dùng lại được. Cách sửa:
+  1. Dán bản `Code.gs` mới nhất, chọn `selfTest` → **Run**, rồi chấp nhận mọi quyền Drive được hỏi.
+     Nhật ký sẽ in chủ sở hữu thư mục Translated và kết quả tạo/xoá file thử `_gb_selftest.txt`.
+  2. Nếu ghi thất bại: chia sẻ thư mục Translated cho tài khoản đó với quyền **Người chỉnh sửa**,
+     hoặc tạo Apps Script bằng chính tài khoản sở hữu thư mục.
+  3. Kiểm tra *Execute as*: **Me** (không phải *User accessing the web app*).
+  4. **Deploy → Manage deployments → Edit → New version**, rồi chạy lại workflow proxy-check.
+- `config.json vẫn còn trường api_keys`: Apps Script đang chạy bản cũ. Dán `Code.gs` mới, rồi deploy **New version**.
+
 ### Chia sẻ thư mục
 - **Từ điển** và **NER**: file cần ở chế độ *Bất kỳ ai có đường liên kết đều xem được* để ứng dụng tải trực tiếp
   (file lớn vượt giới hạn của Apps Script). Ứng dụng chỉ nhận ID từng file khi cần tải, không nhận ID thư mục.
