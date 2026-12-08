@@ -42,6 +42,7 @@ export interface GeminiCfg {
   thinking_budget?: number | null;
   max_retries?: number;
   retry_delay_seconds?: number;
+  quota_cooldown_seconds?: number;
   request_timeout?: number;
 }
 export interface AppConfig {

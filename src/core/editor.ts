@@ -15,7 +15,7 @@ import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences } from './postprocess';
 import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
-import { ensureHeading, normalizeHeading, formatHeading } from './text';
+import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
 
 export type Log = (m: string) => void;
 
@@ -88,22 +88,35 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   if (!lines.some((l) => l.trim())) throw new Error('EMPTY_CHAPTER');
   onProgress?.(0.15);
   log(`Gemini ✎ ${lines.length}`);
-  const pp = new PostProcessor(cfg);
-  // áp cụm thay thế trước khi gửi (giảm lỗi xưng hô), rồi áp lại sau khi biên tập
-  const pre = pp.applyLines(lines);
-  let edited = await processLines(cfg.prompt, pre, {
+  // gửi bản convert nguyên vẹn cho Gemini
+  let edited = await processLines(cfg.prompt, lines, {
     cancel,
     log,
     onProgress: (d, t) => onProgress?.(0.15 + 0.65 * (d / t)),
   });
-  edited = pp.applyLines(edited);
+  // áp tu_cum_thay_the (giữ nguyên các cụm trong cum_ngoai_le)
+  edited = new PostProcessor(cfg).applyLines(edited);
   onProgress?.(0.82);
   edited = await fixLeftovers(edited, cancel, log);
-  edited[0] = normalizeHeading(edited[0], ch.number);
+  edited = checkHeading(edited, lines[0], ch);
   onProgress?.(0.95);
   const fixed = await saveEdited(story, ch, edited, true, log);
   onProgress?.(1);
   return fixed;
+}
+
+/**
+ * Kiểm tra sau biên tập: dòng đầu phải là tiêu đề "Chương X: Tên". Gemini làm mất tiêu đề -> chèn lại tiêu đề
+ * của bản convert (đã chuẩn hoá ở bước convert); tiêu đề sai định dạng -> chuẩn hoá lại.
+ */
+export function checkHeading(edited: string[], convertHead: string, ch: Chapter): string[] {
+  const out = edited.filter((l, i) => i > 0 || l.trim());
+  if (!ch.number) return out.length ? out : [convertHead];
+  const h = parseHeading(out[0] || '');
+  if (!h) out.unshift(convertHead); // mất tiêu đề
+  else if (String(h.num) === String(chapterNumberInt(ch.number) ?? ch.number)) out[0] = normalizeHeading(out[0]);
+  else out[0] = convertHead; // sai số chương
+  return out;
 }
 
 /** Bước kiểm tra: còn câu tiếng Anh / chữ Hán -> Gemini dịch lại; chữ Hán mới -> thêm vào cụm từ thay thế. */

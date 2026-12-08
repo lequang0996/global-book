@@ -16,7 +16,6 @@ export interface Settings {
   paper: boolean; // nền giấy ngà ở chế độ sáng
   autoEdit: 'next3' | 'full';
   geminiKeys: string[]; // API key của người dùng, chỉ lưu trên máy (không vào config/Drive)
-  geminiModel: string; // '' = theo cấu hình trên Drive
   ttsRate: number;
   ttsPitch: number;
   ttsVoice: number; // -1 = mặc định
@@ -48,7 +47,6 @@ export const DEFAULTS: Settings = {
   paper: true,
   autoEdit: 'next3',
   geminiKeys: [],
-  geminiModel: '',
   ttsRate: 1.0,
   ttsPitch: 1.0,
   ttsVoice: -1,

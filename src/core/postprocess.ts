@@ -156,25 +156,24 @@ export class PostProcessor {
     }
   }
 
+  /** Áp tu_cum_thay_the; các cụm trong cum_ngoai_le được giữ nguyên (che lại trước khi thay, trả về sau). */
   apply(text: string): string {
     let t = text.normalize('NFC');
+    const saved: string[] = [];
+    if (this.excRx) t = t.replace(this.excRx, (m) => `${PL}${saved.push(m) - 1}${PR}`);
     for (const [rx, rep] of this.words) t = t.replace(rx, () => rep);
     for (const [rx, rep] of this.hanFix) t = t.replace(rx, (m) => matchCase(m, rep));
     for (const [han, rep] of this.catchall) if (t.includes(han)) t = replaceHan(t, han, rep);
     for (const [k, v] of this.brackets) t = t.split(k).join(v);
     t = this.fixPronouns(t);
+    if (saved.length) t = t.replace(new RegExp(`${PL}(\\d+)${PR}`, 'g'), (_m, d) => saved[+d]);
     return capitalizeSentences(t.replace(/[ \t]{2,}/g, ' ').trim());
   }
 
   private fixPronouns(text: string): string {
     if (!this.pronRx) return text;
-    const saved: string[] = [];
-    let t = text;
-    if (this.excRx) t = t.replace(this.excRx, (m) => `${PL}${saved.push(m) - 1}${PR}`);
     const table = new Map(this.pronouns.map(([f, r]) => [f.toLowerCase(), r]));
-    t = t.replace(this.pronRx, (_m, g: string) => matchCase(g, table.get(g.toLowerCase()) ?? g));
-    if (saved.length) t = t.replace(new RegExp(`${PL}(\\d+)${PR}`, 'g'), (_m, d) => saved[+d]);
-    return t;
+    return text.replace(this.pronRx, (_m, g: string) => matchCase(g, table.get(g.toLowerCase()) ?? g));
   }
 
   applyLines(lines: string[]): string[] {

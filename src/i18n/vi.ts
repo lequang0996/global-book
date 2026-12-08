@@ -250,8 +250,6 @@ export const vi = {
   autoFull: 'Toàn bộ truyện',
   geminiKey: 'API key Gemini',
   geminiKeyHint: '1 tài khoản Google tạo 10 project, mỗi project tạo 1 API key rồi dán vào đây (mỗi dòng một key) và bấm Thêm. Key đã thêm chỉ hiện dạng che. Ứng dụng tự xoay vòng key khi hết lượt.',
-  geminiModel: 'Model Gemini',
-  geminiModelDefault: 'Theo cấu hình mặc định',
   ttsRate: 'Tốc độ',
   ttsPitch: 'Cao độ',
   ttsVoice: 'Giọng',

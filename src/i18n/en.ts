@@ -240,8 +240,6 @@ export const en: Record<keyof typeof vi, string> = {
   autoFull: 'Whole story',
   geminiKey: 'Gemini API keys',
   geminiKeyHint: 'Create 10 projects with one Google account, make one API key in each, paste them here (one per line) and tap Add. Saved keys are shown masked. The app rotates keys when one runs out of quota.',
-  geminiModel: 'Gemini model',
-  geminiModelDefault: 'Default configuration',
   ttsRate: 'Speed',
   ttsPitch: 'Pitch',
   ttsVoice: 'Voice',

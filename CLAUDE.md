@@ -26,6 +26,10 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `scripts/gas-epub.mjs`). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này" (Gemini, ghi đè lên Drive).
   Chương trên Drive được khoá theo số chương; chương không có số (lời cảm tạ, thông báo…) có `number` rỗng, không đẩy/lấy từ Drive
   và bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
+- Biên tập (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
+  mỗi phần ≥ 1500 từ. Model cố định theo thứ tự `MODEL_ORDER` (3.6 → 3 → 4 → 3.8, không có chọn model trong Cài đặt);
+  hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác thử lại tối đa 3 lần (5, 10, 15 s).
+  Sau biên tập áp `tu_cum_thay_the.json` nhưng giữ nguyên cụm trong `cum_ngoai_le.json`, sửa câu sót, rồi `checkHeading`.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +

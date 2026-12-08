@@ -33,7 +33,6 @@ export function SettingsPage() {
   useEffect(() => {
     void voices().then((vs) => setVlist(vs.map((v, i) => ({ name: v.name, lang: v.lang, i })).filter((v) => v.lang.toLowerCase().startsWith(ttsLang))));
   }, [ttsLang]);
-  const models = appConfig.value.gemini.model_choices || appConfig.value.gemini.models || [];
 
   const [trOpen, setTrOpen] = useState(false);
   const [bkBusy, setBkBusy] = useState('');
@@ -153,15 +152,6 @@ export function SettingsPage() {
                 { v: 'next3', label: t('autoNext3') },
                 { v: 'full', label: t('autoFull') },
               ]}
-            />
-          </div>
-          <div class="field">
-            <label>{t('geminiModel')}</label>
-            <Select
-              title={t('geminiModel')}
-              value={s.geminiModel}
-              onChange={(v) => patchSettings({ geminiModel: v })}
-              options={[{ v: '', label: t('geminiModelDefault'), sub: appConfig.value.gemini.models?.[0] }, ...models.map((m) => ({ v: m, label: m }))]}
             />
           </div>
           <div class="field">
