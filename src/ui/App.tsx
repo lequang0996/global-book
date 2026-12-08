@@ -5,8 +5,9 @@ import { route, goTab, ConfirmHost, Toasts, ProgressRing } from './kit';
 import { Library, AddSheet, addOpen } from './Library';
 import { StoryPage } from './Story';
 import { Reader } from './Reader';
-import { SettingsPage, ResourcesPage } from './Settings';
-import { PremiumPage } from './Premium';
+import { SettingsPage, ResourcesPage, ResourceGate } from './Settings';
+import { essentialsReady } from '../core/resources';
+import { PremiumPage, StonesPage } from './Premium';
 import { GuidePage, LanguagePicker, Intro } from './Onboarding';
 import { settings } from '../core/settings';
 import { current, queue, stopAll } from '../core/queue';
@@ -36,6 +37,9 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
     case 'guide':
       page = <GuidePage />;
       break;
+    case 'stones':
+      page = <StonesPage />;
+      break;
     case 'resources':
       page = <ResourcesPage />;
       break;
@@ -46,10 +50,10 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
   const tabs = [
     { name: 'library' as const, icon: 'library' as const, label: t('navLibrary') },
     { name: 'premium' as const, icon: 'crown' as const, label: t('navPremium') },
-    { name: 'guide' as const, icon: 'help' as const, label: t('navGuide') },
+    { name: 'stones' as const, icon: 'gem' as const, label: t('navStones') },
     { name: 'settings' as const, icon: 'settings' as const, label: t('navSettings') },
   ];
-  const activeTab = r.name === 'story' || r.name === 'resources' ? (r.name === 'resources' ? 'settings' : 'library') : r.name;
+  const activeTab = r.name === 'story' ? 'library' : r.name === 'resources' || r.name === 'guide' ? 'settings' : r.name;
 
   return (
     <div class="shell">
@@ -106,6 +110,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
         />
       )}
       {phase === 'intro' && <Intro onDone={() => setPhase('app')} />}
+      {phase === 'app' && !essentialsReady() && <ResourceGate />}
       <ConfirmHost />
       <Toasts />
     </div>

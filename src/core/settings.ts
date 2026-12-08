@@ -31,6 +31,9 @@ export interface Settings {
   nerMaxLen: number;
   nerMinFreq: number;
   nerTypes: ('PER' | 'LOC' | 'ORG')[];
+  sleepCustom: number; // số phút hẹn giờ tự nhập lần trước (0 = chưa có)
+  checkinDay: string; // ngày điểm danh gần nhất (yyyy-mm-dd)
+  checkinStreak: number; // số ngày điểm danh liên tiếp trong chu kỳ 30 ngày
 }
 
 export const DEFAULTS: Settings = {
@@ -59,6 +62,9 @@ export const DEFAULTS: Settings = {
   nerMaxLen: 5,
   nerMinFreq: 2,
   nerTypes: ['PER', 'LOC', 'ORG'],
+  sleepCustom: 0,
+  checkinDay: '',
+  checkinStreak: 0,
 };
 
 const KEY = 'gb.settings.v1';

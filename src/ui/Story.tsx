@@ -3,7 +3,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader } from './kit';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
@@ -17,7 +17,6 @@ import { isNative } from '../core/platform';
 export function StoryPage({ id }: { id: string }) {
   const [story, setStory] = useState<S | null>(null);
   const [chs, setChs] = useState<Chapter[]>([]);
-  const [q, setQ] = useState('');
   const [busy, setBusy] = useState('');
   const [sheet, setSheet] = useState<'' | 'ner' | 'dict' | 'export'>('');
   const tick = doneTick.value;
@@ -37,12 +36,6 @@ export function StoryPage({ id }: { id: string }) {
   useEffect(() => {
     void load();
   }, [id, tick]);
-
-  const filtered = useMemo(() => {
-    const k = q.trim().toLowerCase();
-    if (!k) return chs;
-    return chs.filter((c) => `${c.number} ${c.title} ${c.viTitle}`.toLowerCase().includes(k));
-  }, [chs, q]);
 
   if (!story) return <div class="page" />;
   const title = storyTitle(story);
@@ -75,14 +68,12 @@ export function StoryPage({ id }: { id: string }) {
   };
 
   return (
-    <div class="page">
+    <div class="page story-page">
+      <div class="story-bg" aria-hidden="true">
+        {story.cover ? <img src={story.cover} alt="" referrerpolicy="no-referrer" /> : <span class="story-bg-grad" />}
+      </div>
       <div class="page-inner">
-        <div class="topbar">
-          <button class="icon-btn" onClick={back} aria-label={t('back')}>
-            <Icon name="back" />
-          </button>
-          <h1>{title}</h1>
-        </div>
+        <PageHeader title={title} showBack />
         <div class="two-col">
           <div class="sticky">
             <div class="story-head">
@@ -152,11 +143,7 @@ export function StoryPage({ id }: { id: string }) {
               <span>{t('chapterList')}</span>
               <span class="faint small">{chs.length}</span>
             </div>
-            <div class="search" style={{ marginBottom: 12 }}>
-              <Icon name="search" size={18} />
-              <input class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
-            </div>
-            <ChapterList story={story} chapters={filtered} onOpen={(idx) => go({ name: 'reader', id: story.id, idx })} />
+            <ChapterList story={story} chapters={chs} onOpen={(idx) => go({ name: 'reader', id: story.id, idx })} />
           </div>
         </div>
       </div>
@@ -167,31 +154,60 @@ export function StoryPage({ id }: { id: string }) {
   );
 }
 
-const PAGE = 120;
+/** Mục lục đầy đủ (không phân trang) có tìm kiếm; cuộn tới chương đang đọc. */
 export function ChapterList({ story, chapters, onOpen, current }: { story: S; chapters: Chapter[]; onOpen: (idx: number) => void; current?: number }) {
-  const [limit, setLimit] = useState(PAGE);
+  const [q, setQ] = useState('');
+  const cur = current ?? story.lastChapter;
+  const shown = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    const all = chapters.map((c, i) => ({ c, i }));
+    if (!k) return all;
+    return all.filter(({ c }) => `${c.number} ${c.title} ${c.viTitle}`.toLowerCase().includes(k));
+  }, [chapters, q]);
   useEffect(() => {
-    if (current !== undefined) {
-      const pos = chapters.findIndex((c) => c.idx === current);
-      if (pos >= limit) setLimit(pos + PAGE);
-    }
+    if (current === undefined) return;
+    requestAnimationFrame(() => document.getElementById(`ch-${current}`)?.scrollIntoView({ block: 'center' }));
   }, [current, chapters.length]);
+  const zh = story.lang === 'zh';
   return (
-    <div class="list">
-      {chapters.slice(0, limit).map((c) => (
-        <button key={c.idx} class={`ch-row ${c.idx === (current ?? story.lastChapter) ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
-          <span class="num">{c.number || c.idx + 1}</span>
-          <span class="tt">
-            <b>{story.lang === 'zh' ? c.viTitle || c.title : c.title || `#${c.idx + 1}`}</b>
-            {story.lang === 'zh' && c.viTitle && <small>{c.title}</small>}
-          </span>
-          <span class={`dot ${c.edited ? 'ok' : c.hasSource ? 'src' : ''}`} title={c.edited ? t('statusEdited') : c.hasSource ? t('statusSource') : t('statusOnline')} />
-        </button>
-      ))}
-      {chapters.length > limit && (
-        <button class="item" onClick={() => setLimit(limit + PAGE * 3)} style={{ justifyContent: 'center', color: 'var(--accent)', fontWeight: 650 }}>
-          +{chapters.length - limit}
-        </button>
+    <div class="chl">
+      <div class="search chl-search">
+        <Icon name="search" size={18} />
+        <input class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        {q && <span class="chl-count">{shown.length}</span>}
+      </div>
+      <div class="chl-legend">
+        <span>
+          <i class="dot ok" /> {t('statusEdited')}
+        </span>
+        <span>
+          <i class="dot src" /> {t('statusSource')}
+        </span>
+        <span>
+          <i class="dot" /> {t('statusOnline')}
+        </span>
+      </div>
+      {shown.length === 0 ? (
+        <div class="empty small">{t('noChapterFound')}</div>
+      ) : (
+        <div class="chl-list">
+          {shown.map(({ c, i }) => {
+            // mục không phải chương (lời tựa…) mang cùng số với chương sau -> không hiện số
+            const num = c.number && chapters[i + 1]?.number !== c.number ? c.number : '';
+            const title = zh ? c.viTitle || c.title : c.title || `#${c.idx + 1}`;
+            return (
+              <button key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
+                <span class="chx-n">{num || <Icon name="book" size={14} />}</span>
+                <span class="chx-t">
+                  <b>{title}</b>
+                  {zh && c.viTitle && <small>{c.title}</small>}
+                </span>
+                {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
+                <span class={`dot ${c.edited ? 'ok' : c.hasSource ? 'src' : ''}`} title={c.edited ? t('statusEdited') : c.hasSource ? t('statusSource') : t('statusOnline')} />
+              </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -215,28 +231,40 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
   return (
-    <Sheet onClose={onClose} title={t('storyDict')}>
+    <Sheet onClose={onClose} title={t('storyDict')} wide>
+      <div class="dict-top">
+        <Cover title={storyTitle(story)} src={story.cover} width={52} seal={story.lang === 'zh' ? '書' : '✦'} />
+        <div class="grow">
+          <b>{storyTitle(story)}</b>
+          <small>{t('dictCount', { n: (names?.length || 0).toLocaleString(lang.value) })}</small>
+        </div>
+      </div>
       {names && names.length === 0 && <div class="empty">{t('dictEmpty')}</div>}
       {names && names.length > 0 && (
         <>
-          <div class="search" style={{ marginBottom: 8 }}>
+          <div class="search" style={{ marginBottom: 12 }}>
             <Icon name="search" size={18} />
             <input class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
           </div>
-          {list.slice(0, 500).map((n) => (
-            <div class="name-row" key={n.han} style={{ gridTemplateColumns: '1fr auto' }}>
-              <div class="stack" style={{ gap: 6 }}>
-                <span class="han">{n.han}</span>
-                <div class="row">
-                  <input class="input" value={n.vi} onChange={(e) => upd(n, { vi: (e.target as HTMLInputElement).value })} />
-                  <input class="input" value={n.pinyin} onChange={(e) => upd(n, { pinyin: (e.target as HTMLInputElement).value })} />
-                </div>
+          <div class="dict-list">
+            {list.slice(0, 500).map((n) => (
+              <div class="dict-row" key={n.han}>
+                <span class="dict-han">{n.han}</span>
+                <label class="dict-in">
+                  <span>{t('hanviet')}</span>
+                  <input value={n.vi} onChange={(e) => upd(n, { vi: (e.target as HTMLInputElement).value })} />
+                </label>
+                <label class="dict-in">
+                  <span>Pinyin</span>
+                  <input value={n.pinyin} onChange={(e) => upd(n, { pinyin: (e.target as HTMLInputElement).value })} />
+                </label>
+                <button class="dict-del" onClick={() => del(n)} aria-label={t('delete')}>
+                  <Icon name="trash" size={16} />
+                </button>
               </div>
-              <button class="icon-btn plain" onClick={() => del(n)} aria-label={t('delete')}>
-                <Icon name="trash" size={18} />
-              </button>
-            </div>
-          ))}
+            ))}
+          </div>
+          {list.length > 500 && <p class="tiny faint center">{t('dictMore', { n: list.length - 500 })}</p>}
         </>
       )}
     </Sheet>

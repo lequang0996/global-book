@@ -1,5 +1,7 @@
 /** Bộ icon tự vẽ (chỉ những icon ứng dụng thực sự dùng). Nét 1.75, khung 24×24, màu theo currentColor. */
 import type { JSX } from 'preact';
+import { useState } from 'preact/hooks';
+import { logoSvgInner } from '../assets/logo-mark.js';
 
 const P: Record<string, JSX.Element> = {
   library: (
@@ -278,26 +280,9 @@ export function Flag({ code, size = 28 }: { code: 'vi' | 'en'; size?: number }) 
   );
 }
 
-/** Logo ứng dụng (sách mở + quả địa cầu). */
+/** Logo ứng dụng (địa cầu phát sáng + sách mở), id gradient riêng cho từng lần vẽ. */
+let logoSeq = 0;
 export function Logo({ size = 40 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" class="logo">
-      <defs>
-        <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#1C3260" />
-          <stop offset="1" stop-color="#0A1428" />
-        </linearGradient>
-        <linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#F6DFA4" />
-          <stop offset=".55" stop-color="#E2B866" />
-          <stop offset="1" stop-color="#C98F3E" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#lg-bg)" />
-      <circle cx="32" cy="25" r="11" fill="none" stroke="url(#lg-gold)" stroke-width="2.4" />
-      <path d="M21 25h22M32 14c3.4 3.2 4.8 7 4.8 11s-1.4 7.8-4.8 11c-3.4-3.2-4.8-7-4.8-11s1.4-7.8 4.8-11Z" fill="none" stroke="url(#lg-gold)" stroke-width="2" />
-      <path d="M32 44c-5-3.4-11.5-4.4-19-3.6V50c7.5-.8 14 .2 19 3.6 5-3.4 11.5-4.4 19-3.6v-9.6c-7.5-.8-14 .2-19 3.6Z" fill="url(#lg-gold)" />
-      <path d="M32 44v9.6" stroke="#1C3260" stroke-width="1.4" />
-    </svg>
-  );
+  const [id] = useState(() => `lg${++logoSeq}-`);
+  return <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true" class="logo" dangerouslySetInnerHTML={{ __html: logoSvgInner(id, { rx: 30 }) }} />;
 }

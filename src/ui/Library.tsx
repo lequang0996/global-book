@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
-import { Icon } from './icons';
+import { Icon, Logo } from './icons';
 import { Cover, go, Sheet, toast, pickFile } from './kit';
 import { stories, importText, importEpub, importUrl } from '../core/library';
 import { settings } from '../core/settings';
@@ -42,23 +42,20 @@ export function Library() {
   return (
     <div class="page">
       <div class="page-inner">
-        <div class="topbar">
-          <div class="grow">
-            <div class="faint small" style={{ fontWeight: 650 }}>
-              {greeting()}
-            </div>
-            <div class="hero-title">
-              <span class="grad-text">{t('libraryTitle')}</span>
-            </div>
+        <header class="ph lib-head">
+          <Logo size={40} />
+          <div class="ph-t">
+            <small>{greeting()}</small>
+            <h1>{t('appName')}</h1>
           </div>
-          <button class="chip gold" onClick={() => go({ name: 'premium' })} aria-label={t('stonesTitle')}>
-            <Icon name="gem" size={16} /> {s.stones}
+          <button class="lib-chip gold" onClick={() => go({ name: 'stones' })} aria-label={t('stonesTitle')}>
+            <Icon name="gem" size={15} /> {s.stones}
           </button>
-          <button class={`chip ${s.tier !== 'free' ? 'accent' : ''}`} onClick={() => go({ name: 'premium' })} aria-label={t('navPremium')}>
-            <Icon name="crown" size={16} />
+          <button class={`lib-chip ${s.tier !== 'free' ? 'pro' : ''}`} onClick={() => go({ name: 'premium' })} aria-label={t('navPremium')}>
+            <Icon name="crown" size={15} />
             {s.tier === 'free' ? '' : s.tier === 'pro' ? 'Pro' : 'Plus'}
           </button>
-        </div>
+        </header>
 
         <ResourceBanner />
 
@@ -105,6 +102,15 @@ export function Library() {
           </div>
         ) : (
           <div class="shelf">
+            <button class="book add-tile" onClick={() => (addOpen.value = true)}>
+              <span class="add-cover">
+                <span class="add-plus">
+                  <Icon name="plus" size={26} stroke={2.2} />
+                </span>
+                <b>{t('addStory')}</b>
+                <small>{t('addStorySub')}</small>
+              </span>
+            </button>
             {filtered.map((st) => (
               <button class="book" key={st.id} onClick={() => go({ name: 'story', id: st.id })}>
                 <Cover title={storyTitle(st)} src={st.cover} seal={st.lang === 'zh' ? '書' : '✦'} />

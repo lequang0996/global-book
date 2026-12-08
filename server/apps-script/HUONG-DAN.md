@@ -107,7 +107,7 @@ Mỗi lần push lên `main` (hoặc chạy tay ở tab **Actions → Build Andr
 1. **Monetize → Subscriptions** tạo 2 gói:
    - Product ID `premium_plus`, base plan ID `monthly`, gia hạn hằng tháng, giá 1 USD.
    - Product ID `premium_pro`, base plan ID `monthly`, gia hạn hằng tháng, giá 5 USD.
-2. **Policy → App content**: Privacy policy URL `https://lequang0996.github.io/global-book/privacy-policy.html`;
+2. **Policy → App content**: Privacy policy URL `https://lequang0996.github.io/fwsandroid/global-book/`;
    Ads: *Có quảng cáo*; Advertising ID: *Có* (quảng cáo, phân tích); Data safety khai báo theo mục 2 của chính sách
    (Device or other IDs, App interactions cho quảng cáo; nội dung chương gửi tới AI; không bán dữ liệu; mã hoá khi truyền).
    Ứng dụng có tính năng AI tạo nội dung: đã có nút báo cáo nội dung trong trình đọc.

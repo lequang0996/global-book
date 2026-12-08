@@ -28,7 +28,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện.
-- Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +1 linh thạch, tối đa 10/ngày.
+- Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 linh thạch, tối đa 10/ngày; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
   Premium Plus/Pro tắt toàn bộ quảng cáo.
 
 ## Cấu trúc

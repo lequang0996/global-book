@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { Icon, Flag } from './icons';
-import { back, go, Item, Seg, Switch, toast } from './kit';
-import { settings, patchSettings } from '../core/settings';
+import { Icon, Flag, Logo } from './icons';
+import { go, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
+import { settings, patchSettings, isPremium } from '../core/settings';
+import { createBackup, restoreBackup, translationsByStory, deleteTranslations } from '../core/backup';
+import { stories, refreshStories } from '../core/library';
+import { listChapters, type Chapter } from '../core/db';
+import { storyTitle } from './Library';
 import { appConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PRIVACY_URL, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
-import { resStatus, dictReady, lacReady, cfgSynced } from '../core/resources';
-import { db } from '../core/db';
+import { resStatus, dictReady, lacReady, cfgSynced, syncResources } from '../core/resources';
 import { isNative } from '../core/platform';
 
 export function SettingsPage() {
@@ -21,27 +24,63 @@ export function SettingsPage() {
   }, [ttsLang]);
   const models = appConfig.value.gemini.model_choices || appConfig.value.gemini.models || [];
 
-  const clearTr = async () => {
-    const d = await db();
-    const tx = d.transaction('texts', 'readwrite');
-    let cur = await tx.store.openCursor();
-    while (cur) {
-      if (cur.key.endsWith('|tr:en')) await cur.delete();
-      cur = await cur.continue();
-    }
-    await tx.done;
-    toast(t('cleared'));
+  const [trOpen, setTrOpen] = useState(false);
+  const [bkBusy, setBkBusy] = useState('');
+  const needPlan = () => {
+    toast(t('backupPlusOnly'));
+    go({ name: 'premium' });
   };
+  const onBackup = async () => {
+    if (!isPremium()) return needPlan();
+    setBkBusy('backup');
+    try {
+      const r = await createBackup(t('backupCreate'));
+      toast(t('backupDone', { n: r.stories, c: r.chapters }));
+    } catch (e) {
+      if (!/cancel/i.test(String((e as Error).message))) toast((e as Error).message);
+    } finally {
+      setBkBusy('');
+    }
+  };
+  const onRestore = async () => {
+    if (!isPremium()) return needPlan();
+    const [f] = await pickFile('.gbk,application/octet-stream,application/gzip,application/json');
+    if (!f) return;
+    if (!(await confirmBox(t('restoreConfirm')))) return;
+    setBkBusy('restore');
+    try {
+      const r = await restoreBackup(await f.arrayBuffer());
+      await refreshStories();
+      toast(t('restoreDone', { n: r.stories, c: r.chapters }));
+    } catch (e) {
+      toast((e as Error).message === 'BAD_BACKUP' ? t('restoreBad') : (e as Error).message);
+    } finally {
+      setBkBusy('');
+    }
+  };
+  const tierName = s.tier === 'pro' ? t('planPro') : s.tier === 'plus' ? t('planPlus') : t('planFree');
 
   return (
     <div class="page">
       <div class="page-inner narrow">
-        <div class="topbar">
-          <h1>{t('settingsTitle')}</h1>
-        </div>
+        <PageHeader title={t('settingsTitle')} kicker="Global Book" />
 
-        <div class="section-title">{t('secAppearance')}</div>
-        <div class="card stack" style={{ gap: 16 }}>
+        <button class={`acct ${s.tier}`} onClick={() => go({ name: 'premium' })}>
+          <span class="acct-ic">
+            <Icon name="crown" size={24} />
+          </span>
+          <span class="grow">
+            <small>{t('acctPlan')}</small>
+            <b>{tierName}</b>
+          </span>
+          <span class="acct-stones" onClick={(e) => (e.stopPropagation(), go({ name: 'stones' }))}>
+            <Icon name="gem" size={16} /> {s.stones}
+          </span>
+          <Icon name="chevronRight" size={18} />
+        </button>
+
+        <div class="set-label">{t('secAppearance')}</div>
+        <div class="card set-card">
           <div class="field">
             <label>{t('language')}</label>
             <Seg
@@ -66,8 +105,8 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div class="section-title">{t('secReading')}</div>
-        <div class="card stack" style={{ gap: 16 }}>
+        <div class="set-label">{t('secReading')}</div>
+        <div class="card set-card">
           <div class="field">
             <label>{t('readLang')}</label>
             <Seg
@@ -93,8 +132,8 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div class="section-title">{t('secEditing')}</div>
-        <div class="card stack" style={{ gap: 16 }}>
+        <div class="set-label">{t('secEditing')}</div>
+        <div class="card set-card">
           <div class="field">
             <label>{t('autoEdit')}</label>
             <Seg
@@ -108,14 +147,12 @@ export function SettingsPage() {
           </div>
           <div class="field">
             <label>{t('geminiModel')}</label>
-            <select class="select" value={s.geminiModel} onChange={(e) => patchSettings({ geminiModel: (e.target as HTMLSelectElement).value })}>
-              <option value="">{t('geminiModelDefault')}</option>
-              {models.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+            <Select
+              title={t('geminiModel')}
+              value={s.geminiModel}
+              onChange={(v) => patchSettings({ geminiModel: v })}
+              options={[{ v: '', label: t('geminiModelDefault'), sub: appConfig.value.gemini.models?.[0] }, ...models.map((m) => ({ v: m, label: m }))]}
+            />
           </div>
           <div class="field">
             <label>{t('geminiKey')}</label>
@@ -138,18 +175,16 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div class="section-title">{t('secVoice')}</div>
-        <div class="card stack" style={{ gap: 16 }}>
+        <div class="set-label">{t('secVoice')}</div>
+        <div class="card set-card">
           <div class="field">
             <label>{t('ttsVoice')}</label>
-            <select class="select" value={String(s.ttsVoice)} onChange={(e) => patchSettings({ ttsVoice: +(e.target as HTMLSelectElement).value })}>
-              <option value="-1">{t('ttsVoiceDefault')}</option>
-              {vlist.map((v) => (
-                <option key={v.i} value={v.i}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
+            <Select
+              title={t('ttsVoice')}
+              value={s.ttsVoice}
+              onChange={(v) => patchSettings({ ttsVoice: v })}
+              options={[{ v: -1, label: t('ttsVoiceDefault') }, ...vlist.map((v) => ({ v: v.i, label: v.name, sub: v.lang }))]}
+            />
           </div>
           <div class="field">
             <label>
@@ -172,13 +207,29 @@ export function SettingsPage() {
           </button>
         </div>
 
-        <div class="section-title">{t('secData')}</div>
+        <div class="set-label">{t('secData')}</div>
         <div class="list">
           <Item icon="download" title={t('resTitle')} desc={dictReady.value ? t('resReady') : t('resMissing')} onClick={() => go({ name: 'resources' })} />
-          <Item icon="trash" tone="rose" title={t('clearCache')} onClick={clearTr} />
+          <Item
+            icon="cloud"
+            tone="teal"
+            title={t('backupCreate')}
+            desc={t('backupCreateSub')}
+            onClick={onBackup}
+            right={bkBusy === 'backup' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold"><Icon name="lock" size={12} /> Plus</span> : undefined}
+          />
+          <Item
+            icon="upload"
+            tone="teal"
+            title={t('backupRestore')}
+            desc={t('backupRestoreSub')}
+            onClick={onRestore}
+            right={bkBusy === 'restore' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold"><Icon name="lock" size={12} /> Plus</span> : undefined}
+          />
+          <Item icon="trash" tone="rose" title={t('clearCache')} desc={t('clearCacheSub')} onClick={() => setTrOpen(true)} />
         </div>
 
-        <div class="section-title">{t('secAbout')}</div>
+        <div class="set-label">{t('secAbout')}</div>
         <div class="list">
           <Item icon="crown" tone="gold" title={t('navPremium')} onClick={() => go({ name: 'premium' })} />
           <Item icon="help" title={t('navGuide')} onClick={() => go({ name: 'guide' })} />
@@ -191,44 +242,162 @@ export function SettingsPage() {
           Global Book: Read All In One · {t('version', { v: APP_VERSION })} · © FWs Studio
         </p>
       </div>
+      {trOpen && <TranslationsSheet onClose={() => setTrOpen(false)} />}
+    </div>
+  );
+}
+
+/** Bản dịch tiếng Anh đã lưu: xoá cả truyện hoặc từng chương. */
+function TranslationsSheet({ onClose }: { onClose: () => void }) {
+  const [map, setMap] = useState<Map<string, number[]> | null>(null);
+  const [open, setOpen] = useState('');
+  const [chs, setChs] = useState<Chapter[]>([]);
+  const load = async () => setMap(await translationsByStory());
+  useEffect(() => {
+    void load();
+  }, []);
+  const expand = async (id: string) => {
+    if (open === id) return setOpen('');
+    setOpen(id);
+    setChs(await listChapters(id));
+  };
+  const delStory = async (id: string, name: string, n: number) => {
+    if (!(await confirmBox(t('trDeleteStory', { name, n }), { danger: true, okText: t('delete') }))) return;
+    await deleteTranslations(id);
+    await load();
+    toast(t('cleared'));
+  };
+  const delCh = async (id: string, idx: number) => {
+    await deleteTranslations(id, [idx]);
+    await load();
+  };
+  const list = map ? stories.value.filter((st) => map.has(st.id)) : [];
+  return (
+    <Sheet onClose={onClose} title={t('clearCache')}>
+      {!map ? (
+        <div class="center" style={{ padding: 24 }}>
+          <div class="spinner" />
+        </div>
+      ) : list.length === 0 ? (
+        <div class="empty">{t('trNone')}</div>
+      ) : (
+        <div class="tr-list">
+          {list.map((st) => {
+            const idxs = map.get(st.id)!;
+            const name = storyTitle(st);
+            return (
+              <div class={`tr-story ${open === st.id ? 'open' : ''}`} key={st.id}>
+                <div class="tr-head">
+                  <button class="grow tr-name" onClick={() => void expand(st.id)}>
+                    <b>{name}</b>
+                    <small>{t('trChapters', { n: idxs.length })}</small>
+                  </button>
+                  <button class="btn btn-sm btn-danger" onClick={() => void delStory(st.id, name, idxs.length)}>
+                    <Icon name="trash" size={15} /> {t('trDeleteAll')}
+                  </button>
+                  <button class="icon-btn plain" onClick={() => void expand(st.id)} aria-label={t('trShowChapters')}>
+                    <Icon name={open === st.id ? 'chevronDown' : 'chevronRight'} size={18} />
+                  </button>
+                </div>
+                {open === st.id && (
+                  <div class="tr-chs">
+                    {idxs.map((i) => {
+                      const c = chs.find((x) => x.idx === i);
+                      return (
+                        <div class="tr-ch" key={i}>
+                          <span class="grow ellipsis">{c ? (st.lang === 'zh' ? c.viTitle || c.title : c.title) : `#${i + 1}`}</span>
+                          <button class="icon-btn plain" onClick={() => void delCh(st.id, i)} aria-label={t('delete')}>
+                            <Icon name="trash" size={16} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** Trạng thái từng tài nguyên dịch + tiến độ tải (dùng ở trang Tài nguyên và màn chờ khi mở app). */
+export function ResourceCards() {
+  const st = resStatus.value;
+  const busy = st.state === 'checking' || st.state === 'downloading';
+  const cfgOk = cfgSynced.value || !['default', 'cached', ''].includes(appConfig.value.version);
+  const rows: { icon: 'book' | 'userSearch' | 'settings'; title: string; desc: string; ok: boolean }[] = [
+    { icon: 'book', title: t('resDict'), desc: t('resDictSub'), ok: dictReady.value },
+    { icon: 'userSearch', title: t('resLac'), desc: t('resLacSub'), ok: lacReady.value },
+    { icon: 'settings', title: t('resConfig'), desc: t('resConfigSub'), ok: cfgOk },
+  ];
+  const pct = Math.round(((st.done + st.progress) / Math.max(1, st.total)) * 100);
+  return (
+    <div class="res-cards">
+      {rows.map((r) => (
+        <div class={`res-card ${r.ok ? 'ok' : busy ? 'busy' : 'no'}`} key={r.icon}>
+          <span class="res-ic">
+            <Icon name={r.icon} size={20} />
+          </span>
+          <span class="grow">
+            <b>{r.title}</b>
+            <small>{r.desc}</small>
+          </span>
+          <span class="res-state">
+            {r.ok ? <Icon name="check" size={14} stroke={3} /> : busy ? <div class="spinner" /> : <Icon name="close" size={14} stroke={3} />}
+            {r.ok ? t('resOk') : busy ? t('resSyncing') : t('resNo')}
+          </span>
+        </div>
+      ))}
+      {busy && (
+        <div class="res-prog">
+          <div class="row small">
+            <span class="grow ellipsis">{st.step && st.step !== 'manifest' ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('resChecking')}</span>
+            <b>{st.state === 'downloading' ? pct : 0}%</b>
+          </div>
+          <div class="progress">
+            <i style={{ width: `${st.state === 'downloading' ? pct : 4}%` }} />
+          </div>
+        </div>
+      )}
+      {st.state === 'error' && (
+        <div class="res-err">
+          <Icon name="cloud" size={18} />
+          <span class="grow small">{st.error === 'NO_PROXY' ? t('resNoProxy') : t('resAutoRetry')}</span>
+          <button class="btn btn-sm btn-primary" onClick={() => void syncResources()}>
+            <Icon name="refresh" size={15} /> {t('retry')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
 export function ResourcesPage() {
-  const st = resStatus.value;
-  const busy = st.state === 'checking' || st.state === 'downloading';
-  const badge = (ok: boolean) => <span class={`badge ${ok ? 'ok' : 'gold'}`}>{ok ? t('resOk') : busy ? t('resSyncing') : t('resNo')}</span>;
-  const cfgOk = cfgSynced.value || !['default', 'cached', ''].includes(appConfig.value.version);
   return (
     <div class="page">
       <div class="page-inner narrow">
-        <div class="topbar">
-          <button class="icon-btn" onClick={back} aria-label={t('back')}>
-            <Icon name="back" />
-          </button>
-          <h1>{t('resTitle')}</h1>
-        </div>
-        <div class="list">
-          <Item icon="book" title={t('resDict')} value={badge(dictReady.value)} />
-          <Item icon="userSearch" title={t('resLac')} value={badge(lacReady.value)} />
-          <Item icon="settings" title={t('resConfig')} value={badge(cfgOk)} />
-        </div>
-        {busy && (
-          <div class="card" style={{ marginTop: 14 }}>
-            <div class="row small">
-              <div class="spinner" />
-              <span class="grow ellipsis">{st.step ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('resChecking')}</span>
-              <b>{Math.round(st.progress * 100)}%</b>
-            </div>
-            <div class="progress" style={{ marginTop: 10 }}>
-              <i style={{ width: `${Math.round(st.progress * 100)}%` }} />
-            </div>
-          </div>
-        )}
+        <PageHeader title={t('resTitle')} showBack />
+        <ResourceCards />
         <p class="tiny faint center" style={{ marginTop: 16 }}>
-          {st.state === 'error' ? t('resAutoRetry') : t('resAutoSub')}
+          {t('resAutoSub')}
         </p>
+      </div>
+    </div>
+  );
+}
+
+/** Màn chờ bắt buộc: chưa có từ điển + model NER thì phải kết nối mạng để tải, tự thử lại liên tục. */
+export function ResourceGate() {
+  return (
+    <div class="res-gate">
+      <div class="res-gate-in">
+        <Logo size={64} />
+        <h2>{t('gateTitle')}</h2>
+        <p>{t('gateSub')}</p>
+        <ResourceCards />
       </div>
     </div>
   );

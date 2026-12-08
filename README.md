@@ -124,4 +124,4 @@ Contact: 17eathday@gmail.com
 
 ---
 
-Privacy policy: https://lequang0996.github.io/global-book/privacy-policy.html · Developer: FWs
+Privacy policy: https://lequang0996.github.io/fwsandroid/global-book/ · Developer: FWs

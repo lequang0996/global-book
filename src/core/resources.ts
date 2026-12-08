@@ -126,12 +126,19 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let retryCount = 0;
 const RETRY_DELAYS = [15_000, 60_000, 180_000, 600_000];
 
+/** Từ điển + model NER đã có trên máy: app chỉ hoạt động khi đủ (bắt buộc kết nối để tải lần đầu). */
+export const essentialsReady = () => dictReady.value && lacReady.value;
+
 function scheduleRetry() {
   clearTimeout(retryTimer);
-  const d = RETRY_DELAYS[Math.min(retryCount, RETRY_DELAYS.length - 1)];
+  // chưa đủ tài nguyên bắt buộc -> thử lại dày (8 giây); đã đủ -> giãn dần
+  const d = essentialsReady() ? RETRY_DELAYS[Math.min(retryCount, RETRY_DELAYS.length - 1)] : 8_000;
   retryCount++;
   retryTimer = setTimeout(() => void syncResources(), d);
 }
+
+// có mạng trở lại -> thử ngay
+if (typeof window !== 'undefined') window.addEventListener('online', () => resStatus.value.state === 'error' && void syncResources());
 
 /** Gọi khi app quay lại foreground: kiểm tra bản mới trên Drive nếu đã lâu chưa kiểm tra. */
 export function syncIfStale(maxAgeMs = 30 * 60_000) {
@@ -144,7 +151,7 @@ export async function syncResources(force = false): Promise<void> {
   lastCheck = Date.now();
   await refreshReadyFlags();
   if (!remote.available()) {
-    setStatus({ state: dictReady.value ? 'ready' : 'error', error: dictReady.value ? '' : 'NO_PROXY' });
+    setStatus({ state: essentialsReady() ? 'ready' : 'error', error: essentialsReady() ? '' : 'NO_PROXY' });
     return;
   }
   setStatus({ state: 'checking', step: 'manifest', progress: 0, error: '' });

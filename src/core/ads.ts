@@ -17,6 +17,7 @@ export const bannerHeight = signal(0);
 export const adsReady = signal(false);
 export const privacyOptionsRequired = signal(false);
 export const MAX_REWARDS_PER_DAY = 10;
+export const REWARD_STONES = 5;
 
 let bannerShown = false;
 let appOpenLoaded = false;
@@ -123,7 +124,7 @@ export function rewardsLeftToday(): number {
   return s.stonesDay === todayKey() ? Math.max(0, MAX_REWARDS_PER_DAY - s.stonesToday) : MAX_REWARDS_PER_DAY;
 }
 
-/** Xem quảng cáo tặng thưởng: +1 linh thạch, tối đa 10 lần/ngày. */
+/** Xem quảng cáo tặng thưởng: +5 linh thạch, tối đa 10 lần/ngày. */
 export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 'cancelled'> {
   if (rewardsLeftToday() <= 0) return 'limit';
   if (!isNative || !adsReady.value) return 'unavailable';
@@ -137,7 +138,7 @@ export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 
       const today = todayKey();
       const count = s.stonesDay === today ? s.stonesToday : 0;
       if (count >= MAX_REWARDS_PER_DAY) return 'limit';
-      patchSettings({ stones: s.stones + 1, stonesDay: today, stonesToday: count + 1 });
+      patchSettings({ stones: s.stones + REWARD_STONES, stonesDay: today, stonesToday: count + 1 });
       return 'ok';
     }
     return 'unavailable';

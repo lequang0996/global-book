@@ -1,11 +1,23 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
-import { Icon } from './icons';
-import { back, toast, stack } from './kit';
+import { Icon, type IconName } from './icons';
+import { toast, stack, PageHeader } from './kit';
 import { settings } from '../core/settings';
-import { products, billingAvailable, buy, restore, manage } from '../core/billing';
-import { watchRewarded, rewardsLeftToday } from '../core/ads';
+import { products, billingAvailable, buy, manage } from '../core/billing';
+import { watchRewarded, rewardsLeftToday, MAX_REWARDS_PER_DAY, REWARD_STONES } from '../core/ads';
+import { checkIn, checkedInToday, streak, CHECKIN_CYCLE } from '../core/stones';
 import { isNative } from '../core/platform';
+
+function Perk({ icon, text }: { icon: IconName; text: string }) {
+  return (
+    <li>
+      <span class="perk-ic">
+        <Icon name={icon} size={15} stroke={2.2} />
+      </span>
+      {text}
+    </li>
+  );
+}
 
 export function PremiumPage() {
   const s = settings.value;
@@ -21,117 +33,150 @@ export function PremiumPage() {
     if (r === 'ok') toast(t('purchaseOk'));
     else if (r === 'error') toast(t('purchaseFail'));
   };
-  const onWatch = async () => {
-    setBusy('ad');
-    const r = await watchRewarded();
-    setBusy('');
-    toast(r === 'ok' ? t('watchOk') : r === 'limit' ? t('watchLimit') : r === 'cancelled' ? t('watchCancelled') : t('watchUnavailable'));
-  };
-  const left = rewardsLeftToday();
 
   return (
     <div class="page">
       <div class="page-inner narrow">
-        <div class="topbar">
-          {stack.value.length > 1 && (
-            <button class="icon-btn" onClick={back} aria-label={t('back')}>
-              <Icon name="back" />
-            </button>
-          )}
-          <h1>{t('navPremium')}</h1>
-        </div>
+        <PageHeader title={t('navPremium')} showBack={stack.value.length > 1} />
 
-        <div class="center" style={{ margin: '10px 0 22px' }}>
-          <div class="intro-art" style={{ width: 92, height: 92, borderRadius: 28 }}>
-            <Icon name="crown" size={44} />
+        <div class="prem-hero">
+          <div class="prem-crown">
+            <Icon name="crown" size={32} />
           </div>
-          <div class="hero-title">
-            <span class="grad-text">{t('premiumTitle')}</span>
-          </div>
-          <p class="muted">{t('premiumSub')}</p>
+          <h2>{t('premiumTitle')}</h2>
+          <p>{t('premiumSub')}</p>
         </div>
 
         <div class="plans">
-          <div class="plan">
-            <div class="row">
-              <b class="grow" style={{ fontSize: 17 }}>
-                {t('planPlus')}
-              </b>
+          <div class={`plan plus ${s.tier === 'plus' ? 'cur' : ''}`}>
+            <div class="plan-top">
+              <span class="plan-name">{t('planPlus')}</span>
               {s.tier === 'plus' && <span class="badge ok">{t('current')}</span>}
             </div>
             <div class="price">
               {p.plus?.priceString || '$1'}
               <small>{t('perMonth')}</small>
             </div>
-            <ul>
-              <li>
-                <Icon name="check" size={18} /> {t('plusF1')}
-              </li>
-              <li>
-                <Icon name="check" size={18} /> {t('plusF2')}
-              </li>
+            <ul class="perks">
+              <Perk icon="shield" text={t('plusF1')} />
+              <Perk icon="cloud" text={t('plusF3')} />
+              <Perk icon="star" text={t('plusF2')} />
             </ul>
-            <button class="btn btn-ghost" disabled={s.tier === 'plus' || !!busy} onClick={() => onBuy('plus')}>
+            <button class="btn btn-soft btn-block" disabled={s.tier === 'plus' || !!busy} onClick={() => onBuy('plus')}>
               {busy === 'plus' ? <div class="spinner" /> : s.tier === 'plus' ? t('current') : t('subscribe')}
             </button>
           </div>
-          <div class="plan pro">
-            <span class="ribbon">PRO</span>
-            <div class="row">
-              <b class="grow" style={{ fontSize: 17 }}>
-                {t('planPro')}
-              </b>
-              {s.tier === 'pro' && <span class="badge ok">{t('current')}</span>}
+
+          <div class={`plan pro ${s.tier === 'pro' ? 'cur' : ''}`}>
+            <span class="ribbon">{t('planBest')}</span>
+            <div class="plan-top">
+              <span class="plan-name">
+                <Icon name="crown" size={18} /> {t('planPro')}
+              </span>
+              {s.tier === 'pro' && <span class="badge gold">{t('current')}</span>}
             </div>
             <div class="price">
               {p.pro?.priceString || '$5'}
               <small>{t('perMonth')}</small>
             </div>
-            <ul>
-              <li>
-                <Icon name="check" size={18} /> {t('proF1')}
-              </li>
-              <li>
-                <Icon name="check" size={18} /> {t('proF2')}
-              </li>
-              <li>
-                <Icon name="check" size={18} /> {t('proF3')}
-              </li>
+            <ul class="perks">
+              <Perk icon="check" text={t('proF1')} />
+              <Perk icon="book" text={t('proF2')} />
+              <Perk icon="download" text={t('proF3')} />
             </ul>
-            <button class="btn btn-primary" disabled={s.tier === 'pro' || !!busy} onClick={() => onBuy('pro')}>
+            <button class="btn btn-gold btn-block" disabled={s.tier === 'pro' || !!busy} onClick={() => onBuy('pro')}>
               {busy === 'pro' ? <div class="spinner" /> : s.tier === 'pro' ? t('current') : t('subscribe')}
             </button>
           </div>
         </div>
-        <p class="tiny faint center" style={{ marginTop: 12 }}>
-          {canBuy ? t('subNote') : t('billingUnavailable')}
-        </p>
-        <div class="row" style={{ justifyContent: 'center', gap: 8 }}>
-          <button class="btn btn-sm btn-ghost" onClick={async () => (await restore(), toast(t('done')))}>
-            {t('restore')}
-          </button>
-          {s.tier !== 'free' && (
+        {s.tier !== 'free' && (
+          <div class="center" style={{ marginTop: 14 }}>
             <button class="btn btn-sm btn-ghost" onClick={() => void manage()}>
               {t('manageSub')}
             </button>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
-        <div class="section-title">{t('stonesTitle')}</div>
-        <div class="stone-card">
-          <Icon name="gem" size={44} />
+/** Linh thạch: số dư, điểm danh hằng ngày (chu kỳ 30 ngày có thưởng), xem quảng cáo +5. */
+export function StonesPage() {
+  const s = settings.value;
+  const [busy, setBusy] = useState(false);
+  const left = rewardsLeftToday();
+  const done = checkedInToday();
+  const st = streak();
+  const onCheckIn = () => {
+    const r = checkIn();
+    if (!r) return;
+    toast(r.bonus ? t('checkinBonus', { n: r.gained + r.bonus, b: r.bonus }) : t('checkinOk', { n: r.gained }), r.bonus ? 4500 : 2600);
+  };
+  const onWatch = async () => {
+    setBusy(true);
+    const r = await watchRewarded();
+    setBusy(false);
+    toast(r === 'ok' ? t('watchOk', { n: REWARD_STONES }) : r === 'limit' ? t('watchLimit') : r === 'cancelled' ? t('watchCancelled') : t('watchUnavailable'));
+  };
+  return (
+    <div class="page">
+      <div class="page-inner narrow">
+        <PageHeader title={t('stonesTitle')} showBack={stack.value.length > 1} />
+
+        <div class="stone-hero">
+          <div class="stone-gem">
+            <Icon name="gem" size={38} />
+          </div>
           <div class="grow">
-            <div class="big">{s.stones}</div>
-            <div class="small" style={{ fontWeight: 650 }}>
-              {t('stonesBalance', { n: s.stones })}
-            </div>
+            <div class="stone-n">{s.stones.toLocaleString()}</div>
+            <div class="stone-l">{t('stonesBalance', { n: s.stones })}</div>
           </div>
         </div>
-        <p class="small muted">{t('stonesSub')}</p>
-        <button class="btn btn-primary btn-block" disabled={!!busy || left <= 0} onClick={onWatch}>
-          {busy === 'ad' ? <div class="spinner" /> : <Icon name="ad" size={20} />} {t('watchAd')}
-        </button>
-        <p class="tiny faint center">{left > 0 ? t('watchLeft', { n: left }) : t('watchLimit')}</p>
+
+        <div class="card stone-task">
+          <div class="task-head">
+            <span class="task-ic gold">
+              <Icon name="check" size={20} stroke={2.4} />
+            </span>
+            <div class="grow">
+              <b>{t('checkinTitle')}</b>
+              <div class="small muted">{t('checkinSub', { c: CHECKIN_CYCLE })}</div>
+            </div>
+            <span class="badge gold">+1</span>
+          </div>
+          <div class="checkin-grid" aria-label={t('checkinStreak', { n: st, c: CHECKIN_CYCLE })}>
+            {Array.from({ length: CHECKIN_CYCLE }, (_, i) => (
+              <i key={i} class={`${i < st ? 'on' : ''} ${i === CHECKIN_CYCLE - 1 ? 'gift' : ''}`}>
+                {i === CHECKIN_CYCLE - 1 ? <Icon name="gem" size={11} /> : null}
+              </i>
+            ))}
+          </div>
+          <div class="row small" style={{ justifyContent: 'space-between' }}>
+            <span class="muted">{t('checkinStreak', { n: st, c: CHECKIN_CYCLE })}</span>
+            <span class="faint">{t('checkinGift')}</span>
+          </div>
+          <button class="btn btn-primary btn-block" disabled={done} onClick={onCheckIn}>
+            {done ? t('checkinDone') : t('checkinNow')}
+          </button>
+        </div>
+
+        <div class="card stone-task">
+          <div class="task-head">
+            <span class="task-ic">
+              <Icon name="ad" size={20} />
+            </span>
+            <div class="grow">
+              <b>{t('watchTitle')}</b>
+              <div class="small muted">{t('watchLeft', { n: left, m: MAX_REWARDS_PER_DAY })}</div>
+            </div>
+            <span class="badge gold">+{REWARD_STONES}</span>
+          </div>
+          <button class="btn btn-soft btn-block" disabled={busy || left <= 0} onClick={onWatch}>
+            {busy ? <div class="spinner" /> : <Icon name="play" size={16} />} {t('watchAd', { n: REWARD_STONES })}
+          </button>
+        </div>
+        <p class="tiny faint center">{t('stonesSub')}</p>
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ export const ttsState = signal<'stopped' | 'playing' | 'paused'>('stopped');
 export const ttsSeg = signal<{ key: string; line: number; start: number; end: number } | null>(null);
 /** Tăng mỗi khi TTS tự chuyển chương (giao diện theo dõi để mở đúng chương). */
 export const ttsChapter = signal<{ key: string; n: number } | null>(null);
-/** Hẹn giờ: thời điểm dừng (ms) hoặc 'chapter' = dừng khi hết chương. */
+/** Hẹn giờ: thời điểm hết giờ (ms) hoặc 'chapter' = đã hết giờ, dừng khi đọc xong chương hiện tại. */
 export const sleepTimer = signal<number | 'chapter' | null>(null);
 
 let segs: Seg[] = [];
@@ -110,11 +110,8 @@ function sleepDue(): boolean {
 async function loop(my: number) {
   for (;;) {
     while (my === token && pos < segs.length) {
-      if (sleepDue()) {
-        sleepTimer.value = null;
-        stop();
-        return;
-      }
+      // hết giờ hẹn: đọc nốt chương đang nghe rồi mới dừng
+      if (sleepDue()) sleepTimer.value = 'chapter';
       const s = segs[pos];
       ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
       try {

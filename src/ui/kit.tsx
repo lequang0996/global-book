@@ -1,7 +1,7 @@
 /** Thành phần giao diện dùng chung: điều hướng, toast, sheet/modal, hộp xác nhận, bìa sách. */
 import { signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from './icons';
 import { t } from '../i18n';
 
@@ -13,6 +13,7 @@ export type Route =
   | { name: 'settings' }
   | { name: 'premium' }
   | { name: 'guide' }
+  | { name: 'stones' }
   | { name: 'resources' };
 
 export const stack = signal<Route[]>([{ name: 'library' }]);
@@ -54,11 +55,11 @@ function closeTopOverlay(): boolean {
   return false;
 }
 
-export function Sheet({ onClose, children, title, wide }: { onClose: () => void; children: ComponentChildren; title?: string; wide?: boolean }) {
+export function Sheet({ onClose, children, title, wide, tall }: { onClose: () => void; children: ComponentChildren; title?: string; wide?: boolean; tall?: boolean }) {
   useOverlayClose(onClose);
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class={`sheet${wide ? ' wide' : ''}`} role="dialog" aria-modal="true">
+      <div class={`sheet${wide ? ' wide' : ''}${tall ? ' tall' : ''}`} role="dialog" aria-modal="true">
         {title ? (
           <div class="sheet-head">
             <div class="grip" />
@@ -75,6 +76,81 @@ export function Sheet({ onClose, children, title, wide }: { onClose: () => void;
         {children}
       </div>
     </div>
+  );
+}
+
+/** Tiêu đề trang dùng chung: dính trên cùng khi cuộn, nút quay lại tròn, dòng phụ nhỏ phía trên. */
+export function PageHeader({ title, kicker, showBack, right }: { title: ComponentChildren; kicker?: ComponentChildren; showBack?: boolean; right?: ComponentChildren }) {
+  const ref = useRef<HTMLElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    // tìm vùng cuộn gần nhất; khi đã cuộn thì header có nền đặc (trang truyện để trong suốt lúc ở đầu trang)
+    let el: HTMLElement | null = ref.current?.parentElement ?? null;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    const target: HTMLElement | Window = el ?? window;
+    const read = () => setStuck((el ? el.scrollTop : window.scrollY) > 4);
+    read();
+    target.addEventListener('scroll', read, { passive: true });
+    return () => target.removeEventListener('scroll', read);
+  }, []);
+  return (
+    <header ref={ref} class={stuck ? 'ph stuck' : 'ph'}>
+      {showBack && (
+        <button class="ph-back" onClick={back} aria-label={t('back')}>
+          <Icon name="back" size={20} stroke={2.2} />
+        </button>
+      )}
+      <div class="ph-t">
+        {kicker && <small>{kicker}</small>}
+        <h1>{title}</h1>
+      </div>
+      {right}
+    </header>
+  );
+}
+
+/** Ô chọn thay cho <select>: bấm mở danh sách dạng sheet, có dấu chọn. */
+export function Select<T extends string | number>({
+  value, options, onChange, title,
+}: {
+  value: T;
+  options: { v: T; label: string; sub?: string }[];
+  onChange: (v: T) => void;
+  title: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o.v === value);
+  return (
+    <>
+      <button type="button" class="sel" onClick={() => setOpen(true)} aria-haspopup="listbox">
+        <span class="sel-v">
+          <b>{cur?.label ?? ''}</b>
+          {cur?.sub && <small>{cur.sub}</small>}
+        </span>
+        <Icon name="chevronDown" size={18} />
+      </button>
+      {open && (
+        <Sheet title={title} onClose={() => setOpen(false)}>
+          <div class="opt-list" role="listbox">
+            {options.map((o) => (
+              <button
+                key={String(o.v)}
+                class={`opt ${o.v === value ? 'on' : ''}`}
+                role="option"
+                aria-selected={o.v === value}
+                onClick={() => (onChange(o.v), setOpen(false))}
+              >
+                <span class="grow">
+                  <b>{o.label}</b>
+                  {o.sub && <small>{o.sub}</small>}
+                </span>
+                <span class="opt-check">{o.v === value && <Icon name="check" size={16} stroke={2.6} />}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }
 
