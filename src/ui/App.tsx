@@ -12,7 +12,7 @@ import { essentialsReady } from '../core/resources';
 import { PremiumPage, StonesPage } from './Premium';
 import { GuidePage, LanguagePicker, Intro } from './Onboarding';
 import { settings } from '../core/settings';
-import { current, queue, stopAll } from '../core/queue';
+import { current, queue } from '../core/queue';
 import { updateState, updateProgress, completeUpdate } from '../core/update';
 
 export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
@@ -100,7 +100,6 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
           ))}
         </nav>
       )}
-      {!isReader && <JobPill />}
       <TtsMini />
       <UpdateBar />
       {addOpen.value && <AddSheet />}
@@ -121,28 +120,6 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
   );
 }
 
-function JobPill() {
-  const j = current.value;
-  if (!j) return null;
-  return (
-    <div class="job-pill" role="status">
-      <span class="job-ic">
-        <ProgressRing p={j.progress} />
-        <Icon name="sparkles" size={13} />
-      </span>
-      <span class="job-t">
-        <small>
-          {j.kind === 'tr:en' ? t('jobTranslating') : t('jobEditing')}
-          {queue.value.length > 0 && ` · ${t('jobLeft', { n: queue.value.length.toLocaleString() })}`}
-        </small>
-        <b class="ellipsis">{j.label}</b>
-      </span>
-      <button class="btn btn-sm btn-soft" onClick={stopAll}>
-        {t('stop')}
-      </button>
-    </div>
-  );
-}
 
 function QueueCard() {
   const j = current.value;

@@ -1,0 +1,17 @@
+name: proxy-check
+# Chạy tay: kiểm tra các chức năng của máy chủ Apps Script (đọc + ghi thử vào Translated/_GB_SelfTest).
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kiểm tra Apps Script
+        env:
+          GB_PROXY_URL: ${{ secrets.GB_PROXY_URL }}
+          GB_PROXY_TOKEN: ${{ secrets.GB_PROXY_TOKEN }}
+        run: node scripts/proxy-check.mjs

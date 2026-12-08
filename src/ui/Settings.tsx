@@ -182,21 +182,18 @@ export function SettingsPage() {
                 ))}
               </div>
             )}
-            <div class="key-add">
-              <input
-                class="input"
-                type="password"
-                value={keysText}
-                placeholder={s.geminiKeys.length ? t('geminiKeyMore') : 'AIza…'}
-                autoComplete="off"
-                spellcheck={false}
-                onInput={(e) => setKeysText((e.target as HTMLInputElement).value)}
-                onKeyDown={(e) => e.key === 'Enter' && addKeys()}
-              />
-              <button class="btn btn-primary" onClick={addKeys} disabled={!keysText.trim()} aria-label={t('geminiKeyMore')}>
-                <Icon name="plus" size={18} />
-              </button>
-            </div>
+            <textarea
+              class="textarea key-input"
+              rows={3}
+              value={keysText}
+              placeholder={t('geminiKeyPaste')}
+              autoComplete="off"
+              spellcheck={false}
+              onInput={(e) => setKeysText((e.target as HTMLTextAreaElement).value)}
+            />
+            <button class="btn btn-primary btn-block" onClick={addKeys} disabled={!keysText.trim()}>
+              <Icon name="plus" size={18} /> {t('geminiKeyAdd')}
+            </button>
             <span class="tiny faint">
               {t('geminiKeyHint')}{' '}
               <a href={GEMINI_KEY_URL} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); window.open(GEMINI_KEY_URL, '_system'); }}>

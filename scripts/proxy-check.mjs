@@ -1,0 +1,63 @@
+// Kiểm tra máy chủ Apps Script (chạy trên GitHub Actions bằng secret GB_PROXY_URL / GB_PROXY_TOKEN; không in địa chỉ/token).
+// Đọc: manifest, config, findStory, getChapter. Ghi: putChapter rồi getChapter lại trong thư mục thử "_GB_SelfTest"
+// (thư mục Translated). configAppend gửi danh sách rỗng (không đổi file). Token sai phải bị từ chối.
+const URL_ = process.env.GB_PROXY_URL;
+const TOKEN = process.env.GB_PROXY_TOKEN;
+if (!URL_ || !TOKEN) {
+  console.log('::error::Thiếu GB_PROXY_URL / GB_PROXY_TOKEN');
+  process.exit(1);
+}
+async function call(a, body = {}, t = TOKEN) {
+  const r = await fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ t, a, ...body }), redirect: 'follow' });
+  const s = await r.text();
+  try {
+    return JSON.parse(s);
+  } catch {
+    return { ok: false, error: `không phải JSON (HTTP ${r.status})` };
+  }
+}
+let fail = 0;
+const ok = (name, cond, info = '') => {
+  console.log(`${cond ? '✔' : '✘'} ${name}${info ? ` — ${info}` : ''}`);
+  if (!cond) fail++;
+};
+
+const m = await call('manifest');
+ok('manifest', m.ok && m.data.dicts.length > 0, m.ok ? `từ điển ${m.data.dicts.length}, NER ${m.data.ner.length}, cấu hình ${m.data.config.length}` : m.error);
+
+const c = await call('config');
+const files = c.ok ? Object.keys(c.data.files) : [];
+ok('config', c.ok && files.length > 0, c.ok ? `${files.join(', ')} · version ${c.data.version}` : c.error);
+if (c.ok && c.data.files['config.json']) {
+  const leaked = /api_keys?|AIza[0-9A-Za-z_-]{20,}/.test(c.data.files['config.json']);
+  ok('config.json không lộ API key', !leaked);
+}
+
+const bad = await call('manifest', {}, 'sai-token');
+ok('từ chối token sai', !bad.ok && bad.error === 'UNAUTHORIZED', bad.error || 'KHÔNG bị từ chối');
+
+const ca = await call('configAppend', { file: 'regex_rules.json', entries: [] });
+ok('configAppend (rỗng)', ca.ok && ca.data.added === 0, ca.ok ? '' : ca.error);
+const cx = await call('configAppend', { file: 'config.json', entries: [] });
+ok('configAppend chặn file không cho phép', !cx.ok && cx.error === 'FILE_NOT_ALLOWED', cx.error || '');
+
+const folder = '_GB_SelfTest';
+const stamp = new Date().toISOString();
+const text = `Chương 1: Kiểm tra\nBản kiểm tra tự động ${stamp}`;
+const p = await call('putChapter', { folder, key: folder, number: '1', title: 'Kiểm tra', text });
+ok('putChapter (ghi lên Drive)', p.ok, p.ok ? p.data.name : p.error);
+
+const g = await call('getChapter', { folder, key: folder, number: '1' });
+ok('getChapter đọc lại đúng nội dung', g.ok && g.data && g.data.text === text, g.ok ? (g.data ? g.data.name : 'null') : g.error);
+
+const f = await call('findStory', { folder, key: folder });
+ok('findStory', f.ok && f.data.folder === folder && f.data.chapters.length > 0, f.ok ? `${f.data.chapters.length} file` : f.error);
+
+const n = await call('getChapter', { folder, key: folder, number: '99999' });
+ok('getChapter chương không có -> null', n.ok && n.data === null, n.ok ? '' : n.error);
+
+const tr = await call('findStory', { folder: '', key: '' });
+ok('findStory rỗng -> không có', tr.ok && tr.data.folder === null);
+
+console.log(fail ? `::error::${fail} kiểm tra lỗi` : 'Tất cả chức năng Apps Script hoạt động đúng');
+process.exit(fail ? 1 : 0);

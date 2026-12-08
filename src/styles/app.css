@@ -3774,3 +3774,8 @@ input[type='range'] {
   width: 46px;
   padding: 0;
 }
+.key-input {
+  min-height: 84px;
+  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-size: 13px;
+}

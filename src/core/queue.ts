@@ -5,7 +5,7 @@ import { t } from '../i18n';
  */
 import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
-import { editChapter, translateChapter } from './editor';
+import { editChapter, translateChapter, findEdited } from './editor';
 import { settings, readingLang } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
@@ -108,7 +108,7 @@ async function pump() {
 /** Tự động xếp hàng sau khi mở chương idx. */
 export async function autoQueue(story: Story, idx: number) {
   const mode = settings.value.autoEdit;
-  if (!settings.value.geminiKeys.some((k) => k.trim())) return; // chưa có API key -> không tự biên tập
+  if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
@@ -119,4 +119,27 @@ export async function autoQueue(story: Story, idx: number) {
     jobs.push({ storyId: story.id, idx: c.idx, kind });
   }
   enqueue(jobs);
+}
+
+/**
+ * Không có API key: chỉ lấy bản biên tập người khác đã đẩy lên Drive (chương đang đọc + 3 chương sau), không gọi Gemini.
+ * (Có API key thì editChapter cũng kiểm tra Drive trước khi biên tập.)
+ */
+const pulling = new Set<string>();
+async function pullShared(story: Story, idx: number) {
+  const chs = (await listChapters(story.id)).filter((c) => c.idx >= idx && c.idx <= idx + 3 && !c.edited);
+  for (const ch of chs) {
+    const k = `${story.id}|${ch.idx}`;
+    if (pulling.has(k)) continue;
+    pulling.add(k);
+    try {
+      if (await findEdited(story, ch, log)) {
+        const job: Job = { storyId: story.id, idx: ch.idx, kind: 'edit' };
+        doneJob.value = job;
+        doneTick.value++;
+      }
+    } finally {
+      pulling.delete(k);
+    }
+  }
 }

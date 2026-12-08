@@ -20,7 +20,6 @@ import { junkPatternFor, compileJunk } from '../core/postprocess';
 import { remote } from '../core/remote';
 import * as tts from '../core/tts';
 import { Ring } from './TtsMini';
-import { SUPPORT_EMAIL } from '../core/env';
 import type { Key } from '../i18n';
 
 type Tab = 'raw' | 'convert' | 'edit' | 'tr';
@@ -108,7 +107,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     if (!story || !ch) return;
     void loadChapter();
     void touchStory(story, { lastChapter: ch.idx });
-    void autoQueue(story, ch.idx);
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
     setSel(null);
@@ -127,6 +125,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       })();
     }
   }, [story?.id, ch?.idx]);
+
+  // biên tập chạy ngầm chỉ khi đang đọc ở Convert / Biên tập (hoặc Bản dịch); xem nguyên văn thì không tự biên tập
+  useEffect(() => {
+    if (!story || !ch || tab === 'raw') return;
+    void autoQueue(story, ch.idx);
+  }, [story?.id, ch?.idx, tab]);
 
   // TTS tự sang chương (kể cả khi ở nền) -> giao diện mở theo
   useEffect(() => {
@@ -473,9 +477,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               <button class="btn btn-sm btn-ghost" onClick={() => setSheet('edit')}>
                 <Icon name="pen" size={16} /> {t('editText')}
               </button>
-              <button class="btn btn-sm btn-ghost" onClick={() => reportContent(story, ch)}>
-                <Icon name="flag" size={16} /> {t('reportContent')}
-              </button>
             </div>
           )}
           {!loading && (
@@ -511,12 +512,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 <Icon name="close" />
               </button>
               <div class="grow" />
-              {(jobHere || job) && (
-                <span class="chip" title={job?.label}>
-                  <ProgressRing p={job?.progress || 0.02} size={18} />
-                  {queue.value.length ? `+${queue.value.length}` : ''}
-                </span>
-              )}
             </div>
             <div class="rd-title">
               <b>{title}</b>
@@ -781,12 +776,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       )}
     </div>
   );
-}
-
-function reportContent(story: Story, ch?: Chapter) {
-  const subject = encodeURIComponent(t('reportSubject'));
-  const body = encodeURIComponent(`${story.name} / ${story.viName}\n${ch ? `#${ch.number} ${ch.title}` : ''}\n\n`);
-  window.open(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`, '_system');
 }
 
 /** Nội dung một chương theo tab đang đọc (dùng cho TTS đọc tiếp, không cần giao diện). */
