@@ -59,6 +59,7 @@ export function PremiumPage() {
             </div>
             <ul class="perks">
               <Perk icon="shield" text={t('plusF1')} />
+              <Perk icon="download" text={t('plusF4')} />
               <Perk icon="cloud" text={t('plusF3')} />
               <Perk icon="star" text={t('plusF2')} />
             </ul>
@@ -81,6 +82,7 @@ export function PremiumPage() {
             </div>
             <ul class="perks">
               <Perk icon="check" text={t('proF1')} />
+              <Perk icon="gauge" text={t('proF4')} />
               <Perk icon="book" text={t('proF2')} />
               <Perk icon="download" text={t('proF3')} />
             </ul>
@@ -176,7 +178,6 @@ export function StonesPage() {
             {busy ? <div class="spinner" /> : <Icon name="play" size={16} />} {t('watchAd', { n: REWARD_STONES })}
           </button>
         </div>
-        <p class="tiny faint center">{t('stonesSub')}</p>
       </div>
     </div>
   );
