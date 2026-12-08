@@ -14,9 +14,19 @@ import { APP_VERSION, PRIVACY_URL, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_U
 import { resStatus, dictReady, lacReady, cfgSynced, syncResources } from '../core/resources';
 import { isNative } from '../core/platform';
 
+/** Hiện API key dạng che: 3 ký tự đầu … 3 ký tự cuối. */
+const maskKey = (k: string) => (k.length > 8 ? `${k.slice(0, 3)}…${k.slice(-3)}` : '•••');
+
 export function SettingsPage() {
   const s = settings.value;
-  const [keysText, setKeysText] = useState(s.geminiKeys.join('\n'));
+  const [keysText, setKeysText] = useState('');
+  const addKeys = () => {
+    const add = keysText.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean);
+    if (!add.length) return;
+    patchSettings({ geminiKeys: [...new Set([...s.geminiKeys, ...add])] });
+    setKeysText('');
+    toast(t('geminiKeyAdded', { n: add.length }));
+  };
   const [vlist, setVlist] = useState<{ name: string; lang: string; i: number }[]>([]);
   const ttsLang = (s.readLang === 'auto' ? s.uiLang : s.readLang) === 'en' ? 'en' : 'vi';
   useEffect(() => {
@@ -155,16 +165,38 @@ export function SettingsPage() {
           </div>
           <div class="field">
             <label>{t('geminiKey')}</label>
-            <textarea
-              class="textarea"
-              style={{ minHeight: 80, fontFamily: 'ui-monospace, monospace', fontSize: 13 }}
-              value={keysText}
-              placeholder="AIza…"
-              autoComplete="off"
-              spellcheck={false}
-              onInput={(e) => setKeysText((e.target as HTMLTextAreaElement).value)}
-              onBlur={() => patchSettings({ geminiKeys: keysText.split(/\s+/).map((k) => k.trim()).filter(Boolean) })}
-            />
+            {s.geminiKeys.length > 0 && (
+              <div class="key-list">
+                {s.geminiKeys.map((k, i) => (
+                  <div class="key-row" key={k}>
+                    <Icon name="lock" size={15} />
+                    <code>{maskKey(k)}</code>
+                    <button
+                      class="key-del"
+                      aria-label={t('delete')}
+                      onClick={async () => (await confirmBox(t('geminiKeyDelete', { k: maskKey(k) }), { danger: true })) && patchSettings({ geminiKeys: s.geminiKeys.filter((_, j) => j !== i) })}
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div class="key-add">
+              <input
+                class="input"
+                type="password"
+                value={keysText}
+                placeholder={s.geminiKeys.length ? t('geminiKeyMore') : 'AIza…'}
+                autoComplete="off"
+                spellcheck={false}
+                onInput={(e) => setKeysText((e.target as HTMLInputElement).value)}
+                onKeyDown={(e) => e.key === 'Enter' && addKeys()}
+              />
+              <button class="btn btn-primary" onClick={addKeys} disabled={!keysText.trim()} aria-label={t('geminiKeyMore')}>
+                <Icon name="plus" size={18} />
+              </button>
+            </div>
             <span class="tiny faint">
               {t('geminiKeyHint')}{' '}
               <a href={GEMINI_KEY_URL} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); window.open(GEMINI_KEY_URL, '_system'); }}>

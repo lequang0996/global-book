@@ -126,9 +126,17 @@ function JobPill() {
   if (!j) return null;
   return (
     <div class="job-pill" role="status">
-      <ProgressRing p={j.progress} />
-      <span class="ellipsis grow">{j.label}</span>
-      {queue.value.length > 0 && <span class="faint">+{queue.value.length}</span>}
+      <span class="job-ic">
+        <ProgressRing p={j.progress} />
+        <Icon name="sparkles" size={13} />
+      </span>
+      <span class="job-t">
+        <small>
+          {j.kind === 'tr:en' ? t('jobTranslating') : t('jobEditing')}
+          {queue.value.length > 0 && ` · ${t('jobLeft', { n: queue.value.length.toLocaleString() })}`}
+        </small>
+        <b class="ellipsis">{j.label}</b>
+      </span>
       <button class="btn btn-sm btn-soft" onClick={stopAll}>
         {t('stop')}
       </button>
