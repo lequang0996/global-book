@@ -110,10 +110,9 @@ export function SettingsPage() {
           <div class="field">
             <label>{t('readLang')}</label>
             <Seg
-              value={s.readLang}
+              value={s.readLang === 'auto' ? (s.uiLang === 'en' ? 'en' : 'vi') : s.readLang}
               onChange={(v) => patchSettings({ readLang: v })}
               options={[
-                { v: 'auto', label: t('readLangAuto') },
                 { v: 'vi', label: t('langVi') },
                 { v: 'en', label: t('langEn') },
               ]}

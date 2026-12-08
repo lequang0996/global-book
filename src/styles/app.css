@@ -3171,8 +3171,53 @@ input[type='range'] {
   border-radius: 18px;
   background: linear-gradient(135deg, var(--accent-soft), var(--gold-soft));
 }
-.dict-top .cover {
-  border-radius: 8px;
+.dict-cover {
+  flex: none;
+  width: 48px;
+}
+.dict-cover .cover {
+  width: 48px !important;
+  border-radius: 6px 8px 8px 6px;
+}
+.dict-top > * {
+  flex-shrink: 0;
+}
+.dict-top > .grow {
+  flex-shrink: 1;
+}
+.dict-export {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.dict-tools {
+  position: sticky;
+  top: 52px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin: 0 -4px 12px;
+  padding: 4px;
+  background: var(--surface);
+}
+.dict-tools .search {
+  min-width: 0;
+}
+.dict-tools .dict-export {
+  height: auto;
+  min-height: 46px;
 }
 .dict-top b {
   display: block;
@@ -3197,8 +3242,6 @@ input[type='range'] {
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: var(--shadow-1);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 120px;
 }
 .dict-row .dict-in:nth-of-type(1) {
   grid-area: vi;
@@ -3349,4 +3392,202 @@ input[type='range'] {
 }
 .sheet.tall {
   height: 88vh;
+}
+
+/* ---------------------------------------------------------------- nền trang + đầu tủ sách */
+.page.bg-lib,
+.page.bg-prem,
+.page.bg-stones {
+  background-attachment: local;
+  background-repeat: no-repeat;
+}
+.page.bg-lib {
+  background-image:
+    radial-gradient(90% 420px at 50% 0%, rgba(67, 212, 242, 0.12), transparent 70%),
+    radial-gradient(60% 520px at 100% 420px, rgba(201, 146, 53, 0.1), transparent 70%),
+    radial-gradient(60% 520px at 0% 900px, rgba(30, 58, 110, 0.08), transparent 70%);
+}
+.page.bg-prem {
+  background-image:
+    radial-gradient(80% 360px at 50% 0%, rgba(201, 146, 53, 0.22), transparent 70%),
+    radial-gradient(70% 500px at 100% 600px, rgba(30, 58, 110, 0.14), transparent 70%),
+    radial-gradient(60% 400px at 0% 300px, rgba(201, 146, 53, 0.1), transparent 70%);
+}
+.page.bg-stones {
+  background-image:
+    radial-gradient(80% 340px at 30% 0%, rgba(201, 146, 53, 0.24), transparent 70%),
+    radial-gradient(70% 460px at 100% 380px, rgba(67, 212, 242, 0.1), transparent 70%),
+    radial-gradient(60% 400px at 0% 800px, rgba(201, 146, 53, 0.1), transparent 70%);
+}
+.bg-prem .ph,
+.bg-stones .ph {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+.bg-prem .ph.stuck,
+.bg-stones .ph.stuck {
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom-color: var(--line);
+}
+.lib-hero {
+  position: relative;
+  overflow: hidden;
+  margin: calc(-1 * (var(--sat) + 8px)) calc(-1 * (var(--sar) + 18px)) 20px calc(-1 * (var(--sal) + 18px));
+  padding: calc(var(--sat) + 16px) calc(var(--sar) + 18px) 20px calc(var(--sal) + 18px);
+  border-radius: 0 0 28px 28px;
+  color: #fff;
+  background:
+    radial-gradient(120% 140% at 85% -20%, rgba(67, 212, 242, 0.35), transparent 55%),
+    linear-gradient(160deg, #14406b 0%, #0b2443 55%, #081a33 100%);
+  box-shadow: 0 18px 40px rgba(8, 26, 51, 0.28);
+}
+.lib-hero-art {
+  position: absolute;
+  right: -40px;
+  top: -30px;
+  width: 210px;
+  height: 210px;
+  color: #43d4f2;
+  opacity: 0.18;
+  pointer-events: none;
+}
+.lib-hero-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lib-hero-top .logo {
+  flex: none;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+.lib-hero-t {
+  flex: 1;
+  min-width: 0;
+}
+.lib-hero-t small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #9fdcf0;
+}
+.lib-hero-t h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 23px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lib-hero .lib-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: none;
+}
+.lib-hero .lib-chip.gold {
+  background: rgba(232, 184, 92, 0.2);
+  border-color: rgba(232, 184, 92, 0.4);
+  color: #f6d38f;
+}
+.lib-hero .lib-chip.pro {
+  background: var(--grad-gold);
+  color: #3a2706;
+}
+.lib-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  height: 46px;
+  padding: 0 8px 0 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #bfe6f3;
+}
+.lib-search:focus-within {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(67, 212, 242, 0.6);
+}
+.lib-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+}
+.lib-search input::placeholder {
+  color: rgba(214, 236, 246, 0.6);
+}
+.lib-search button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+}
+@media (min-width: 900px) {
+  .lib-hero {
+    margin: 0 0 22px;
+    border-radius: 28px;
+    padding: 22px 24px;
+  }
+  .lib-hero-top .logo {
+    display: none;
+  }
+}
+
+/* hộp mở khoá Pro / linh thạch */
+.unlock {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.unlock-ic {
+  width: 60px;
+  height: 60px;
+  margin: 4px auto 4px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  color: #3a2706;
+  background: var(--grad-gold);
+  box-shadow: 0 12px 28px rgba(201, 146, 53, 0.32);
+}
+.unlock h3 {
+  margin: 0;
+  font-size: 19px;
+}
+.unlock p {
+  margin: 0 0 4px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.unlock-bal {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  margin-bottom: 6px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 13.5px;
+  background: var(--gold-soft);
+  color: #9a6a1c;
+}
+:root[data-theme='dark'] .unlock-bal {
+  color: var(--gold);
 }

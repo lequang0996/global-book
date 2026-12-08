@@ -35,3 +35,13 @@ export function checkIn(): { gained: number; bonus: number } | null {
   patchSettings({ stones: s.stones + CHECKIN_REWARD + bonus, checkinDay: todayKey(), checkinStreak: n });
   return { gained: CHECKIN_REWARD, bonus };
 }
+
+/** Giá mở khoá một lần các tính năng Pro (xuất EPUB, xuất danh sách tên) bằng linh thạch. */
+export const UNLOCK_COST = 500;
+
+export function spendStones(n: number): boolean {
+  const s = settings.value;
+  if (s.stones < n) return false;
+  patchSettings({ stones: s.stones - n });
+  return true;
+}

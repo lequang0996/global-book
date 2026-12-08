@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, type IconName } from './icons';
-import { toast, stack, PageHeader } from './kit';
+import { toast, PageHeader } from './kit';
 import { settings } from '../core/settings';
 import { products, billingAvailable, buy, manage } from '../core/billing';
 import { watchRewarded, rewardsLeftToday, MAX_REWARDS_PER_DAY, REWARD_STONES } from '../core/ads';
@@ -35,9 +35,9 @@ export function PremiumPage() {
   };
 
   return (
-    <div class="page">
+    <div class="page bg-prem">
       <div class="page-inner narrow">
-        <PageHeader title={t('navPremium')} showBack={stack.value.length > 1} />
+        <PageHeader title={t('navPremium')} />
 
         <div class="prem-hero">
           <div class="prem-crown">
@@ -120,9 +120,9 @@ export function StonesPage() {
     toast(r === 'ok' ? t('watchOk', { n: REWARD_STONES }) : r === 'limit' ? t('watchLimit') : r === 'cancelled' ? t('watchCancelled') : t('watchUnavailable'));
   };
   return (
-    <div class="page">
+    <div class="page bg-stones">
       <div class="page-inner narrow">
-        <PageHeader title={t('stonesTitle')} showBack={stack.value.length > 1} />
+        <PageHeader title={t('stonesTitle')} />
 
         <div class="stone-hero">
           <div class="stone-gem">

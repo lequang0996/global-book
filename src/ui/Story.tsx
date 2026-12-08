@@ -11,6 +11,9 @@ import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick } from '../core/queue';
 import { readingLang, isPro } from '../core/settings';
 import { NerSheet } from './NerSheet';
+import { unlockPro } from './Unlock';
+import { saveFile } from '../core/files';
+import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
 
@@ -73,7 +76,7 @@ export function StoryPage({ id }: { id: string }) {
         {story.cover ? <img src={story.cover} alt="" referrerpolicy="no-referrer" /> : <span class="story-bg-grad" />}
       </div>
       <div class="page-inner">
-        <PageHeader title={title} showBack />
+        <PageHeader title={title} />
         <div class="two-col">
           <div class="sticky">
             <div class="story-head">
@@ -129,7 +132,7 @@ export function StoryPage({ id }: { id: string }) {
               <button class="action" onClick={onEditAll}>
                 <Icon name="sparkles" size={20} /> {t('editAll')}
               </button>
-              <button class="action" onClick={() => (isPro() ? setSheet('export') : (toast(t('exportProOnly')), go({ name: 'premium' })))}>
+              <button class="action" onClick={async () => (await unlockPro(t('exportEpub'))) && setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
                 {!isPro() && <span class="badge gold" style={{ marginLeft: 'auto' }}>Pro</span>}
               </button>
@@ -230,21 +233,40 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
     setNames(names!.filter((x) => x.han !== n.han));
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
+  const doExport = async () => {
+    if (!names?.length || !(await unlockPro(t('dictExport')))) return;
+    const text = exportNames(names.map((n) => ({ han: n.han, vi: n.vi }) as NameCandidate));
+    try {
+      await saveFile(exportFileName(story), text, 'text/plain;charset=utf-8', t('dictExport'));
+      toast(t('nerExported', { n: text ? text.split('\n').length : 0 }));
+    } catch (e) {
+      if (!/cancel/i.test(String((e as Error).message))) toast((e as Error).message);
+    }
+  };
   return (
-    <Sheet onClose={onClose} title={t('storyDict')} wide>
+    <Sheet onClose={onClose} title={t('storyDict')} wide tall>
       <div class="dict-top">
-        <Cover title={storyTitle(story)} src={story.cover} width={52} seal={story.lang === 'zh' ? '書' : '✦'} />
-        <div class="grow">
-          <b>{storyTitle(story)}</b>
+        <div class="dict-cover">
+          <Cover title={storyTitle(story)} src={story.cover} width={48} seal={story.lang === 'zh' ? '書' : '✦'} />
+        </div>
+        <div class="grow" style={{ minWidth: 0 }}>
+          <b class="ellipsis">{storyTitle(story)}</b>
           <small>{t('dictCount', { n: (names?.length || 0).toLocaleString(lang.value) })}</small>
         </div>
       </div>
       {names && names.length === 0 && <div class="empty">{t('dictEmpty')}</div>}
       {names && names.length > 0 && (
         <>
-          <div class="search" style={{ marginBottom: 12 }}>
-            <Icon name="search" size={18} />
-            <input class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+          <div class="dict-tools">
+            <div class="search grow">
+              <Icon name="search" size={18} />
+              <input class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+            </div>
+            <button class="dict-export" onClick={doExport} aria-label={t('dictExport')} title={t('dictExport')}>
+              <Icon name={isPro() ? 'download' : 'lock'} size={16} />
+              TXT
+              {!isPro() && <span class="badge gold">Pro</span>}
+            </button>
           </div>
           <div class="dict-list">
             {list.slice(0, 500).map((n) => (

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Logo } from './icons';
+import { UnlockHost } from './Unlock';
 import { route, goTab, ConfirmHost, Toasts, ProgressRing } from './kit';
 import { Library, AddSheet, addOpen } from './Library';
 import { StoryPage } from './Story';
@@ -112,6 +113,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
       {phase === 'intro' && <Intro onDone={() => setPhase('app')} />}
       {phase === 'app' && !essentialsReady() && <ResourceGate />}
       <ConfirmHost />
+      <UnlockHost />
       <Toasts />
     </div>
   );

@@ -77,8 +77,25 @@ export class JunkCleaner {
   }
 }
 
+/** Emoji/ký hiệu mà trang nguồn chèn ngẫu nhiên vào chữ rác (vd. s🍭to9.com, st🎤o9.com). */
+const EMOJI_RX = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{FFFD}]/u;
+const EMOJI_ANY = String.raw`[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{FFFD}]*`;
+const ASCII_RX = /^[!-~]$/;
+
+/**
+ * Mẫu xoá cho đoạn rác được bôi đen: bỏ qua emoji chèn vào và cho phép emoji ở bất kỳ vị trí nào giữa các ký tự ASCII
+ * (cùng một dòng quảng cáo ở chương khác có emoji khác / vị trí khác), không phân biệt hoa thường.
+ */
 export function junkPatternFor(text: string): JunkPattern {
-  return { pattern: esc(text.trim()), replace: '', flags: '', note: text.trim().slice(0, 80), enabled: true };
+  const t = text.trim();
+  const chars = [...t].filter((c) => !EMOJI_RX.test(c));
+  let pattern = '';
+  chars.forEach((c, i) => {
+    if (i && ASCII_RX.test(c) && ASCII_RX.test(chars[i - 1])) pattern += EMOJI_ANY;
+    pattern += esc(c);
+  });
+  const fuzzy = chars.length !== [...t].length || chars.some((c) => /[A-Za-z]/.test(c));
+  return { pattern: fuzzy ? pattern : esc(t), replace: '', flags: fuzzy ? 'i' : '', note: t.slice(0, 80), enabled: true };
 }
 
 export class PostProcessor {

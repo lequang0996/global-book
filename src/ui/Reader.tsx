@@ -13,10 +13,10 @@ import { settings, patchSettings, readingLang } from '../core/settings';
 import { dictReady, lacReady } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
-import type { LineResult, Kind } from '../core/qt/engine';
+import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
 import { appendLocal } from '../core/config';
-import { junkPatternFor } from '../core/postprocess';
+import { junkPatternFor, compileJunk } from '../core/postprocess';
 import { remote } from '../core/remote';
 import * as tts from '../core/tts';
 import { SUPPORT_EMAIL } from '../core/env';
@@ -146,10 +146,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const end = start + s.toString().length;
       let src = txt;
       const conv = tab === 'convert' ? content.convert?.[li] : undefined;
-      if (conv && conv.tokens.length) {
-        const toks = conv.tokens.filter((tk) => tk.oe > start && tk.os < end);
-        if (toks.length) src = conv.src.slice(toks[0].ss, toks[toks.length - 1].se).trim();
-      }
+      if (conv && conv.tokens.length) src = srcSpan(conv, start, end);
       const rect = range.getBoundingClientRect();
       setSel({ line: li, text: txt, src, x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom });
     };
@@ -188,6 +185,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
 
   // dừng TTS khi rời màn hình đọc
   useEffect(() => () => tts.stop(), []);
+  // đổi sang chế độ xem khác (Convert / Biên tập / Nguyên văn / Bản dịch) -> dừng đọc, ẩn bong bóng
+  useEffect(() => {
+    const k = tts.ttsSeg.value?.key;
+    if (tts.ttsState.value !== 'stopped' && k && k.startsWith(`${id}|${idx}|`) && !k.endsWith(`|${tab}`)) tts.stop();
+  }, [tab]);
 
   const lines: string[] = (() => {
     if (tab === 'raw') return content.raw || [];
@@ -248,11 +250,40 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   /** Xoá đoạn bôi đen: thêm vào regex_rules (trên máy + Drive), áp dụng ngay cho chương đang đọc. */
   const removeJunk = async (x: { line: number; text: string; src: string }) => {
     const useSrc = tab === 'raw' || tab === 'convert';
-    const p = junkPatternFor(useSrc ? x.src : x.text);
+    const stored = useSrc && ch ? (await getText(story.id, ch.idx, 'src')) || [] : [];
+    let piece = useSrc ? x.src : x.text;
+    if (useSrc && tab === 'convert' && story.lang === 'zh') {
+      // bản convert dùng chữ giản thể: lấy lại đúng đoạn nguyên văn (có thể là phồn thể) để mẫu khớp với nguồn đã lưu
+      for (const l of stored) {
+        const simp = toSimplified(l);
+        const at = simp.indexOf(x.src);
+        if (at >= 0 && simp.length === l.length) {
+          piece = l.slice(at, at + x.src.length);
+          break;
+        }
+      }
+    }
+    const p = junkPatternFor(piece);
     await appendLocal('regex_rules.json', [p]);
     if (remote.available()) remote.configAppend('regex_rules.json', [p]).catch(() => {});
     window.getSelection()?.removeAllRanges();
     setSel(null);
+    const keep = bodyRef.current?.scrollTop ?? 0;
+    const restore = () => requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
+    if (useSrc && ch) {
+      // xoá ngay trong nguyên văn đã lưu rồi convert lại tại chỗ (không tải lại cả màn hình, giữ vị trí đọc)
+      const cur = stored;
+      const rx = compileJunk(p);
+      const cleaned = rx ? cur.map((l) => l.replace(rx[0], rx[1]).replace(/\s{2,}/g, ' ').trim()).filter(Boolean) : cur;
+      const changed = cleaned.length !== cur.length || cleaned.some((l, i) => l !== cur[i]);
+      if (changed) await putText(story.id, ch.idx, 'src', cleaned);
+      const raw = [sourceHeading(story, ch), ...cleaned];
+      const convert = story.lang === 'vi' || dictReady.value ? await convertChapter(story, ch) : content.convert;
+      setContent((c) => ({ ...c, raw, convert }));
+      restore();
+      toast(changed ? t('junkRemoved') : t('junkNone'));
+      return;
+    }
     if (tab === 'edit' && content.edit && ch) {
       const cleaned = content.edit.map((l, i) => (i === x.line ? l.split(x.text).join('').replace(/\s{2,}/g, ' ').trim() : l)).filter((l, i) => i === 0 || l);
       const fixed = await saveEdited(story, ch, cleaned, true);
@@ -261,10 +292,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const cleaned = content.tr.map((l, i) => (i === x.line ? l.split(x.text).join('').trim() : l)).filter((l, i) => i === 0 || l);
       await putText(story.id, ch.idx, 'tr:en', cleaned);
       setContent((c) => ({ ...c, tr: cleaned }));
-    } else {
-      await loadChapter();
     }
-    toast(t('junkAdded'));
+    restore();
+    toast(t('junkRemoved'));
   };
 
   const requestJob = (kind: 'edit' | 'tr:en') => {
@@ -931,6 +961,26 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
       )}
     </Sheet>
   );
+}
+
+/** Đoạn nguyên văn ứng với vùng [start, end) của dòng convert: token phủ vùng chọn + phần chữ giữ nguyên ở giữa các token. */
+function srcSpan(r: LineResult, start: number, end: number): string {
+  const toSrc = (pos: number, isEnd: boolean) => {
+    let prev: Token | null = null;
+    for (const tk of r.tokens) {
+      if (pos >= tk.os && pos < tk.oe) return isEnd ? tk.se : tk.ss;
+      if (isEnd && pos === tk.oe) return tk.se;
+      if (tk.os >= pos) {
+        const base = prev ? prev.se + (pos - prev.oe) : tk.ss - (tk.os - pos);
+        return Math.max(prev ? prev.se : 0, Math.min(tk.ss, base));
+      }
+      prev = tk;
+    }
+    return prev ? Math.min(r.src.length, prev.se + (pos - prev.oe)) : pos;
+  };
+  const a = toSrc(start, false);
+  const b = toSrc(end, true);
+  return (b > a ? r.src.slice(a, b) : r.src).trim();
 }
 
 function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Story; src: string; initial: string; kind?: Kind; onClose: () => void; onSaved: () => void }) {

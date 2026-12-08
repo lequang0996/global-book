@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
 import { go, toast, Sheet } from './kit';
 import { putNames, type Story } from '../core/db';
-import { settings, patchSettings, isPro } from '../core/settings';
+import { settings, patchSettings } from '../core/settings';
 import { lacReady } from '../core/resources';
-import { analyzeStory, exportFileName, exportNames, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
-import { isNative } from '../core/platform';
+import { analyzeStory, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
 
 const PAGE = 120;
 const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('nerLoc') : t('nerOrg'));
@@ -75,30 +72,6 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     toast(t('nerSaved', { n: byKey.size }));
     onSaved?.();
     onClose();
-  };
-  const exportTxt = async () => {
-    if (!isPro()) {
-      toast(t('nerExportPro'));
-      go({ name: 'premium' });
-      return;
-    }
-    const text = exportNames(cands);
-    const name = exportFileName(story);
-    try {
-      if (isNative) {
-        const r = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
-        await Share.share({ title: name, url: r.uri, dialogTitle: t('nerExportTxt') });
-      } else {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-        a.download = name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      }
-      toast(t('nerExported', { n: text ? text.split('\n').length : 0 }));
-    } catch (e) {
-      if (!/cancel/i.test(String((e as Error).message))) toast((e as Error).message);
-    }
   };
   const toggleType = (x: NerType) => {
     const cur = new Set(types);
@@ -258,11 +231,6 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                       <b>{t('nerSelectAll')}</b>
                       <small>{t('nerSelected', { n: checked.length.toLocaleString(lang.value), total: visible.length.toLocaleString(lang.value) })}</small>
                     </span>
-                  </button>
-                  <button class={`ner-export ${isPro() ? '' : 'locked'}`} onClick={exportTxt} title={t('nerExportTxt')} aria-label={t('nerExportTxt')}>
-                    <Icon name={isPro() ? 'download' : 'lock'} size={16} />
-                    <span>TXT</span>
-                    {!isPro() && <span class="badge gold">Pro</span>}
                   </button>
                 </div>
                 <button class="btn btn-primary btn-block" onClick={save} disabled={!checked.length}>
