@@ -9,7 +9,8 @@ import { getStory, listChapters, getText, putNames, putText, type Chapter, type 
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, setSource } from '../core/library';
 import { saveEdited } from '../core/editor';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
-import { settings, patchSettings, readingLang } from '../core/settings';
+import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
+import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
@@ -860,11 +861,11 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
           <div class="field">
             <label>{t('theme')}</label>
             <Seg
-              value={s.theme}
-              onChange={(v) => patchSettings({ theme: v })}
+              value={s.theme === 'dark' && isPremium() ? 'dark' : 'light'}
+              onChange={setTheme}
               options={[
-                { v: 'light', label: <><Icon name="sun" size={16} /> {t('themeLight')}</> },
-                { v: 'dark', label: <><Icon name="moon" size={16} /> {t('themeDark')}</> },
+                { v: 'light', label: themeLabel('light') },
+                { v: 'dark', label: themeLabel('dark') },
               ]}
             />
           </div>

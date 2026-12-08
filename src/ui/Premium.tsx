@@ -60,6 +60,7 @@ export function PremiumPage() {
             <ul class="perks">
               <Perk icon="shield" text={t('plusF1')} />
               <Perk icon="download" text={t('plusF4')} />
+              <Perk icon="moon" text={t('plusF5')} />
               <Perk icon="cloud" text={t('plusF3')} />
               <Perk icon="star" text={t('plusF2')} />
             </ul>

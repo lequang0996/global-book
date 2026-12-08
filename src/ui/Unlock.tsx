@@ -1,9 +1,9 @@
 /** Hộp mở khoá tính năng Pro: dùng gói Pro, hoặc trả linh thạch cho một lần dùng. */
 import { signal } from '@preact/signals';
-import { Modal, go } from './kit';
+import { Modal, go, toast } from './kit';
 import { Icon } from './icons';
 import { t } from '../i18n';
-import { settings, isPro, isPremium } from '../core/settings';
+import { settings, isPro, isPremium, patchSettings, type Theme } from '../core/settings';
 import { UNLOCK_COST, spendStones } from '../core/stones';
 
 interface UnlockOpts {
@@ -24,6 +24,32 @@ export function unlockFeature(feature: string, o: UnlockOpts): Promise<boolean> 
 export function unlockPro(feature: string): Promise<boolean> {
   return unlockFeature(feature, { plan: 'pro', sub: t('unlockSub', { n: UNLOCK_COST }), cost: UNLOCK_COST });
 }
+
+/** Đổi giao diện sáng/tối: giao diện tối chỉ dành cho gói Plus/Pro. */
+export function setTheme(v: Theme) {
+  if (v === 'dark' && !isPremium()) {
+    toast(t('darkPlusOnly'));
+    go({ name: 'premium' });
+    return;
+  }
+  patchSettings({ theme: v });
+}
+
+/** Lựa chọn giao diện (dùng chung cho Cài đặt và màn hình đọc). */
+export const themeLabel = (v: Theme) =>
+  v === 'dark' && !isPremium() ? (
+    <>
+      <Icon name="lock" size={14} /> {t('themeDark')}
+    </>
+  ) : v === 'dark' ? (
+    <>
+      <Icon name="moon" size={16} /> {t('themeDark')}
+    </>
+  ) : (
+    <>
+      <Icon name="sun" size={16} /> {t('themeLight')}
+    </>
+  );
 
 export function UnlockHost() {
   const st = state.value;

@@ -14,7 +14,7 @@ import '@fontsource/mali/700.css';
 import './styles/app.css';
 import { App } from './ui/App';
 import { back } from './ui/kit';
-import { loadSettings, settings, patchSettings } from './core/settings';
+import { loadSettings, settings, patchSettings, isPremium } from './core/settings';
 import { loadCachedConfig } from './core/config';
 import { refreshStories } from './core/library';
 import { refreshReadyFlags, syncResources, syncIfStale } from './core/resources';
@@ -43,7 +43,7 @@ async function boot() {
   patchSettings({ launches: settings.value.launches + 1 });
 
   effect(() => {
-    const dark = settings.value.theme === 'dark';
+    const dark = settings.value.theme === 'dark' && isPremium(); // giao diện tối: gói Plus/Pro
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.documentElement.lang = settings.value.uiLang || 'vi';
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0A1222' : '#fbf7f0');

@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { Icon, Flag, Logo } from './icons';
 import { go, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
 import { settings, patchSettings, isPremium } from '../core/settings';
+import { setTheme, themeLabel } from './Unlock';
 import { createBackup, restoreBackup, translationsByStory, deleteTranslations } from '../core/backup';
 import { stories, refreshStories } from '../core/library';
 import { listChapters, type Chapter } from '../core/db';
@@ -105,11 +106,11 @@ export function SettingsPage() {
           <div class="field">
             <label>{t('theme')}</label>
             <Seg
-              value={s.theme}
-              onChange={(v) => patchSettings({ theme: v })}
+              value={s.theme === 'dark' && isPremium() ? 'dark' : 'light'}
+              onChange={setTheme}
               options={[
-                { v: 'light', label: <><Icon name="sun" size={16} /> {t('themeLight')}</> },
-                { v: 'dark', label: <><Icon name="moon" size={16} /> {t('themeDark')}</> },
+                { v: 'light', label: themeLabel('light') },
+                { v: 'dark', label: themeLabel('dark') },
               ]}
             />
           </div>
