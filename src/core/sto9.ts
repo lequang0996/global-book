@@ -19,6 +19,7 @@ export interface BookInfo {
   title: string;
   author: string;
   cover: string;
+  intro: string;
   toc: TocItem[];
 }
 
@@ -62,9 +63,23 @@ export async function fetchBook(url: string): Promise<BookInfo> {
   const title = meta(doc, 'og:novel:book_name') || doc.querySelector('h1')?.textContent?.trim() || `sto9 ${id}`;
   const author = meta(doc, 'og:novel:author');
   const cover = meta(doc, 'og:image');
+  const intro = introOf(doc);
   const toc = await fetchToc(root, id);
   if (!toc.length) throw new Error('NO_TOC');
-  return { id, url: bookUrl, title, author, cover, toc };
+  return { id, url: bookUrl, title, author, cover, intro, toc };
+}
+
+/** Mô tả nội dung: các đoạn trong .navtxt, dự phòng og:description. */
+function introOf(doc: Document): string {
+  const ps = [...doc.querySelectorAll('.navtxt p')].map((p) => (p.textContent || '').trim()).filter(Boolean);
+  return (ps.length ? ps.join('\n') : meta(doc, 'og:description')).trim();
+}
+
+/** Chỉ lấy mô tả (cho truyện đã thêm trước khi có tính năng mô tả). */
+export async function fetchIntro(url: string): Promise<string> {
+  const id = bookIdFromUrl(url);
+  if (!id) return '';
+  return introOf(parse(await get(`${origin(url)}/book/${id}.html`)));
 }
 
 export async function fetchToc(root: string, id: string): Promise<TocItem[]> {

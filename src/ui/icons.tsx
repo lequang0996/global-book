@@ -167,6 +167,24 @@ const P: Record<string, JSX.Element> = {
       <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
     </>
   ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </>
+  ),
+  eraser: (
+    <>
+      <path d="m14.5 4.5 5 5-9.5 9.5H5.5l-2-2a1.8 1.8 0 0 1 0-2.5L14.5 4.5Z" />
+      <path d="M9 9.5l5 5M10 19h10" />
+    </>
+  ),
+  timer: (
+    <>
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M12 9.5v4l2.5 2M9.5 2.5h5" />
+    </>
+  ),
   ad: (
     <>
       <rect x="2.5" y="5" width="19" height="14" rx="3" />

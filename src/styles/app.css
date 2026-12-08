@@ -1546,3 +1546,29 @@ input[type='range'] {
 }
 .res-strip .spinner { width: 16px; height: 16px; }
 .res-strip .progress { grid-column: 1 / -1; height: 4px; }
+
+/* Giới thiệu truyện */
+.card.intro { margin: 14px 0 4px; padding: 14px 16px; }
+.intro-text { font-family: var(--font-serif); color: var(--ink-2); line-height: 1.65; max-height: 5.2em; overflow: hidden; position: relative; }
+.intro-text p { margin: 0 0 6px; }
+.intro-text:not(.open)::after { content: ''; position: absolute; inset: auto 0 0 0; height: 1.8em; background: linear-gradient(transparent, var(--surface)); }
+.intro-text.open { max-height: none; }
+.link-btn { background: none; border: 0; padding: 6px 0 0; color: var(--accent); font: 600 13px var(--font-ui); cursor: pointer; }
+
+/* Thanh xoá rác + nút nổi khi bôi đen */
+.junk-bar {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 12px 6px; padding: 8px 12px; border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent); font-size: 13px;
+}
+.sel-pop { position: fixed; z-index: 60; transform: translateX(-50%); filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.25)); }
+.reader .prose p, .reader .prose h2 { -webkit-user-select: text; user-select: text; }
+
+/* Nút chọn nhanh (hẹn giờ) */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn {
+  padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line-2);
+  background: var(--surface); color: var(--ink); font: 600 14px var(--font-ui); cursor: pointer;
+}
+.chip-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sel-pop .btn { background: var(--danger); color: #fff; border: 0; box-shadow: none; }

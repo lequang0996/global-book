@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t } from '../i18n';
 import { Icon } from './icons';
 import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch } from './kit';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
-import { checkNewChapters, exportStory, refreshStories, fillViTitles } from '../core/library';
+import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
+import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick } from '../core/queue';
-import { readingLang, settings, patchSettings } from '../core/settings';
+import { readingLang, settings, patchSettings, isPro } from '../core/settings';
 import { lacReady } from '../core/resources';
 import { analyzeStory, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -26,6 +27,7 @@ export function StoryPage({ id }: { id: string }) {
     const s = await getStory(id);
     if (!s) return back();
     setStory(s);
+    void ensureIntro(s).then((s2) => s2 !== s && setStory(s2));
     const list = await listChapters(id);
     setChs(list);
     if (s.lang === 'zh' && list.some((c) => !c.viTitle)) {
@@ -100,6 +102,7 @@ export function StoryPage({ id }: { id: string }) {
                 </div>
               </div>
             </div>
+            {(story.viIntro || story.intro) && <Intro text={(story.lang === 'zh' && story.viIntro) || story.intro || ''} />}
             <button class="btn btn-primary btn-block" onClick={() => go({ name: 'reader', id: story.id, idx: story.lastChapter })}>
               <Icon name="book" size={19} /> {story.lastChapter > 0 ? t('continueReading') : t('startReading')}
             </button>
@@ -136,8 +139,9 @@ export function StoryPage({ id }: { id: string }) {
               <button class="action" onClick={onEditAll}>
                 <Icon name="sparkles" size={20} /> {t('editAll')}
               </button>
-              <button class="action" onClick={() => setSheet('export')}>
-                <Icon name="share" size={20} /> {t('exportTxt')}
+              <button class="action" onClick={() => (isPro() ? setSheet('export') : (toast(t('exportProOnly')), go({ name: 'premium' })))}>
+                <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
+                {!isPro() && <span class="badge gold" style={{ marginLeft: 'auto' }}>Pro</span>}
               </button>
               <button class="action" onClick={onDelete} style={{ color: 'var(--danger)' }}>
                 <Icon name="trash" size={20} /> {t('deleteStory')}
@@ -195,13 +199,16 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
 }
 
 // ---------------------------------------------------------------- NER
-function NerSheet({ story, onClose }: { story: S; onClose: () => void }) {
-  const [range, setRange] = useState('');
+export function NerSheet({ story, onClose, initialRange = '', autoRun = false, onSaved }: { story: S; onClose: () => void; initialRange?: string; autoRun?: boolean; onSaved?: () => void }) {
+  const [range, setRange] = useState(initialRange);
   const [prog, setProg] = useState<[number, number] | null>(null);
   const [cands, setCands] = useState<NameCandidate[] | null>(null);
   const [cancel] = useState({ cancelled: false });
   const s = settings.value;
   useEffect(() => () => void (cancel.cancelled = true), []);
+  useEffect(() => {
+    if (autoRun && lacReady.value) void run();
+  }, []);
 
   const run = async () => {
     setProg([0, 1]);
@@ -219,6 +226,7 @@ function NerSheet({ story, onClose }: { story: S; onClose: () => void }) {
     const pick = cands.filter((c) => c.checked);
     await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
     toast(t('nerSaved', { n: pick.length }));
+    onSaved?.();
     onClose();
   };
   const upd = (i: number, p: Partial<NameCandidate>) => setCands(cands!.map((c, j) => (j === i ? { ...c, ...p } : c)));
@@ -355,6 +363,26 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
   );
 }
 
+function Intro({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 180 || text.split('\n').length > 3;
+  return (
+    <div class="card intro">
+      <div class="small faint" style={{ marginBottom: 6, fontWeight: 600 }}>{t('storyIntro')}</div>
+      <div class={`intro-text ${open || !long ? 'open' : ''}`}>
+        {text.split('\n').map((l, i) => (
+          <p key={i}>{l}</p>
+        ))}
+      </div>
+      {long && (
+        <button class="link-btn" onClick={() => setOpen(!open)}>
+          {open ? t('showLess') : t('showMore')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
   const [mode, setMode] = useState<'edit' | 'convert'>('edit');
   const [fill, setFill] = useState(true);
@@ -362,14 +390,27 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
   const run = async () => {
     setProg([0, 1]);
     try {
-      const text = await exportStory(story, mode, fill, (d, tt) => setProg([d, tt]));
-      const name = `${safeName(storyTitle(story))}${mode === 'convert' ? ' (convert)' : ''}.txt`;
+      const chapters = await collectExport(story, mode, fill, (d, tt) => setProg([d, tt]));
+      if (!chapters.length) throw new Error(t('exportEmpty'));
+      const title = storyTitle(story);
+      const bytes = buildEpub(
+        {
+          id: story.id,
+          title,
+          author: story.author,
+          lang: 'vi',
+          intro: (story.lang === 'zh' && story.viIntro) || story.intro || '',
+          cover: story.cover.startsWith('data:') ? story.cover : '',
+        },
+        chapters,
+      );
+      const name = `${safeName(title)}${mode === 'convert' ? ' (convert)' : ''}.epub`;
       if (isNative) {
-        const r = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
-        await Share.share({ title: name, url: r.uri, dialogTitle: t('exportTxt') });
+        const r = await Filesystem.writeFile({ path: name, data: bytesToBase64(bytes), directory: Directory.Cache });
+        await Share.share({ title: name, url: r.uri, dialogTitle: t('exportEpub') });
       } else {
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+        a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/epub+zip' }));
         a.download = name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -383,7 +424,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
     }
   };
   return (
-    <Sheet onClose={onClose} title={t('exportTxt')}>
+    <Sheet onClose={onClose} title={t('exportEpub')}>
       <div class="stack">
         <div class="field">
           <label>{t('exportMode')}</label>
@@ -401,7 +442,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
           </div>
         ) : (
           <button class="btn btn-primary" onClick={run}>
-            <Icon name="share" size={18} /> {t('exportTxt')}
+            <Icon name="share" size={18} /> {t('exportEpub')}
           </button>
         )}
       </div>

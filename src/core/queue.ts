@@ -9,6 +9,8 @@ import { editChapter, translateChapter } from './editor';
 import { settings, readingLang } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
+import { ensureSource } from './library';
+import { autoNames } from './ner/analyze';
 
 export interface Job {
   storyId: string;
@@ -71,6 +73,12 @@ async function pump() {
       current.value = { ...job, progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` };
       try {
         const onP = (p: number) => current.value && (current.value = { ...current.value, progress: p });
+        // tên riêng của chương được phân tích trước để convert/biên tập dùng đúng tên
+        if (story.lang === 'zh') {
+          await ensureSource(story, ch).catch(() => {});
+          const n = await autoNames(story, [ch.idx]);
+          if (n) log(`NER +${n}`);
+        }
         if (job.kind === 'edit') await editChapter(story, ch, cancel, log, onP);
         else await translateChapter(story, ch, 'en', cancel, log, onP);
         doneJob.value = job;

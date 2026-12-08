@@ -177,6 +177,38 @@ const splitOut = (out: string) =>
     .filter(Boolean);
 
 /** Biên tập/dịch danh sách dòng, đảm bảo 1 dòng vào = 1 dòng ra. */
+/** Số từ tối đa mỗi lần gửi Gemini. */
+export const MAX_WORDS = 4000;
+
+const wordCount = (s: string) => {
+  const latin = s.match(/[\p{L}\p{N}]+/gu)?.length || 0;
+  const han = s.match(/[㐀-鿿]/g)?.length || 0; // chữ Hán: mỗi chữ ~ 1 từ
+  return han ? latin + han : latin;
+};
+
+/** Chia các dòng thành k phần có số từ gần bằng nhau, k = ceil(tổng từ / max). */
+export function splitEvenByWords(ids: number[], lines: string[], max: number): number[][] {
+  const counts = ids.map((i) => wordCount(lines[i]));
+  const total = counts.reduce((a, b) => a + b, 0);
+  const parts = Math.max(1, Math.ceil(total / max));
+  if (parts === 1) return [ids];
+  const target = total / parts;
+  const out: number[][] = [];
+  let cur: number[] = [];
+  let cum = 0;
+  ids.forEach((id, k) => {
+    cur.push(id);
+    cum += counts[k];
+    // cắt khi đã đạt mốc (phần thứ n * target), còn chừa đủ phần cho phần cuối
+    if (out.length < parts - 1 && cum >= target * (out.length + 1)) {
+      out.push(cur);
+      cur = [];
+    }
+  });
+  if (cur.length) out.push(cur);
+  return out;
+}
+
 export async function processLines(
   system: string,
   lines: string[],
@@ -214,20 +246,9 @@ export async function processLines(
       await run(ids.slice(mid));
     }
   };
-  // chương rất dài -> chia khối ~12k ký tự để tránh MAX_TOKENS
-  const chunks: number[][] = [];
-  let cur: number[] = [];
-  let size = 0;
-  for (const i of idx) {
-    if (cur.length && size + lines[i].length > 12000) {
-      chunks.push(cur);
-      cur = [];
-      size = 0;
-    }
-    cur.push(i);
-    size += lines[i].length + 1;
-  }
-  if (cur.length) chunks.push(cur);
+  // chương dài hơn MAX_WORDS từ -> chia ĐỀU thành nhiều phần (theo số từ, không cắt giữa đoạn)
+  const chunks = splitEvenByWords(idx, lines, MAX_WORDS);
+  if (chunks.length > 1) opts.log?.(`${chunks.length} parts`);
   for (const c of chunks) await run(c);
   return result;
 }

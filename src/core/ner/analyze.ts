@@ -4,7 +4,7 @@
  * Tên được duyệt sẽ lưu vào TỪ ĐIỂN RIÊNG của truyện (chỉ trên máy người dùng):
  *   chữ Hán = Hán Việt (đọc tiếng Việt) + Pinyin không dấu (đọc ngôn ngữ khác).
  */
-import { blobGet, getText, kvGet, kvSet, listChapters, listNames, type Story } from '../db';
+import { blobGet, getText, kvGet, kvSet, listChapters, listNames, putNames, type Story } from '../db';
 import { dictStore, firstMeaning, splitEntry } from '../qt/dict';
 import { hanVietName, pinyinName } from './names';
 import { settings } from '../settings';
@@ -70,6 +70,35 @@ export interface AnalyzeOpts {
   range: string; // '' = mọi chương có nguyên văn, '1-50', '1-20,30'
   onProgress?: (done: number, total: number) => void;
   cancel?: { cancelled: boolean };
+}
+
+/**
+ * Tự động phân tích tên của các chương idxs (chỉ số 0-based) và lưu tên đủ tin cậy (đủ âm Hán Việt, chưa có)
+ * vào từ điển riêng của truyện. Kết quả từng chương được nhớ nên gọi lại rất nhanh. Trả về số tên mới.
+ */
+const autoRunning = new Set<string>();
+export async function autoNames(story: Story, idxs: number[]): Promise<number> {
+  if (story.lang !== 'zh' || !idxs.length) return 0;
+  if (!(await blobGet('lac:weights'))) return 0;
+  const chs = await listChapters(story.id);
+  const pos = idxs.map((i) => chs.findIndex((c) => c.idx === i)).filter((p) => p >= 0);
+  if (!pos.length) return 0;
+  const lock = `${story.id}:${pos.join(',')}`;
+  if (autoRunning.has(lock)) return 0;
+  autoRunning.add(lock);
+  try {
+    const range = pos.map((p) => String(p + 1)).join(',');
+    const cands = await analyzeStory(story, { range });
+    const pick = cands.filter((c) => c.checked);
+    if (pick.length) {
+      await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
+    }
+    return pick.length;
+  } catch {
+    return 0;
+  } finally {
+    autoRunning.delete(lock);
+  }
 }
 
 export async function analyzeStory(story: Story, opts: AnalyzeOpts): Promise<NameCandidate[]> {

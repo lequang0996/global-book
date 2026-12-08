@@ -1,7 +1,15 @@
-/** Đọc truyện bằng giọng nói (TTS của máy: Android TextToSpeech / Web Speech). Đọc từng câu, tô sáng câu đang đọc. */
+/**
+ * Đọc truyện bằng giọng nói (TTS của máy: Android TextToSpeech / Web Speech). Đọc từng câu, tô sáng câu đang đọc.
+ *
+ * Nghe nền: trên Android bật dịch vụ nền ReaderAudio (foreground service + thông báo điều khiển) để tiếp tục đọc
+ * khi tắt màn hình / chuyển ứng dụng. Việc sang chương sau do chính module này làm (không chờ giao diện vẽ lại),
+ * nên vẫn chạy khi ứng dụng ở nền. Có hẹn giờ tắt (theo phút hoặc hết chương).
+ */
 import { signal } from '@preact/signals';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { settings } from './settings';
+import { isNative } from './platform';
 
 export interface Seg {
   line: number;
@@ -9,15 +17,40 @@ export interface Seg {
   end: number;
   text: string;
 }
+export interface TtsChapter {
+  key: string;
+  lines: string[];
+  title: string;
+}
+export interface SpeakOpts {
+  title: string;
+  next?: () => Promise<TtsChapter | null>;
+  prev?: () => Promise<TtsChapter | null>;
+}
+
+interface ReaderAudioPlugin {
+  start(o: { title: string; text: string; playing: boolean }): Promise<void>;
+  update(o: { title: string; text: string; playing: boolean }): Promise<void>;
+  stop(): Promise<void>;
+  addListener(ev: 'control', fn: (d: { cmd: string }) => void): Promise<PluginListenerHandle>;
+}
+const ReaderAudio = registerPlugin<ReaderAudioPlugin>('ReaderAudio');
+
 export const ttsState = signal<'stopped' | 'playing' | 'paused'>('stopped');
 export const ttsSeg = signal<{ key: string; line: number; start: number; end: number } | null>(null);
+/** Tăng mỗi khi TTS tự chuyển chương (giao diện theo dõi để mở đúng chương). */
+export const ttsChapter = signal<{ key: string; n: number } | null>(null);
+/** Hẹn giờ: thời điểm dừng (ms) hoặc 'chapter' = dừng khi hết chương. */
+export const sleepTimer = signal<number | 'chapter' | null>(null);
 
 let segs: Seg[] = [];
 let pos = 0;
 let key = '';
 let token = 0;
-let onEnd: (() => void) | null = null;
 let lang = 'vi-VN';
+let opts: SpeakOpts = { title: '' };
+let bgOn = false;
+let listening = false;
 
 export function splitSegments(lines: string[]): Seg[] {
   const out: Seg[] = [];
@@ -41,44 +74,114 @@ export async function voices() {
   }
 }
 
+// ---------------------------------------------------------------- dịch vụ nền (Android)
+function ensureListener() {
+  if (listening || !isNative) return;
+  listening = true;
+  void ReaderAudio.addListener('control', ({ cmd }) => {
+    if (cmd === 'pause') pause();
+    else if (cmd === 'play') resume();
+    else if (cmd === 'stop') stop();
+    else if (cmd === 'next') void jump(opts.next);
+    else if (cmd === 'prev') void jump(opts.prev);
+  }).catch(() => {});
+}
+
+function bg(playing: boolean) {
+  if (!isNative) return;
+  ensureListener();
+  const o = { title: opts.title, text: settings.value.uiLang === 'en' ? 'Global Book · listening' : 'Global Book · đang nghe truyện', playing };
+  const p = bgOn ? ReaderAudio.update(o) : ReaderAudio.start(o);
+  bgOn = true;
+  void p.catch(() => {});
+}
+function bgStop() {
+  if (!isNative || !bgOn) return;
+  bgOn = false;
+  void ReaderAudio.stop().catch(() => {});
+}
+
+// ---------------------------------------------------------------- vòng đọc
+function sleepDue(): boolean {
+  const s = sleepTimer.value;
+  return typeof s === 'number' && Date.now() >= s;
+}
+
 async function loop(my: number) {
-  while (my === token && pos < segs.length) {
-    const s = segs[pos];
-    ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
-    try {
-      const st = settings.value;
-      await TextToSpeech.speak({
-        text: s.text,
-        lang,
-        rate: st.ttsRate,
-        pitch: st.ttsPitch,
-        volume: 1,
-        ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
-        category: 'playback',
-      });
-    } catch {
+  for (;;) {
+    while (my === token && pos < segs.length) {
+      if (sleepDue()) {
+        sleepTimer.value = null;
+        stop();
+        return;
+      }
+      const s = segs[pos];
+      ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
+      try {
+        const st = settings.value;
+        await TextToSpeech.speak({
+          text: s.text,
+          lang,
+          rate: st.ttsRate,
+          pitch: st.ttsPitch,
+          volume: 1,
+          ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
+          category: 'playback',
+        });
+      } catch {
+        if (my !== token) return;
+      }
       if (my !== token) return;
+      pos++;
     }
     if (my !== token) return;
-    pos++;
-  }
-  if (my === token && pos >= segs.length) {
-    ttsState.value = 'stopped';
-    ttsSeg.value = null;
-    onEnd?.();
+    // hết chương
+    if (sleepTimer.value === 'chapter') {
+      sleepTimer.value = null;
+      stop();
+      return;
+    }
+    const nx = settings.value.ttsAutoNext && opts.next ? await opts.next().catch(() => null) : null;
+    if (my !== token) return;
+    if (!nx || !nx.lines.length) {
+      stop();
+      return;
+    }
+    load(nx);
   }
 }
 
-/** Bắt đầu đọc `lines` từ dòng startLine. onFinish được gọi khi đọc hết (để tự sang chương sau). */
-export function speak(k: string, lines: string[], startLine: number, language: 'vi' | 'en', onFinish: (() => void) | null) {
+function load(ch: TtsChapter) {
+  key = ch.key;
+  segs = splitSegments(ch.lines);
+  pos = 0;
+  opts = { ...opts, title: ch.title };
+  ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
+  if (bgOn) bg(true);
+}
+
+async function jump(fn?: () => Promise<TtsChapter | null>) {
+  if (!fn) return;
+  const ch = await fn().catch(() => null);
+  if (!ch) return;
+  token++;
+  void TextToSpeech.stop().catch(() => {});
+  load(ch);
+  ttsState.value = 'playing';
+  void loop(token);
+}
+
+/** Bắt đầu đọc `lines` từ dòng startLine. opts.next cung cấp chương sau để tự đọc tiếp (kể cả khi ở nền). */
+export function speak(k: string, lines: string[], startLine: number, language: 'vi' | 'en', o: SpeakOpts) {
   token++;
   void TextToSpeech.stop().catch(() => {});
   key = k;
   lang = language === 'en' ? 'en-US' : 'vi-VN';
   segs = splitSegments(lines);
   pos = Math.max(0, segs.findIndex((s) => s.line >= startLine));
-  onEnd = onFinish;
+  opts = o;
   ttsState.value = 'playing';
+  bg(true);
   void loop(token);
 }
 
@@ -87,11 +190,13 @@ export function pause() {
   token++;
   void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'paused';
+  bg(false);
 }
 
 export function resume() {
   if (ttsState.value !== 'paused') return;
   ttsState.value = 'playing';
+  bg(true);
   void loop(++token);
 }
 
@@ -100,7 +205,12 @@ export function stop() {
   void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'stopped';
   ttsSeg.value = null;
-  onEnd = null;
+  bgStop();
+}
+
+/** Hẹn giờ tắt: số phút, 'chapter' (hết chương hiện tại) hoặc null (tắt hẹn giờ). */
+export function setSleep(v: number | 'chapter' | null) {
+  sleepTimer.value = typeof v === 'number' ? Date.now() + v * 60_000 : v;
 }
 
 export async function preview(text: string, language: 'vi' | 'en') {

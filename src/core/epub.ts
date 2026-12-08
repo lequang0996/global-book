@@ -6,6 +6,7 @@ export interface EpubBook {
   title: string;
   author: string;
   cover: string; // data URL
+  intro: string;
   chapters: { title: string; lines: string[] }[];
 }
 
@@ -63,6 +64,14 @@ export function parseEpub(data: Uint8Array): EpubBook {
   const meta = (tag: string) => opf.getElementsByTagName(tag)[0]?.textContent?.trim() || '';
   const title = meta('dc:title') || meta('title');
   const author = meta('dc:creator') || meta('creator');
+  const descRaw = meta('dc:description') || meta('description');
+  const intro = descRaw
+    ? (parser.parseFromString(`<div>${descRaw.replace(/<\/?(p|br|div)[^>]*>/gi, '\n')}</div>`, 'text/html').body.textContent || '')
+        .split(/\n+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .join('\n')
+    : '';
 
   const manifest = new Map<string, { href: string; type: string; props: string }>();
   for (const it of Array.from(opf.getElementsByTagName('item'))) {
@@ -123,5 +132,5 @@ export function parseEpub(data: Uint8Array): EpubBook {
     if (!lines.length) continue;
     chapters.push({ title: t || lines[0].slice(0, 60), lines });
   }
-  return { title, author, cover, chapters };
+  return { title, author, cover, intro, chapters };
 }

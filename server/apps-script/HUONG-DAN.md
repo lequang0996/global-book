@@ -111,9 +111,12 @@ Mỗi lần push lên `main` (hoặc chạy tay ở tab **Actions → Build Andr
    Ads: *Có quảng cáo*; Advertising ID: *Có* (quảng cáo, phân tích); Data safety khai báo theo mục 2 của chính sách
    (Device or other IDs, App interactions cho quảng cáo; nội dung chương gửi tới AI; không bán dữ liệu; mã hoá khi truyền).
    Ứng dụng có tính năng AI tạo nội dung: đã có nút báo cáo nội dung trong trình đọc.
-3. Bật GitHub Pages: repo → **Settings → Pages** → Source *Deploy from a branch* → `main` / `/docs`.
-4. Ảnh: `store/icon-512.png`, `store/feature-graphic-1024x500.png`, ảnh màn hình trong `store/phone` và `store/tablet`.
-5. AdMob: liên kết ứng dụng sau khi xuất bản, và tạo thông báo GDPR (Privacy & messaging → European regulations).
+3. **Policy → App content → Foreground service permissions**: khai báo loại *Media playback* cho tính năng
+   "Nghe truyện bằng TTS khi tắt màn hình/chuyển ứng dụng" (người dùng bấm nút loa để bắt đầu, thông báo luôn hiển thị
+   nút tạm dừng/dừng). Có thể đính kèm video quay màn hình ngắn khi Google yêu cầu.
+4. Bật GitHub Pages: repo → **Settings → Pages** → Source *Deploy from a branch* → `main` / `/docs`.
+5. Ảnh: `store/icon-512.png`, `store/feature-graphic-1024x500.png`, ảnh màn hình trong `store/phone` và `store/tablet`.
+6. AdMob: liên kết ứng dụng sau khi xuất bản, và tạo thông báo GDPR (Privacy & messaging → European regulations).
 
 ## 6. Chạy thử bản web với dữ liệu thật (chỉ khi dev)
 

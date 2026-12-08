@@ -6,7 +6,7 @@ import {
 import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading } from './text';
 import { parseEpub } from './epub';
-import { fetchBook, fetchChapter, fetchToc, bookIdFromUrl } from './sto9';
+import { fetchBook, fetchChapter, fetchToc, fetchIntro, bookIdFromUrl } from './sto9';
 import { JunkCleaner } from './postprocess';
 import { engine, toSimplified, type LineResult } from './qt/engine';
 import { dictStore } from './qt/dict';
@@ -52,6 +52,36 @@ async function viOf(text: string): Promise<string> {
   }
 }
 
+/** Mô tả truyện: tải bổ sung (truyện online cũ) và convert sang tiếng Việt khi có từ điển. */
+export async function ensureIntro(story: Story): Promise<Story> {
+  let changed = false;
+  if (story.intro === undefined && story.kind === 'web') {
+    try {
+      story.intro = await fetchIntro(story.url);
+      changed = true;
+    } catch {
+      /* thử lại lần sau */
+    }
+  }
+  if (story.lang === 'zh' && story.intro && !story.viIntro && (await dictStore.ready())) {
+    try {
+      const res = await engine.translateLines(story.intro.split(/\n+/));
+      story.viIntro = res.map((r) => r.text).join('\n');
+      changed = true;
+    } catch {
+      /* bỏ qua */
+    }
+  }
+  if (changed) {
+    const fresh = (await getStory(story.id)) || story;
+    const s = { ...fresh, intro: story.intro, viIntro: story.viIntro };
+    await putStory(s);
+    stories.value = stories.value.map((x) => (x.id === s.id ? s : x));
+    return s;
+  }
+  return story;
+}
+
 export async function fillViTitles(story: Story, chs: Chapter[]): Promise<void> {
   if (story.lang !== 'zh' || !(await dictStore.ready())) return;
   const need = chs.filter((c) => !c.viTitle && c.title);
@@ -87,7 +117,7 @@ export async function importEpub(fileName: string, buf: ArrayBuffer): Promise<St
     const h = splitter.matchHeading(c.title);
     return { num: h ? h[0] : String(i + 1), title: h ? h[1] : c.title, lines: c.lines };
   });
-  return saveImported(newStory({ name, lang, kind: 'epub', author: book.author, cover: book.cover }), items);
+  return saveImported(newStory({ name, lang, kind: 'epub', author: book.author, cover: book.cover, intro: book.intro }), items);
 }
 
 async function saveImported(story: Story, items: { num: string; title: string; lines: string[] }[]): Promise<Story> {
@@ -111,7 +141,7 @@ export async function importUrl(url: string): Promise<Story> {
   const existing = stories.value.find((s) => s.kind === 'web' && bookIdFromUrl(s.url) === bookIdFromUrl(url));
   if (existing) return existing;
   const book = await fetchBook(url);
-  const story = newStory({ name: book.title, lang: 'zh', kind: 'web', url: book.url, author: book.author, cover: book.cover });
+  const story = newStory({ name: book.title, lang: 'zh', kind: 'web', url: book.url, author: book.author, cover: book.cover, intro: book.intro });
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
   const chs = book.toc.map((t, i) => {
     const h = splitter.matchHeading(t.title);
@@ -207,10 +237,15 @@ export async function touchStory(story: Story, patch: Partial<Story>) {
   return s;
 }
 
-/** Xuất truyện ra một file TXT: mode 'edit' (bản biên tập, chương chưa biên tập dùng convert nếu fillConvert) hoặc 'convert'. */
-export async function exportStory(story: Story, mode: 'edit' | 'convert', fillConvert: boolean, onProgress?: (d: number, t: number) => void): Promise<string> {
+/** Lấy nội dung để xuất: mode 'edit' (bản biên tập; chương chưa biên tập dùng convert nếu fillConvert) hoặc 'convert'. */
+export async function collectExport(
+  story: Story,
+  mode: 'edit' | 'convert',
+  fillConvert: boolean,
+  onProgress?: (d: number, t: number) => void,
+): Promise<{ title: string; lines: string[] }[]> {
   const chs = await listChapters(story.id);
-  const parts: string[] = [];
+  const out: { title: string; lines: string[] }[] = [];
   for (let i = 0; i < chs.length; i++) {
     const ch = chs[i];
     onProgress?.(i, chs.length);
@@ -223,10 +258,10 @@ export async function exportStory(story: Story, mode: 'edit' | 'convert', fillCo
         lines = null;
       }
     }
-    if (lines && lines.length) parts.push(lines.join('\n'));
+    if (lines && lines.length) out.push({ title: lines[0] || ch.viTitle || ch.title, lines });
   }
   onProgress?.(chs.length, chs.length);
-  return parts.join('\n\n');
+  return out;
 }
 
 export { toSimplified };

@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon } from './icons';
 import { back, go, Sheet, toast, Seg, Switch, ProgressRing } from './kit';
-import { ChapterList } from './Story';
+import { ChapterList, NerSheet } from './Story';
 import { storyTitle } from './Library';
-import { getStory, listChapters, getText, putNames, deleteText, type Chapter, type Story } from '../core/db';
+import { getStory, listChapters, getText, putNames, putText, deleteText, type Chapter, type Story } from '../core/db';
 import { convertChapter, ensureSource, sourceHeading, touchStory } from '../core/library';
 import { saveEdited } from '../core/editor';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang } from '../core/settings';
-import { dictReady } from '../core/resources';
+import { dictReady, lacReady } from '../core/resources';
+import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import type { LineResult, Kind } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
@@ -38,7 +39,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<'' | 'toc' | 'display' | 'word' | 'para' | 'edit'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'para' | 'edit' | 'ner'>('');
+  const [junkMode, setJunkMode] = useState(false);
+  const [sel, setSel] = useState<{ line: number; text: string; src: string; x: number; y: number } | null>(null);
   const [word, setWord] = useState<{ line: number; tok: number } | null>(null);
   const [para, setPara] = useState<{ line: number; text: string; src: string } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -90,7 +93,62 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     void touchStory(story, { lastChapter: ch.idx });
     void autoQueue(story, ch.idx);
     bodyRef.current?.scrollTo({ top: 0 });
+    setSel(null);
+    // phân tích tên chương đang đọc + 3 chương sau (chạy nền), có tên mới -> convert lại chương hiện tại
+    if (story.lang === 'zh' && lacReady.value) {
+      const here = ch;
+      void (async () => {
+        const pos = chs.findIndex((c) => c.idx === here.idx);
+        const next = chs.slice(pos, pos + 4);
+        for (const c of next) await ensureSource(story, c).catch(() => {});
+        const n = await autoNames(story, next.map((c) => c.idx));
+        if (n && dictReady.value) {
+          const conv = await convertChapter(story, here);
+          setContent((c) => ({ ...c, convert: conv, raw: c.raw }));
+        }
+      })();
+    }
   }, [story?.id, ch?.idx]);
+
+  // TTS tự sang chương (kể cả khi ở nền) -> giao diện mở theo
+  useEffect(() => {
+    const c = tts.ttsChapter.value;
+    if (!c) return;
+    const [sid, sidx, stab] = c.key.split('|');
+    if (sid === id && Number(sidx) !== idx) {
+      if (stab) setTab(stab as Tab);
+      go({ name: 'reader', id, idx: Number(sidx) }, true);
+    }
+  }, [tts.ttsChapter.value]);
+
+  // bôi đen để xoá rác
+  useEffect(() => {
+    if (!junkMode) return;
+    const onSel = () => {
+      const s = window.getSelection();
+      const txt = s?.toString().trim() || '';
+      if (!s || !txt || !s.rangeCount) return setSel(null);
+      const range = s.getRangeAt(0);
+      const el = (range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement)?.closest('[data-line]') as HTMLElement | null;
+      if (!el || !bodyRef.current?.contains(el)) return setSel(null);
+      const li = Number(el.dataset.line);
+      const pre = document.createRange();
+      pre.selectNodeContents(el);
+      pre.setEnd(range.startContainer, range.startOffset);
+      const start = pre.toString().length;
+      const end = start + s.toString().length;
+      let src = txt;
+      const conv = tab === 'convert' ? content.convert?.[li] : undefined;
+      if (conv && conv.tokens.length) {
+        const toks = conv.tokens.filter((tk) => tk.oe > start && tk.os < end);
+        if (toks.length) src = conv.src.slice(toks[0].ss, toks[toks.length - 1].se).trim();
+      }
+      const rect = range.getBoundingClientRect();
+      setSel({ line: li, text: txt, src, x: rect.left + rect.width / 2, y: rect.top });
+    };
+    document.addEventListener('selectionchange', onSel);
+    return () => document.removeEventListener('selectionchange', onSel);
+  }, [junkMode, tab, content]);
 
   // chương hiện tại vừa biên tập/dịch xong -> tải lại
   useEffect(() => {
@@ -128,18 +186,31 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const goChapter = (d: number) => {
     const pos = chs.findIndex((c) => c.idx === idx);
     const next = chs[pos + d];
-    if (next) go({ name: 'reader', id, idx: next.idx }, true);
+    if (!next) return;
+    if (tts.ttsState.value === 'playing') {
+      tts.stop();
+      pendingAutoPlay = true;
+    }
+    go({ name: 'reader', id, idx: next.idx }, true);
+  };
+
+  /** Nội dung một chương để đọc tiếp bằng TTS (không cần giao diện). */
+  const chapterFor = async (d: number, from: number): Promise<tts.TtsChapter | null> => {
+    const pos = chs.findIndex((c) => c.idx === from);
+    const c = chs[pos + d];
+    if (!c || !story) return null;
+    const ls = await chapterLines(story, c, tab);
+    if (!ls.length) return null;
+    return { key: `${id}|${c.idx}|${tab}`, lines: ls, title: (story.lang === 'zh' ? c.viTitle || c.title : c.title) || storyTitle(story) };
   };
 
   const startTts = (fromLine: number) => {
     const ttsLang = tab === 'tr' ? 'en' : tab === 'raw' && story?.lang === 'zh' ? 'vi' : 'vi';
-    tts.speak(ttsKey, lines, fromLine, ttsLang, () => {
-      if (!settings.value.ttsAutoNext) return;
-      const pos = chs.findIndex((c) => c.idx === idx);
-      if (chs[pos + 1]) {
-        pendingAutoPlay = true;
-        goChapter(1);
-      }
+    const keyIdx = () => Number((tts.ttsSeg.value?.key || ttsKey).split('|')[1]);
+    tts.speak(ttsKey, lines, fromLine, ttsLang, {
+      title: chTitle || storyTitle(story!),
+      next: () => chapterFor(1, keyIdx()),
+      prev: () => chapterFor(-1, keyIdx()),
     });
   };
 
@@ -152,6 +223,28 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   if (!story) return <div class="reader" />;
   const title = storyTitle(story);
   const chTitle = ch ? (story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
+
+  /** Xoá đoạn bôi đen: thêm vào regex_rules (trên máy + Drive), áp dụng ngay cho chương đang đọc. */
+  const removeJunk = async (x: { line: number; text: string; src: string }) => {
+    const useSrc = tab === 'raw' || tab === 'convert';
+    const p = junkPatternFor(useSrc ? x.src : x.text);
+    await appendLocal('regex_rules.json', [p]);
+    if (remote.available()) remote.configAppend('regex_rules.json', [p]).catch(() => {});
+    window.getSelection()?.removeAllRanges();
+    setSel(null);
+    if (tab === 'edit' && content.edit && ch) {
+      const cleaned = content.edit.map((l, i) => (i === x.line ? l.split(x.text).join('').replace(/\s{2,}/g, ' ').trim() : l)).filter((l, i) => i === 0 || l);
+      const fixed = await saveEdited(story, ch, cleaned, true);
+      setContent((c) => ({ ...c, edit: fixed }));
+    } else if (tab === 'tr' && content.tr && ch) {
+      const cleaned = content.tr.map((l, i) => (i === x.line ? l.split(x.text).join('').trim() : l)).filter((l, i) => i === 0 || l);
+      await putText(story.id, ch.idx, 'tr:en', cleaned);
+      setContent((c) => ({ ...c, tr: cleaned }));
+    } else {
+      await loadChapter();
+    }
+    toast(t('junkAdded'));
+  };
 
   const requestJob = (kind: 'edit' | 'tr:en') => {
     if (!settings.value.geminiKeys.length) {
@@ -194,7 +287,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         setSheet('para');
       });
       let inner: preact.ComponentChildren = text;
-      if (conv && conv[li] && conv[li].tokens.length && !segHere) {
+      if (conv && conv[li] && conv[li].tokens.length && !segHere && !junkMode) {
         inner = renderTokens(conv[li], li);
       } else if (segHere) {
         inner = (
@@ -206,11 +299,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         );
       }
       return isHead ? (
-        <h2 key={li} {...press}>
+        <h2 key={li} data-line={li} {...(junkMode ? {} : press)}>
           {inner}
         </h2>
       ) : (
-        <p key={li} {...press} onDblClick={() => startTts(li)}>
+        <p key={li} data-line={li} {...(junkMode ? {} : press)} onDblClick={() => !junkMode && startTts(li)}>
           {inner}
         </p>
       );
@@ -265,13 +358,39 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             {queue.value.length ? `+${queue.value.length}` : ''}
           </span>
         )}
+        {story.lang === 'zh' && (
+          <button class="icon-btn plain" onClick={() => setSheet('ner')} aria-label={t('nerChapter')} title={t('nerChapter')}>
+            <Icon name="userSearch" />
+          </button>
+        )}
+        <button
+          class={`icon-btn plain ${junkMode ? 'on' : ''}`}
+          onClick={() => {
+            const on = !junkMode;
+            setJunkMode(on);
+            setSel(null);
+            if (on) toast(t('junkModeHint'));
+          }}
+          aria-label={t('junkMode')}
+          title={t('junkMode')}
+        >
+          <Icon name="eraser" />
+        </button>
         <button class="icon-btn plain" onClick={() => setSheet('toc')} aria-label={t('chapterList')}>
           <Icon name="list" />
         </button>
-        <button class="icon-btn plain" onClick={() => setSheet('display')} aria-label={t('readerSettings')}>
-          <Icon name="type" />
+        <button class="icon-btn plain" onClick={() => setSheet('config')} aria-label={t('readerSettings')} title={t('readerSettings')}>
+          <Icon name="settings" />
         </button>
       </div>
+      {junkMode && (
+        <div class="junk-bar">
+          <Icon name="eraser" size={16} /> <span class="grow">{t('junkModeHint')}</span>
+          <button class="btn btn-sm btn-ghost" onClick={() => (setJunkMode(false), setSel(null))}>
+            {t('done')}
+          </button>
+        </div>
+      )}
       <div class="reader-tabs">
         <Seg value={tab} onChange={(v) => (tts.stop(), setTab(v))} options={tabs.map((x) => ({ v: x.v, label: x.label }))} />
       </div>
@@ -342,7 +461,28 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           />
         </Sheet>
       )}
-      {sheet === 'display' && <DisplaySheet onClose={() => setSheet('')} />}
+      {sheet === 'config' && <ConfigSheet onClose={() => setSheet('')} ttsLang={tab === 'tr' ? 'en' : 'vi'} />}
+      {sheet === 'ner' && ch && (
+        <NerSheet
+          story={story}
+          initialRange={String(chs.findIndex((c) => c.idx === idx) + 1)}
+          autoRun
+          onClose={() => setSheet('')}
+          onSaved={async () => {
+            if (dictReady.value) {
+              const conv = await convertChapter(story, ch);
+              setContent((c) => ({ ...c, convert: conv }));
+            }
+          }}
+        />
+      )}
+      {sel && junkMode && (
+        <div class="sel-pop" style={{ left: `${Math.max(90, Math.min(window.innerWidth - 90, sel.x))}px`, top: `${Math.max(70, sel.y - 52)}px` }}>
+          <button class="btn btn-sm btn-danger" onMouseDown={(e) => e.preventDefault()} onClick={() => void removeJunk(sel)}>
+            <Icon name="eraser" size={16} /> {t('removeJunk')}
+          </button>
+        </div>
+      )}
       {sheet === 'word' && word && content.convert && (
         <WordSheet
           story={story}
@@ -413,43 +553,137 @@ function reportContent(story: Story, ch?: Chapter) {
   window.open(`mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`, '_system');
 }
 
-function DisplaySheet({ onClose }: { onClose: () => void }) {
+/** Nội dung một chương theo tab đang đọc (dùng cho TTS đọc tiếp, không cần giao diện). */
+async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[]> {
+  if (tab === 'tr') return (await getText(story.id, c.idx, 'tr:en')) || (await getText(story.id, c.idx, 'edit')) || [];
+  if (tab === 'raw') return [sourceHeading(story, c), ...(await ensureSource(story, c))];
+  if (tab === 'edit') {
+    const e = await getText(story.id, c.idx, 'edit');
+    if (e && e.length) return e;
+  }
+  if (story.lang === 'zh' && !dictReady.value) return [];
+  return (await convertChapter(story, c)).map((r) => r.text);
+}
+
+const SLEEP_OPTS = [15, 30, 45, 60, 90, 120];
+
+/** Cấu hình màn đọc: Hiển thị (chữ, giãn dòng, phông, chế độ) · Giọng đọc · Hẹn giờ tắt. */
+function ConfigSheet({ onClose, ttsLang }: { onClose: () => void; ttsLang: 'vi' | 'en' }) {
   const s = settings.value;
+  const [pane, setPane] = useState<'display' | 'voice' | 'timer'>('display');
+  const [vlist, setVlist] = useState<{ name: string; lang: string; i: number }[]>([]);
+  const [, setNow] = useState(Date.now());
+  useEffect(() => {
+    void tts.voices().then((vs) => setVlist(vs.map((v, i) => ({ name: v.name, lang: v.lang, i })).filter((v) => v.lang.toLowerCase().startsWith(ttsLang))));
+  }, [ttsLang]);
+  useEffect(() => {
+    const h = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(h);
+  }, []);
+  const timer = tts.sleepTimer.value;
+  const left = typeof timer === 'number' ? Math.max(0, Math.ceil((timer - Date.now()) / 60000)) : 0;
   return (
     <Sheet onClose={onClose} title={t('readerSettings')}>
-      <div class="stack" style={{ gap: 18 }}>
-        <div class="field">
-          <label>
-            {t('fontSize')} · {s.fontSize}px
-          </label>
-          <input type="range" min={14} max={30} value={s.fontSize} onInput={(e) => patchSettings({ fontSize: +(e.target as HTMLInputElement).value })} />
-        </div>
-        <div class="field">
-          <label>
-            {t('lineHeight')} · {s.lineHeight.toFixed(2)}
-          </label>
-          <input type="range" min={1.3} max={2.4} step={0.05} value={s.lineHeight} onInput={(e) => patchSettings({ lineHeight: +(e.target as HTMLInputElement).value })} />
-        </div>
-        <div class="field">
-          <label>{t('fontFamily')}</label>
-          <Seg value={s.fontFamily} onChange={(v) => patchSettings({ fontFamily: v })} options={[{ v: 'serif', label: t('fontSerif') }, { v: 'sans', label: t('fontSans') }]} />
-        </div>
-        <div class="field">
-          <label>{t('theme')}</label>
-          <Seg
-            value={s.theme}
-            onChange={(v) => patchSettings({ theme: v })}
-            options={[
-              { v: 'light', label: <><Icon name="sun" size={16} /> {t('themeLight')}</> },
-              { v: 'dark', label: <><Icon name="moon" size={16} /> {t('themeDark')}</> },
-            ]}
-          />
-        </div>
-        <div class="row">
-          <span class="grow">{t('paper')}</span>
-          <Switch on={s.paper} onChange={(v) => patchSettings({ paper: v })} />
-        </div>
+      <div style={{ marginBottom: 16 }}>
+        <Seg
+          value={pane}
+          onChange={setPane}
+          options={[
+            { v: 'display', label: <><Icon name="type" size={16} /> {t('cfgDisplay')}</> },
+            { v: 'voice', label: <><Icon name="speaker" size={16} /> {t('cfgVoice')}</> },
+            { v: 'timer', label: <><Icon name="timer" size={16} /> {t('cfgTimer')}</> },
+          ]}
+        />
       </div>
+      {pane === 'display' && (
+        <div class="stack" style={{ gap: 18 }}>
+          <div class="field">
+            <label>
+              {t('fontSize')} · {s.fontSize}px
+            </label>
+            <input type="range" min={14} max={30} value={s.fontSize} onInput={(e) => patchSettings({ fontSize: +(e.target as HTMLInputElement).value })} />
+          </div>
+          <div class="field">
+            <label>
+              {t('lineHeight')} · {s.lineHeight.toFixed(2)}
+            </label>
+            <input type="range" min={1.3} max={2.4} step={0.05} value={s.lineHeight} onInput={(e) => patchSettings({ lineHeight: +(e.target as HTMLInputElement).value })} />
+          </div>
+          <div class="field">
+            <label>{t('fontFamily')}</label>
+            <Seg value={s.fontFamily} onChange={(v) => patchSettings({ fontFamily: v })} options={[{ v: 'serif', label: t('fontSerif') }, { v: 'sans', label: t('fontSans') }]} />
+          </div>
+          <div class="field">
+            <label>{t('theme')}</label>
+            <Seg
+              value={s.theme}
+              onChange={(v) => patchSettings({ theme: v })}
+              options={[
+                { v: 'light', label: <><Icon name="sun" size={16} /> {t('themeLight')}</> },
+                { v: 'dark', label: <><Icon name="moon" size={16} /> {t('themeDark')}</> },
+              ]}
+            />
+          </div>
+          <div class="row">
+            <span class="grow">{t('paper')}</span>
+            <Switch on={s.paper} onChange={(v) => patchSettings({ paper: v })} />
+          </div>
+        </div>
+      )}
+      {pane === 'voice' && (
+        <div class="stack" style={{ gap: 18 }}>
+          <div class="field">
+            <label>{t('ttsVoice')}</label>
+            <select class="select" value={String(s.ttsVoice)} onChange={(e) => patchSettings({ ttsVoice: +(e.target as HTMLSelectElement).value })}>
+              <option value="-1">{t('ttsVoiceDefault')}</option>
+              {vlist.map((v) => (
+                <option key={v.i} value={v.i}>
+                  {v.name} ({v.lang})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div class="field">
+            <label>
+              {t('ttsRate')} · {s.ttsRate.toFixed(1)}×
+            </label>
+            <input type="range" min={0.5} max={8} step={0.1} value={s.ttsRate} onInput={(e) => patchSettings({ ttsRate: +(e.target as HTMLInputElement).value })} />
+          </div>
+          <div class="field">
+            <label>
+              {t('ttsPitch')} · {s.ttsPitch.toFixed(1)}
+            </label>
+            <input type="range" min={0.5} max={2} step={0.1} value={s.ttsPitch} onInput={(e) => patchSettings({ ttsPitch: +(e.target as HTMLInputElement).value })} />
+          </div>
+          <div class="row">
+            <span class="grow">{t('ttsAutoNext')}</span>
+            <Switch on={s.ttsAutoNext} onChange={(v) => patchSettings({ ttsAutoNext: v })} />
+          </div>
+          <span class="tiny faint">{t('ttsBackgroundHint')}</span>
+        </div>
+      )}
+      {pane === 'timer' && (
+        <div class="stack" style={{ gap: 14 }}>
+          <div class="small muted">
+            {timer === 'chapter' ? t('sleepEndChapterOn') : typeof timer === 'number' ? t('sleepLeft', { m: left }) : t('sleepOff')}
+          </div>
+          <div class="chips">
+            {SLEEP_OPTS.map((m) => (
+              <button key={m} class={`chip-btn ${typeof timer === 'number' && left > 0 && Math.abs(left - m) < 1 ? 'on' : ''}`} onClick={() => tts.setSleep(m)}>
+                {t('minutes', { m })}
+              </button>
+            ))}
+            <button class={`chip-btn ${timer === 'chapter' ? 'on' : ''}`} onClick={() => tts.setSleep('chapter')}>
+              {t('sleepEndChapter')}
+            </button>
+          </div>
+          {timer !== null && (
+            <button class="btn btn-ghost" onClick={() => tts.setSleep(null)}>
+              {t('sleepCancel')}
+            </button>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

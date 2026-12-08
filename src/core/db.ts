@@ -12,6 +12,8 @@ export interface Story {
   url: string;
   author: string;
   cover: string; // data URL hoặc http URL
+  intro?: string; // mô tả nội dung (nguyên văn)
+  viIntro?: string; // mô tả đã convert sang tiếng Việt (truyện Trung)
   createdAt: number;
   updatedAt: number;
   lastChapter: number;
