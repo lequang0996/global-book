@@ -204,6 +204,9 @@ export function checkHeading(edited: string[], convertHead: string, ch: Chapter)
   if (!h) out.unshift(convertHead); // mất tiêu đề
   else if (String(h.num) === String(chapterNumberInt(ch.number) ?? ch.number)) out[0] = normalizeHeading(out[0]);
   else out[0] = convertHead; // sai số chương
+  // nguồn lặp lại tiêu đề ở đầu nội dung ("Chương 539" rồi "Chương thứ 539"): bỏ dòng lặp
+  const h2 = out.length > 1 ? parseHeading(out[1]) : null;
+  if (h2 && String(h2.num) === String(parseHeading(out[0])?.num) && (!h2.title || out[0].endsWith(h2.title))) out.splice(1, 1);
   return out;
 }
 
