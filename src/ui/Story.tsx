@@ -13,7 +13,7 @@ import { enqueue, doneTick } from '../core/queue';
 import { readingLang, isPro, isPremium } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockPro, unlockFeature } from './Unlock';
-import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, isQueued, DL_UNLOCK_COST, DL_CHAPTER_COST } from '../core/download';
+import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, DL_UNLOCK_COST } from '../core/download';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -188,21 +188,6 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   const dl = async (list: Chapter[]) => {
     if (await ensureAccess()) downloadChapters(story, list);
   };
-  // tải lẻ 1 chương: gói Plus/Pro hoặc truyện đã mở khoá -> miễn phí; gói miễn phí -> 1 linh thạch / chương
-  const dlOne = async (c: Chapter) => {
-    if (canDownload(story)) return downloadChapters(story, [c]);
-    if (isQueued(story.id, c.idx)) return;
-    const name = zh ? c.viTitle || c.title : c.title;
-    const ok = await unlockFeature(name || t('dlOne'), {
-      plan: 'plus',
-      sub: t('dlOneSub', { n: DL_CHAPTER_COST }),
-      cost: DL_CHAPTER_COST,
-      stoneLabel: t('dlOneStones', { n: DL_CHAPTER_COST }),
-    });
-    if (!ok) return;
-    if (canDownload(story)) downloadChapters(story, [c]);
-    else downloadChapters(story, [c], DL_CHAPTER_COST);
-  };
   const sp = dlSpeed();
   return (
     <div class="chl">
@@ -280,22 +265,6 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
                   {zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
-                {web && !isDownloaded(c) && !c.edited && (
-                  <button
-                    class="chx-dl"
-                    onClick={(e) => (e.stopPropagation(), void dlOne(c))}
-                    aria-label={t('dlOne')}
-                    title={t('dlOne')}
-                  >
-                    {isQueued(story.id, c.idx) ? <span class="spinner sm" /> : <Icon name="download" size={16} />}
-                    {!canDownload(story) && !isQueued(story.id, c.idx) && (
-                      <span class="chx-cost">
-                        <Icon name="gem" size={10} />
-                        {DL_CHAPTER_COST}
-                      </span>
-                    )}
-                  </button>
-                )}
                 <span class={`dot ${c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`} title={c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')} />
               </div>
             );

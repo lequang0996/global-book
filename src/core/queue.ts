@@ -11,6 +11,8 @@ import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
 import { autoNames } from './ner/analyze';
+import { canDownload, downloadChapters, isDownloaded, isQueued, DL_CHAPTER_COST } from './download';
+import { spendStones } from './stones';
 
 export interface Job {
   storyId: string;
@@ -140,15 +142,26 @@ export async function autoQueue(story: Story, idx: number) {
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
-  // chương đang mở + các chương sau ĐÃ TẢI về máy (không tự lấy/biên tập chương chưa mở khoá)
-  const ahead = (c: (typeof chs)[number]) => c.idx === idx || c.hasSource;
-  const targets = (mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3)).filter(ahead);
+  const targets = mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3);
+  let broke = false;
   const jobs: Job[] = [];
   for (const c of targets) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
     if (kind === 'edit' && c.edited) continue;
     const job: Job = { storyId: story.id, idx: c.idx, kind };
     if (failedToday(job)) continue;
+    // chương sau chưa tải (gói miễn phí, truyện chưa mở khoá): tự tải + biên tập, trừ 1 linh thạch/chương
+    // (hoàn lại nếu tải lỗi); hết linh thạch -> không tự biên tập các chương chưa mở khoá nữa
+    if (c.idx !== idx && story.kind === 'web' && !isDownloaded(c) && !canDownload(story)) {
+      if (broke) continue;
+      if (!isQueued(story.id, c.idx)) {
+        if (!spendStones(DL_CHAPTER_COST)) {
+          broke = true;
+          continue;
+        }
+        downloadChapters(story, [c], DL_CHAPTER_COST);
+      }
+    }
     jobs.push(job);
   }
   enqueue(jobs);

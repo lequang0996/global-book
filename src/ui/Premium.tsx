@@ -83,7 +83,6 @@ export function PremiumPage() {
             </div>
             <ul class="perks">
               <Perk icon="check" text={t('proF1')} />
-              <Perk icon="gauge" text={t('proF4')} />
               <Perk icon="book" text={t('proF2')} />
               <Perk icon="download" text={t('proF3')} />
             </ul>

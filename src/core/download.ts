@@ -6,7 +6,7 @@
 import { signal } from '@preact/signals';
 import { getStory, putStory, type Chapter, type Story } from './db';
 import { ensureSource } from './library';
-import { isPremium, isPro, settings, patchSettings } from './settings';
+import { isPremium, settings, patchSettings } from './settings';
 
 export interface DlJob {
   total: number;
@@ -28,7 +28,7 @@ export const DL_UNLOCK_COST = 500;
 export const DL_CHAPTER_COST = 1;
 const paid = new Map<string, number>(); // `${storyId}|${idx}` -> số linh thạch đã trả
 export const canDownload = (story: Story) => isPremium() || !!story.dlUnlocked;
-export const dlSpeed = () => (isPro() ? { threads: 2, delay: 500 } : { threads: 1, delay: 1000 });
+export const dlSpeed = () => ({ threads: 1, delay: 1000 }); // Plus và Pro: 1 chương / giây
 
 export async function markUnlocked(story: Story) {
   const s = (await getStory(story.id)) || story;
