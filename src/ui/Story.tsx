@@ -10,6 +10,7 @@ import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, t
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick } from '../core/queue';
+import { formatHeading } from '../core/text';
 import { readingLang, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
@@ -230,7 +231,8 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
           {shown.map(({ c, i }) => {
             // mục không phải chương (lời tựa…) mang cùng số với chương sau -> không hiện số
             const num = c.number && chapters[i + 1]?.number !== c.number ? c.number : '';
-            const title = zh ? c.viTitle || c.title : c.title || `#${c.idx + 1}`;
+            // chương không có tên (nguồn chỉ ghi số chương): hiện "Chương N"
+            const title = (zh ? c.viTitle || c.title : c.title) || (c.number ? formatHeading(c.number, '') : `#${c.idx + 1}`);
             return (
               <div role="button" tabIndex={0} key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
                 <span class="chx-n">{num || <Icon name="book" size={14} />}</span>

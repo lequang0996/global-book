@@ -68,6 +68,45 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
   return fixed;
 }
 
+/**
+ * Đẩy lên Drive các chương đã biên tập trên máy mà Drive chưa có (lần tải lên trước bị lỗi, biên tập từ bản cũ,
+ * khôi phục từ bản sao lưu…). Mỗi truyện một lần mỗi phiên mở app; không gọi Gemini.
+ */
+const synced = new Set<string>();
+const numKey = (n: string) => String(n).trim().replace(/^0+(?=\d)/, '');
+export async function syncUploads(story: Story, chapters: Chapter[], log: Log = () => {}): Promise<number> {
+  if (synced.has(story.id) || !remote.available()) return 0;
+  synced.add(story.id);
+  const local = chapters.filter((c) => c.edited && driveNo(c));
+  if (!local.length) return 0;
+  let onDrive: Set<string>;
+  try {
+    const r = await remote.findStory(storyFolder(story), storyKey(story));
+    onDrive = new Set(
+      r.chapters.map((n) => n.match(/^ch(?:ư|u)(?:ơ|o)ng\s*0*(\d+(?:\.\d+)?)/i)?.[1]).filter((x): x is string => !!x).map(numKey),
+    );
+  } catch {
+    synced.delete(story.id); // lần sau thử lại
+    return 0;
+  }
+  let n = 0;
+  for (const ch of local) {
+    if (onDrive.has(numKey(driveNo(ch)))) continue;
+    const lines = await getText(story.id, ch.idx, 'edit');
+    if (!lines?.length) continue;
+    try {
+      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, lines.join('\n'));
+      log(`☁ ↑ ${r.name}`);
+      n++;
+    } catch (e) {
+      log(`Drive ↑: ${(e as Error).message}`);
+      synced.delete(story.id);
+      break;
+    }
+  }
+  return n;
+}
+
 /** Biên tập một chương (đủ quy trình). */
 export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken, log: Log, onProgress?: (p: number) => void, force = false): Promise<string[]> {
   if (!force) {

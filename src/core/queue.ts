@@ -5,7 +5,7 @@ import { t } from '../i18n';
  */
 import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
-import { editChapter, translateChapter, findEdited } from './editor';
+import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
 import { settings, readingLang } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
@@ -154,6 +154,7 @@ export async function autoQueue(story: Story, idx: number) {
   if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
+  if (readingLang() !== 'en') void syncUploads(story, chs, log); // chương đã biên tập trên máy mà Drive chưa có
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
   const at = Math.max(0, chs.findIndex((c) => c.idx === idx));
   const ordered = [...chs.slice(at), ...chs.slice(0, at)];
