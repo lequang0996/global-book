@@ -29,7 +29,7 @@ function heading(story: Story, ch: Chapter): string {
 export async function findEdited(story: Story, ch: Chapter, log: Log = () => {}): Promise<string[] | null> {
   const local = await getText(story.id, ch.idx, 'edit');
   if (local && local.length) return local;
-  if (!remote.available() || !driveNo(ch)) return null;
+  if (!remote.available() || !driveNo(ch) || !syncsDrive(story)) return null;
   try {
     const r = await remote.getChapter(folderOf(story), storyKey(story), driveNo(ch), sourceOf(story));
     if (r && r.text.trim()) {
@@ -54,6 +54,12 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
   }
   return null;
 }
+
+/**
+ * Chỉ truyện đọc online (có nguồn) mới đồng bộ bản biên tập với Drive. Truyện nhập từ file EPUB/TXT: biên tập (gói Pro)
+ * chỉ lưu trên máy người đó, không đẩy lên, không lấy về.
+ */
+export const syncsDrive = (story: Story) => story.kind === 'web';
 
 /** Nguồn của truyện online (id của trang: sto9, 69shuba…); truyện nhập từ file: rỗng. */
 function sourceOf(story: Story): string {
@@ -93,7 +99,7 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
     await putChapters([ch]);
     await touchStory(story, { editedCount: (story.editedCount || 0) + 1 });
   }
-  if (upload && remote.available() && driveNo(ch) && !mismatch.has(`${story.id}|${ch.idx}`)) {
+  if (upload && remote.available() && driveNo(ch) && syncsDrive(story) && !mismatch.has(`${story.id}|${ch.idx}`)) {
     try {
       const sig = await localSig(story, ch);
       const r = await remote.putChapter(folderOf(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'), sig, sourceOf(story));
@@ -112,7 +118,7 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
 const synced = new Set<string>();
 const numKey = (n: string) => String(n).trim().replace(/^0+(?=\d)/, '');
 export async function syncUploads(story: Story, chapters: Chapter[], log: Log = () => {}): Promise<number> {
-  if (synced.has(story.id) || !remote.available()) return 0;
+  if (synced.has(story.id) || !remote.available() || !syncsDrive(story)) return 0;
   synced.add(story.id);
   const local = chapters.filter((c) => c.edited && driveNo(c));
   if (!local.length) return 0;

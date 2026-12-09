@@ -295,6 +295,7 @@ export const en: Record<keyof typeof vi, string> = {
   onlineVerifyLater: 'The site is asking for verification; background downloads are paused. Open a chapter to verify and the app continues.',
   rdNeedVerify: 'The source site is asking for verification, so this chapter could not be loaded.',
   rdVerify: 'Verify',
+  fileEditPro: 'Editing imported stories needs the Pro plan (the edited version stays on your device).',
   rdFind: 'Find in chapter',
   rdFindPh: 'Find text in this chapter…',
   findNone: 'Not found',

@@ -9,7 +9,7 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
-import { enqueue, doneTick } from '../core/queue';
+import { enqueue, doneTick, canEditStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { readingLang, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
@@ -71,6 +71,7 @@ export function StoryPage({ id }: { id: string }) {
     setSheet('ner');
   };
   const onEditAll = async () => {
+    if (!canEditStory(story)) return (toast(t('fileEditPro')), go({ name: 'premium' })); // truyện nhập từ file: gói Pro
     if (!settings.value.geminiKeys.some((k) => k.trim())) return go({ name: 'settings', focus: 'gemini' });
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;

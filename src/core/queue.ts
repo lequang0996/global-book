@@ -7,7 +7,7 @@ import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
 import { ChallengeError } from './web/webpage';
 import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
-import { settings, readingLang } from './settings';
+import { settings, readingLang, isPro } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
@@ -152,12 +152,16 @@ async function work() {
   }
 }
 
+/** Truyện nhập từ file EPUB/TXT: biên tập cần gói Pro (bản biên tập chỉ lưu trên máy, không lên Drive). */
+export const canEditStory = (story: Story) => story.kind === 'web' || isPro();
+
 /**
  * Tự biên tập nền sau khi mở chương idx: cả truyện, bắt đầu từ chương đang đọc (rồi các chương trước đó).
  * Mỗi chương: có bản trên Drive thì lấy về, chưa có thì biên tập rồi tải lên (editChapter).
  * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ).
  */
 export async function autoQueue(story: Story, idx: number) {
+  if (!canEditStory(story)) return; // truyện nhập từ file: chỉ gói Pro được biên tập
   if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);

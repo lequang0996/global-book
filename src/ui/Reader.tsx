@@ -8,7 +8,7 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
-import { autoQueue, enqueue, active, doneJob, queue, lastError } from '../core/queue';
+import { autoQueue, enqueue, active, doneJob, queue, lastError, canEditStory } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady, resStatus } from '../core/resources';
@@ -34,7 +34,12 @@ interface Content {
 let pendingAutoPlay = false;
 
 const hasGeminiKey = () => settings.value.geminiKeys.some((k) => k.trim());
-const gateTab = (v: Tab): Tab => ((v === 'edit' || v === 'tr') && !hasGeminiKey() ? 'convert' : v);
+/** Tab Biên tập / Bản dịch: cần API key; truyện nhập từ file còn cần gói Pro. */
+let gateStory: Story | null = null;
+const gateWhy = (v: Tab): '' | 'key' | 'pro' =>
+  v !== 'edit' && v !== 'tr' ? '' : gateStory && !canEditStory(gateStory) ? 'pro' : !hasGeminiKey() ? 'key' : '';
+const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
+const gateGo = (v: Tab) => (gateWhy(v) === 'pro' ? (toast(t('fileEditPro')), go({ name: 'premium' })) : go({ name: 'settings', focus: 'gemini' }));
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
   const [story, setStory] = useState<Story | null>(null);
@@ -81,6 +86,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     (async () => {
       const st = await getStory(id);
       if (!st || !alive) return;
+      gateStory = st;
       setStory(st);
       setChs(await listChapters(id));
     })();
@@ -352,7 +358,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   };
 
   const requestJob = (kind: 'edit' | 'tr:en', force = false) => {
-    if (!hasGeminiKey()) return go({ name: 'settings', focus: 'gemini' });
+    if (gateWhy(kind === 'edit' ? 'edit' : 'tr')) return gateGo(kind === 'edit' ? 'edit' : 'tr');
     lastError.value = '';
     enqueue([{ storyId: id, idx, kind, ...(force ? { force } : {}) }], true);
     if (force) toast(t('reEditStarted'));
@@ -578,7 +584,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                       onClick={() => {
                         setTabMenu(false);
                         // chưa có API key: không vào được tab Biên tập / Bản dịch, chuyển thẳng đến chỗ nhập key
-                        if (gateTab(x.v) !== x.v) return go({ name: 'settings', focus: 'gemini' });
+                        if (gateTab(x.v) !== x.v) return gateGo(x.v);
                         tts.stop();
                         setTab(x.v);
                       }}

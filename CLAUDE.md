@@ -26,7 +26,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
   Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated, lưu thành MỘT file EPUB mỗi truyện nằm thẳng trong Translated
   (`Tên Trung - Tên Việt - <nguồn>.epub`, vd. `… - sto9.epub`, `… - 69shuba.epub`: mỗi nguồn một file, máy đọc nguồn nào lấy file nguồn đó;
-  truyện nhập từ file không ghi nguồn; file cũ không ghi nguồn được nguồn ghi đầu tiên nhận và đổi tên; không có thư mục riêng; Apps Script thêm/ghi đè chương, thư mục riêng kiểu cũ tự gộp vào rồi bỏ;
+  truyện nhập từ file EPUB/TXT không đồng bộ Drive (`syncsDrive`): biên tập cần gói Pro (`canEditStory`), bản biên tập chỉ lưu trên máy; file cũ không ghi nguồn được nguồn ghi đầu tiên nhận và đổi tên; không có thư mục riêng; Apps Script thêm/ghi đè chương, thư mục riêng kiểu cũ tự gộp vào rồi bỏ;
   dev dùng chung mã qua `scripts/gas-epub.mjs`, bản web dev chỉ ghi vào `.devdrive/` trên máy, không ghi lên Drive thật). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này" (Gemini, ghi đè lên Drive).
   Mỗi chương tải lên kèm dấu vân tay nguyên văn (`src/core/srcsig.ts`, lưu trong `gb.json` của EPUB, không hiện ở tiêu đề/nội dung);
   máy lấy về chỉ dùng khi nguyên văn của mình giống ≥ 70% (cùng truyện ở nguồn khác có thể lệch chương), không thì biên tập riêng, không ghi đè Drive.

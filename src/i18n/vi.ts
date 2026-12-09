@@ -307,6 +307,7 @@ export const vi = {
   onlineVerifyLater: 'Trang đang yêu cầu xác minh; việc tải nền tạm dừng. Mở một chương để xác minh rồi app tự chạy tiếp.',
   rdNeedVerify: 'Trang nguồn đang yêu cầu xác minh nên chưa tải được chương này.',
   rdVerify: 'Xác minh',
+  fileEditPro: 'Biên tập truyện nhập từ file cần gói Pro (bản biên tập chỉ lưu trên máy bạn).',
   rdFind: 'Tìm trong chương',
   rdFindPh: 'Tìm chữ trong chương…',
   findNone: 'Không thấy',
