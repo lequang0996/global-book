@@ -13,14 +13,20 @@ import { HttpError, httpText } from './http';
 import { sleep } from './platform';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const SAFETY = ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(
-  (category) => ({ category, threshold: 'BLOCK_ONLY_HIGH' }),
-);
+// truyện (đánh nhau, chết chóc, tu tiên…) hay bị bộ lọc an toàn chặn nhầm khi chỉ biên tập câu chữ -> tắt bộ lọc có thể chỉnh
+const SAFETY = [
+  'HARM_CATEGORY_HARASSMENT',
+  'HARM_CATEGORY_HATE_SPEECH',
+  'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+  'HARM_CATEGORY_DANGEROUS_CONTENT',
+  'HARM_CATEGORY_CIVIC_INTEGRITY',
+].map((category) => ({ category, threshold: 'OFF' }));
+const SAFETY_REASONS = new Set(['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY', 'OTHER']);
 
 export class GeminiError extends Error {
   /** quota: chặn cặp model|key trong bao lâu (ms); busy: model đang quá tải. */
   blockMs?: number;
-  constructor(message: string, public code: 'quota' | 'key' | 'model' | 'busy' | 'other' | 'cancel' | 'nokey' | 'validate' = 'other') {
+  constructor(message: string, public code: 'quota' | 'key' | 'model' | 'busy' | 'safety' | 'other' | 'cancel' | 'nokey' | 'validate' = 'other') {
     super(message);
   }
 }
@@ -104,11 +110,12 @@ async function callOnce(model: string, keys: string[], keyIdx: number, system: s
     }
     data = JSON.parse(raw);
   }
-  if (data?.promptFeedback?.blockReason) throw new GeminiError(`Blocked: ${data.promptFeedback.blockReason}`);
+  if (data?.promptFeedback?.blockReason) throw new GeminiError(`Blocked: ${data.promptFeedback.blockReason}`, 'safety');
   const c0 = data?.candidates?.[0];
   if (!c0) throw new GeminiError('Empty response');
   const out = ((c0.content?.parts || []) as any[]).filter((p) => !p.thought).map((p) => p.text || '').join('');
-  if (!out.trim()) throw new GeminiError(`Empty (finishReason=${c0.finishReason})`);
+  if (!out.trim())
+    throw new GeminiError(`Empty (finishReason=${c0.finishReason})`, SAFETY_REASONS.has(c0.finishReason) ? 'safety' : 'other');
   if (c0.finishReason === 'MAX_TOKENS') throw new GeminiError('MAX_TOKENS');
   return out;
 }
@@ -155,9 +162,11 @@ export async function generate(
   }
   const budget = opts.retry || newRetryBudget();
   let lastErr: GeminiError | null = null;
+  const refused = new Set<string>(); // model từ chối nội dung này (bộ lọc an toàn): không thử lại model đó
   // mọi cặp model|key đang bị chặn tạm (giới hạn theo phút, model quá tải): chờ rồi thử lại, tối đa 3 vòng
   for (let round = 0; round < 3; round++) {
   for (const model of MODEL_ORDER) {
+    if (refused.has(model)) continue;
     let tried = 0; // số key đã thử với model này (không tính lần thử lại)
     while (tried < keys.length) {
       if (opts.cancel?.cancelled) throw new GeminiError('cancelled', 'cancel');
@@ -199,6 +208,13 @@ export async function generate(
           opts.log?.(`[${model}] không dùng được → model tiếp theo`);
           break;
         }
+        if (ge.code === 'safety') {
+          // model này từ chối nội dung chương: sang model khác, không tốn lượt thử lại
+          refused.add(model);
+          opts.log?.(`[${model}] bộ lọc an toàn từ chối → model tiếp theo`);
+          if (MODEL_ORDER.every((m) => refused.has(m))) throw ge;
+          break;
+        }
         if (budget.used >= RETRY_DELAYS.length) throw ge;
         const d = RETRY_DELAYS[budget.used++];
         opts.log?.(`[${model}] ${ge.message} — thử lại ${budget.used}/${RETRY_DELAYS.length} sau ${d / 1000}s`);
@@ -210,12 +226,13 @@ export async function generate(
     // cặp sớm nhất được mở lại trong vòng 2 phút -> chờ rồi thử lại; không thì báo hết hạn mức
     const now = Date.now();
     let soonest = Infinity;
-    for (const model of MODEL_ORDER)
+    for (const model of MODEL_ORDER.filter((m) => !refused.has(m)))
       for (let i = 0; i < keys.length; i++) if (!deadKeys.has(i)) soonest = Math.min(soonest, Math.max(now, blocked.get(`${model}|${i}`) || 0));
-    if (soonest - now > 120_000) break;
+    if (soonest - now > 120_000 || MODEL_ORDER.every((m) => refused.has(m))) break;
     opts.log?.(`chờ ${Math.ceil((soonest - now) / 1000)}s rồi thử lại`);
     await waitCancellable(soonest - now, opts.cancel);
   }
+  if (refused.size && lastErr?.code !== 'quota' && lastErr?.code !== 'key') lastErr = new GeminiError('safety', 'safety');
   throw lastErr && !['model', 'busy'].includes(lastErr.code) ? lastErr : new GeminiError('All keys/models exhausted', 'quota');
 }
 

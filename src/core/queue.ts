@@ -138,7 +138,7 @@ async function work() {
         queue.value = queue.value.filter((q) => q.storyId !== job.storyId || q.force);
         continue;
       }
-      lastError.value = code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : msg;
+      lastError.value = code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'safety' ? t('geminiSafety') : msg;
       log(`✗ ${msg}`);
       // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
       if (!['quota', 'nokey', 'key'].includes(code)) markFailed(job);

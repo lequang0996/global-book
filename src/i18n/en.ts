@@ -290,6 +290,7 @@ export const en: Record<keyof typeof vi, string> = {
   exportLimit: 'You have used all {n} exports for this month.',
   exportSub: 'Use {n} diamonds for one export ({left}/{max} left this month). Plus: 5, Pro: 30 exports a month.',
   nerAllNote: 'Name analysis only uses chapters downloaded to this device. The app is now downloading the remaining {n} chapters (1 per second, free); failed chapters are retried once, then skipped. When it finishes, tap Analyze names again to cover the whole story.',
+  geminiSafety: 'Gemini refused to edit this chapter (Google content filter) on every model. You can still read the converted text.',
   geminiQuota: 'Your API keys have run out of Gemini quota for now (daily quota resets at midnight Pacific time). Add other keys or try again later.',
   rdDictLoading: 'Downloading the conversion dictionary… {p}%. The chapter appears when it finishes.',
   onlineVerifyLater: 'The site is asking for verification; background downloads are paused. Open a chapter to verify and the app continues.',
