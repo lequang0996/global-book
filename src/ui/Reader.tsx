@@ -8,7 +8,7 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
-import { autoQueue, enqueue, active, doneJob, queue, lastError, canEditStory } from '../core/queue';
+import { autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady, resStatus } from '../core/resources';
@@ -399,7 +399,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           <h3>{busy ? (isTr ? t('translating') : t('editing')) : isTr ? t('notTranslated') : t('notEdited')}</h3>
           {!busy && <p>{t('notEditedSub')}</p>}
           {busy && jobHere && <p>{Math.round(jobHere.progress * 100)}%</p>}
-          {!busy && lastError.value && <p class="small" style={{ color: 'var(--danger)' }}>{lastError.value}</p>}
+          {!busy && lastError.value && (!lastErrorAt.value || lastErrorAt.value === `${id}|${idx}`) && <p class="small" style={{ color: 'var(--danger)' }}>{lastError.value}</p>}
           {!busy && (
             <button class="btn btn-primary" onClick={() => requestJob(isTr ? 'tr:en' : 'edit')}>
               <Icon name="sparkles" size={18} /> {isTr ? t('translateNow') : t('editNow')}

@@ -5,7 +5,7 @@ import { t } from '../i18n';
  */
 import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
-import { ChallengeError } from './web/webpage';
+import { ChallengeError, bgPaused } from './web/webpage';
 import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
 import { settings, readingLang, isPro } from './settings';
 import type { CancelToken } from './gemini';
@@ -32,6 +32,8 @@ export const current = computed<JobState | null>(() => active.value[0] ?? null);
 const MAX_PARALLEL = 2; // số lệnh gọi Gemini chạy cùng lúc
 export const logLines = signal<string[]>([]);
 export const lastError = signal<string>('');
+/** Chương gặp lỗi ("storyId|idx"); rỗng = lỗi chung (hết quota, chưa có key…) hiện ở mọi chương. */
+export const lastErrorAt = signal<string>('');
 export const queueBusy = computed(() => active.value.length > 0 || queue.value.length > 0);
 /** Tăng mỗi khi một chương xong, để màn hình đọc tải lại nội dung. */
 export const doneTick = signal(0);
@@ -46,7 +48,7 @@ export function log(m: string) {
 }
 
 // ---------------------------------------------------------------- chương lỗi trong ngày
-const FAIL_KEY = 'gb.editFail';
+const FAIL_KEY = 'gb.editFail2';
 const today = () => new Date().toISOString().slice(0, 10);
 const failKey = (j: Job) => `${j.storyId}|${j.idx}|${j.kind}`;
 function failMap(): Record<string, string> {
@@ -110,6 +112,8 @@ async function work() {
     const story = await getStory(job.storyId);
     const ch = await getChapter(job.storyId, job.idx);
     if (!story || !ch) continue;
+    // chương chưa tải mà trang nguồn đang đòi xác minh: bỏ qua lặng lẽ, vẫn biên tập tiếp các chương đã tải
+    if (!job.force && story.kind === 'web' && !ch.hasSource && bgPaused(story.url)) continue;
     setActive(job, { progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` });
     try {
       const onP = (p: number) => setActive(job, { progress: p });
@@ -134,10 +138,10 @@ async function work() {
       }
       // trang nguồn đòi xác minh (chạy nền không hiện trang xác minh): dừng hàng chờ, không tính là chương lỗi
       if (e instanceof ChallengeError) {
-        lastError.value = msg;
-        queue.value = queue.value.filter((q) => q.storyId !== job.storyId || q.force);
+        log(`⏸ ${msg}`);
         continue;
       }
+      lastErrorAt.value = ['quota', 'nokey', 'key'].includes(code) ? '' : `${job.storyId}|${job.idx}`;
       lastError.value = code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'safety' ? t('geminiSafety') : msg;
       log(`✗ ${msg}`);
       // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)

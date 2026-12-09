@@ -48,6 +48,15 @@ export class ChallengeError extends Error {
 const PAUSE_MS = 10 * 60_000;
 const pausedUntil = new Map<string, number>(); // host -> thời điểm được thử lại việc nền
 
+/** Việc nền với trang này đang tạm dừng (vừa gặp xác minh). */
+export const bgPaused = (url: string) => {
+  try {
+    return (pausedUntil.get(new URL(url).host) || 0) > Date.now();
+  } catch {
+    return false;
+  }
+};
+
 export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Document; url: string; closed: boolean }> {
   if (!isNative) throw new NeedAppError();
   const host = new URL(url).host;
