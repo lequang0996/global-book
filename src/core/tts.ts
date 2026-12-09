@@ -8,7 +8,8 @@
 import { signal } from '@preact/signals';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { settings } from './settings';
+import { settings, isPro } from './settings';
+import * as piper from './piper';
 import { isNative } from './platform';
 
 export interface Seg {
@@ -51,6 +52,25 @@ let lang = 'vi-VN';
 let opts: SpeakOpts = { title: '' };
 let bgOn = false;
 let listening = false;
+/** Câu kế tiếp đã tạo sẵn bằng Piper trong lúc đang đọc câu hiện tại. */
+let pre: { key: string; pos: number; p: Promise<{ audio: Float32Array; rate: number }> } | null = null;
+
+function halt() {
+  void TextToSpeech.stop().catch(() => {});
+  piper.stopAudio();
+}
+
+const plang = (): 'vi' | 'en' => (lang.startsWith('en') ? 'en' : 'vi');
+/** Dùng giọng Piper: đã chọn trong Cài đặt, gói Pro, giọng của ngôn ngữ đang đọc đã tải về. */
+export function usingPiper(language: 'vi' | 'en' = plang()): boolean {
+  return settings.value.ttsVoice === piper.PIPER_VOICE_ID && isPro() && !!piper.piperReady.value[piper.PIPER_VOICES[language]];
+}
+function piperAt(i: number) {
+  if (pre && pre.key === key && pre.pos === i) return pre.p;
+  const p = piper.synth(plang(), segs[i].text, settings.value.ttsRate);
+  p.catch(() => {});
+  return p;
+}
 
 export function splitSegments(lines: string[]): Seg[] {
   const out: Seg[] = [];
@@ -116,15 +136,22 @@ async function loop(my: number) {
       ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
       try {
         const st = settings.value;
-        await TextToSpeech.speak({
-          text: s.text,
-          lang,
-          rate: st.ttsRate,
-          pitch: st.ttsPitch,
-          volume: 1,
-          ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
-          category: 'playback',
-        });
+        if (usingPiper()) {
+          const a = await piperAt(pos);
+          if (my !== token) return;
+          pre = pos + 1 < segs.length ? { key, pos: pos + 1, p: piperAt(pos + 1) } : null;
+          await piper.play(a.audio, a.rate);
+        } else {
+          await TextToSpeech.speak({
+            text: s.text,
+            lang,
+            rate: st.ttsRate,
+            pitch: st.ttsPitch,
+            volume: 1,
+            ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
+            category: 'playback',
+          });
+        }
       } catch {
         if (my !== token) return;
       }
@@ -162,7 +189,7 @@ async function jump(fn?: () => Promise<TtsChapter | null>) {
   const ch = await fn().catch(() => null);
   if (!ch) return;
   token++;
-  void TextToSpeech.stop().catch(() => {});
+  halt();
   load(ch);
   ttsState.value = 'playing';
   void loop(token);
@@ -171,7 +198,7 @@ async function jump(fn?: () => Promise<TtsChapter | null>) {
 /** Bắt đầu đọc `lines` từ dòng startLine. opts.next cung cấp chương sau để tự đọc tiếp (kể cả khi ở nền). */
 export function speak(k: string, lines: string[], startLine: number, language: 'vi' | 'en', o: SpeakOpts) {
   token++;
-  void TextToSpeech.stop().catch(() => {});
+  halt();
   key = k;
   lang = language === 'en' ? 'en-US' : 'vi-VN';
   segs = splitSegments(lines);
@@ -190,7 +217,7 @@ export function skip(d: number) {
   ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
   if (ttsState.value === 'playing') {
     token++;
-    void TextToSpeech.stop().catch(() => {});
+    halt();
     void loop(token);
   }
 }
@@ -208,7 +235,7 @@ export function progress(): number {
 export function pause() {
   if (ttsState.value !== 'playing') return;
   token++;
-  void TextToSpeech.stop().catch(() => {});
+  halt();
   ttsState.value = 'paused';
   bg(false);
 }
@@ -222,7 +249,7 @@ export function resume() {
 
 export function stop() {
   token++;
-  void TextToSpeech.stop().catch(() => {});
+  halt();
   ttsState.value = 'stopped';
   ttsSeg.value = null;
   bgStop();
@@ -236,6 +263,15 @@ export function setSleep(v: number | 'chapter' | null) {
 export async function preview(text: string, language: 'vi' | 'en') {
   stop();
   const st = settings.value;
+  if (usingPiper(language)) {
+    try {
+      const a = await piper.synth(language, text, st.ttsRate);
+      await piper.play(a.audio, a.rate);
+    } catch {
+      /* bỏ qua */
+    }
+    return;
+  }
   await TextToSpeech.speak({
     text,
     lang: language === 'en' ? 'en-US' : 'vi-VN',

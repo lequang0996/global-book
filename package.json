@@ -28,10 +28,12 @@
     "@capacitor/splash-screen": "^9.0.2",
     "@capawesome/capacitor-app-update": "^8.1.1",
     "@capgo/native-purchases": "^9.0.0",
+    "@diffusionstudio/piper-wasm": "^1.0.0",
     "@fontsource/itim": "^5.3.1",
     "@preact/signals": "^2.11.4",
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
+    "onnxruntime-web": "1.23",
     "opencc-js": "^1.4.2",
     "preact": "^11.3.0"
   },

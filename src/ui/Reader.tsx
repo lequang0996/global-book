@@ -8,7 +8,8 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
-import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
+import { settings, patchSettings, readingLang, isPremium, isPro } from '../core/settings';
+import { PIPER_VOICES, PIPER_VOICE_ID, piperReady } from '../core/piper';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
@@ -930,8 +931,21 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
             <Select
               title={t('ttsVoice')}
               value={s.ttsVoice}
-              onChange={(v) => patchSettings({ ttsVoice: v })}
-              options={[{ v: -1, label: t('ttsVoiceDefault') }, ...vlist.map((v) => ({ v: v.i, label: v.name, sub: v.lang }))]}
+              onChange={(v) => {
+                // giọng Piper của ngôn ngữ đang đọc: chỉ gói Pro, và phải tải xong
+                if (v === PIPER_VOICE_ID && !isPro()) return (toast(t('piperProOnly')), go({ name: 'premium' }));
+                if (v === PIPER_VOICE_ID && !piperReady.value[PIPER_VOICES[ttsLang]]) return toast(t('piperNotReady'));
+                patchSettings({ ttsVoice: v });
+              }}
+              options={[
+                { v: -1, label: t('ttsVoiceDefault') },
+                {
+                  v: PIPER_VOICE_ID,
+                  label: PIPER_VOICES[ttsLang],
+                  sub: !isPro() ? t('piperSubLocked') : piperReady.value[PIPER_VOICES[ttsLang]] ? t('piperSub') : t('piperNotReady'),
+                },
+                ...vlist.map((v) => ({ v: v.i, label: v.name, sub: v.lang })),
+              ]}
             />
           </div>
           <div class="field">

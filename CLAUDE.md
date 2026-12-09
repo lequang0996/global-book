@@ -59,6 +59,11 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Hiển thị bằng giao diện app (lưới nguồn như tủ sách, tab/thể loại/tìm kiếm, chạm truyện -> chỉ nút "Thêm vào thư viện"),
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
   Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
+- Giọng đọc Piper (gói Pro): file giọng ở thư mục Voices trên Drive (Script Property `VOICES_FOLDER`, `<giọng>.onnx` + `.onnx.json`),
+  tự tải lần đầu cùng tài nguyên (`resources.ts`, blob `voice:<giọng>:onnx|json`). Tiếng Việt `ngochuyennew`, tiếng Anh `en_US-lessac-high`
+  (`PIPER_VOICES` trong `src/core/piper.ts`); chỉ hiện giọng của ngôn ngữ đang đọc, chọn trong Cài đặt đọc (`ttsVoice = -2`), không phải Pro thì
+  chuyển sang trang Premium. Chạy trên máy: `src/workers/piper.worker.ts` (espeak-ng `@diffusionstudio/piper-wasm` + onnxruntime-web, phát qua Web Audio,
+  tạo sẵn câu kế tiếp); file phiên âm được `scripts/piper-assets.mjs` đóng gói vào `/piper/`.
 - Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc
