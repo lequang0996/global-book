@@ -1,0 +1,309 @@
+package com.fws.globalbook;
+
+import android.annotation.SuppressLint;
+import android.app.Dialog;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.net.URLEncoder;
+import java.util.ArrayDeque;
+import java.util.Iterator;
+import org.json.JSONObject;
+
+/**
+ * Đọc trang web bằng một WebView thật (dùng cho trang có lớp kiểm tra Cloudflare, vd. 69shuba).
+ * WebView chạy ẩn; trang tải xong và có phần tử {@code ready} (CSS) thì trả về HTML.
+ * Nếu trang đang hiện bước kiểm tra (Cloudflare / Turnstile) quá vài giây, WebView được HIỆN toàn màn hình để
+ * NGƯỜI DÙNG tự xác minh; app không tự nhấp hay giả lập gì. Xác minh xong (trang có {@code ready}) thì tự ẩn và trả HTML.
+ * Bấm Đóng / Back: trả HTML hiện có với closed=true. Mỗi lần một trang; yêu cầu sau xếp hàng. Cookie giữ trong CookieManager.
+ */
+@CapacitorPlugin(name = "WebPage")
+public class WebPagePlugin extends Plugin {
+
+    private static final String CHECK =
+        "(function(R){var cf=/just a moment|请稍候|請稍候|attention required/i.test(document.title)||" +
+        "!!document.querySelector('#challenge-form,#challenge-running,#cf-challenge-running,.cf-turnstile,#cfts," +
+        "iframe[src*=\"challenges.cloudflare.com\"],input[name=\"cf-turnstile-response\"]');" +
+        "var done=document.readyState!=='loading'&&(R?!!document.querySelector(R):!cf);" +
+        "return JSON.stringify({cf:cf,done:done,url:location.href,html:done?document.documentElement.outerHTML:''});})(%s)";
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ArrayDeque<Job> queue = new ArrayDeque<>();
+    private Job current;
+    private WebView web;
+    private FrameLayout parking; // giữ WebView gắn vào cửa sổ (1x1 px) khi chạy ẩn
+    private Dialog dialog;
+
+    @PluginMethod
+    public void load(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null) {
+            call.reject("url is required");
+            return;
+        }
+        main.post(() -> {
+            queue.add(new Job(call, url));
+            next();
+        });
+    }
+
+    private void next() {
+        if (current != null || queue.isEmpty()) return;
+        current = queue.poll();
+        current.start();
+    }
+
+    private int dp(float v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getContext().getResources().getDisplayMetrics());
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView webView() {
+        if (web != null) return web;
+        web = new WebView(getActivity());
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setLoadsImagesAutomatically(false);
+        s.setBlockNetworkImage(true);
+        s.setMediaPlaybackRequiresUserGesture(true);
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(web, true);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false;
+            }
+        });
+        park();
+        return web;
+    }
+
+    /**
+     * Gắn WebView vào cửa sổ app với kích thước bằng màn hình nhưng dời ra ngoài màn hình: trang dàn trang đúng cỡ điện thoại
+     * (khi cần hiện lên cho người dùng xác minh thì hiển thị đúng tỉ lệ), người dùng không thấy và không chạm nhầm vào.
+     */
+    private void park() {
+        detach();
+        if (parking == null) {
+            parking = new FrameLayout(getActivity());
+            parking.setTranslationX(-100000f);
+            parking.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            ViewGroup root = getActivity().findViewById(android.R.id.content);
+            root.addView(parking, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        parking.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void detach() {
+        if (web != null && web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+    }
+
+    private void show(String hint, String closeLabel) {
+        if (dialog != null) return;
+        detach();
+        web.getSettings().setLoadsImagesAutomatically(true);
+        web.getSettings().setBlockNetworkImage(false);
+
+        LinearLayout bar = new LinearLayout(getActivity());
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(Color.parseColor("#1F3A6E"));
+        bar.setPadding(dp(14), dp(8), dp(8), dp(8));
+        TextView tip = new TextView(getActivity());
+        tip.setText(hint);
+        tip.setTextColor(Color.WHITE);
+        tip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        bar.addView(tip, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Button close = new Button(getActivity());
+        close.setText(closeLabel);
+        close.setAllCaps(false);
+        close.setTypeface(Typeface.DEFAULT_BOLD);
+        close.setOnClickListener(v -> {
+            if (current != null) current.closed();
+        });
+        bar.addView(close, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout root = new LinearLayout(getActivity());
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+        root.setFitsSystemWindows(true);
+        root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        web.setVisibility(View.VISIBLE);
+
+        dialog = new Dialog(getActivity(), android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(root);
+        dialog.setCancelable(true);
+        dialog.setOnCancelListener(d -> {
+            if (current != null) current.closed();
+        });
+        Window w = dialog.getWindow();
+        if (w != null) w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        dialog.show();
+    }
+
+    private void hide() {
+        if (dialog == null) return;
+        Dialog d = dialog;
+        dialog = null;
+        d.setOnCancelListener(null);
+        try {
+            if (d.isShowing()) d.dismiss();
+        } catch (Exception ignored) {
+        }
+        web.getSettings().setLoadsImagesAutomatically(false);
+        web.getSettings().setBlockNetworkImage(true);
+        park();
+    }
+
+    private class Job {
+        final PluginCall call;
+        final String url, ready, hint, closeLabel;
+        final int timeout, quiet;
+        boolean finished = false, shown = false;
+        long startedAt, cfSince = 0;
+        String lastUrl = "";
+
+        Job(PluginCall call, String url) {
+            this.call = call;
+            this.url = url;
+            this.ready = call.getString("ready", "");
+            this.hint = call.getString("hint", "");
+            this.closeLabel = call.getString("close", "Close");
+            this.timeout = call.getInt("timeout", 180000);
+            this.quiet = call.getInt("quietTimeout", 25000);
+        }
+
+        void start() {
+            try {
+                WebView w = webView();
+                startedAt = System.currentTimeMillis();
+                String method = call.getString("method", "GET");
+                JSObject form = call.getObject("form");
+                if ("POST".equalsIgnoreCase(method)) {
+                    String cs = call.getString("charset", "UTF-8");
+                    StringBuilder body = new StringBuilder();
+                    if (form != null) {
+                        Iterator<String> keys = form.keys();
+                        while (keys.hasNext()) {
+                            String k = keys.next();
+                            if (body.length() > 0) body.append('&');
+                            body.append(URLEncoder.encode(k, cs)).append('=').append(URLEncoder.encode(form.optString(k, ""), cs));
+                        }
+                    }
+                    w.postUrl(url, body.toString().getBytes("ISO-8859-1"));
+                } else {
+                    w.loadUrl(url);
+                }
+                main.postDelayed(this::poll, 400);
+            } catch (Exception e) {
+                fail("WebView: " + e.getMessage());
+            }
+        }
+
+        void poll() {
+            if (finished || web == null) return;
+            String arg = ready.isEmpty() ? "''" : JSONObject.quote(ready);
+            web.evaluateJavascript(String.format(CHECK, arg), value -> {
+                if (finished) return;
+                try {
+                    JSONObject o = new JSONObject(unquote(value));
+                    lastUrl = o.optString("url", lastUrl);
+                    if (o.optBoolean("done")) {
+                        succeed(o.optString("html"), false);
+                        return;
+                    }
+                    long now = System.currentTimeMillis();
+                    if (o.optBoolean("cf")) {
+                        if (cfSince == 0) cfSince = now;
+                        // trang kiểm tra không tự qua sau 3 s -> cho người dùng tự xác minh
+                        if (!shown && now - cfSince > 3000) {
+                            shown = true;
+                            show(hint, closeLabel);
+                        }
+                    } else cfSince = 0;
+                    if (now - startedAt > (shown ? timeout : quiet)) {
+                        snapshot(false);
+                        return;
+                    }
+                } catch (Exception ignored) {
+                }
+                main.postDelayed(this::poll, 500);
+            });
+        }
+
+        /** Trả HTML hiện có (hết giờ hoặc người dùng bấm Đóng). */
+        void snapshot(boolean byUser) {
+            if (finished || web == null) return;
+            web.evaluateJavascript("document.documentElement.outerHTML", v -> succeed(unquote(v), byUser));
+        }
+
+        void closed() {
+            snapshot(true);
+        }
+
+        void succeed(String html, boolean closedByUser) {
+            if (finished) return;
+            finished = true;
+            JSObject ret = new JSObject();
+            ret.put("html", html == null ? "" : html);
+            ret.put("url", lastUrl);
+            ret.put("shown", shown);
+            ret.put("closed", closedByUser);
+            call.resolve(ret);
+            end();
+        }
+
+        void fail(String msg) {
+            if (finished) return;
+            finished = true;
+            call.reject(msg);
+            end();
+        }
+
+        void end() {
+            main.post(() -> {
+                hide();
+                CookieManager.getInstance().flush();
+                if (current == Job.this) current = null;
+                next();
+            });
+        }
+    }
+
+    /** evaluateJavascript trả về giá trị dạng JSON ("..." cho chuỗi, null cho undefined). */
+    private static String unquote(String value) {
+        if (value == null || value.equals("null") || value.equals("undefined")) return "";
+        try {
+            if (value.startsWith("\"")) return new org.json.JSONArray("[" + value + "]").getString(0);
+        } catch (Exception ignored) {
+        }
+        return value;
+    }
+}

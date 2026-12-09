@@ -120,9 +120,13 @@ function joinBroken(lines: string[]): string[] {
 
 /** Tải nội dung một chương; trả về các dòng (đã bỏ tiêu đề lặp, quảng cáo trong trang). */
 export async function fetchChapter(url: string, title: string, strip: (l: string) => boolean): Promise<string[]> {
-  const doc = parse(await get(url));
+  return chapterLines(parse(await get(url)), title, strip);
+}
+
+/** Các dòng nội dung chương của trang mẫu "jieqi" (div.txtnav, đoạn ngăn bằng <br>) — sto9, 69shuba… */
+export function chapterLines(doc: Document, title: string, strip: (l: string) => boolean): string[] {
   const box = doc.querySelector('.txtnav') || doc.querySelector('#content') || doc.body;
-  box.querySelectorAll('h1,script,style,ins,.txtright,.txtad,.txtcenter,.baocuo,.page1,div[style]').forEach((e) => e.remove());
+  box.querySelectorAll('h1,script,style,ins,.txtright,#txtright,.txtinfo,.txtad,.txtcenter,.baocuo,.page1,div[style]').forEach((e) => e.remove());
   box.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
   box.querySelectorAll('p').forEach((p) => p.append('\n'));
   let lines = (box.textContent || '')

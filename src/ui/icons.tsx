@@ -124,6 +124,8 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   chevronDown: <path d="m5 9 7 7 7-7" />,
+  chevronUp: <path d="m5 15 7-7 7 7" />,
+  filter: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8L4 5Z" />,
   gauge: (
     <>
       <path d="M4.2 17.5a9 9 0 1 1 15.6 0" />

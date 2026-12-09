@@ -5,14 +5,27 @@ import { CapacitorHttp } from '@capacitor/core';
 import { isNative } from './platform';
 import { DEV_PROXY } from './env';
 
-/** Bản web khi dev: đi qua proxy của vite để tránh CORS với nguồn truyện online. */
-const viaDev = (url: string) => (DEV_PROXY && /^https:\/\//.test(url) && !/googleapis\.com/.test(url) ? `/__gb/fetch?u=${encodeURIComponent(url)}` : url);
+/**
+ * Bản web khi dev: đi qua proxy của vite để tránh CORS với nguồn truyện online (http và https).
+ * Trình duyệt tự bỏ các header bị cấm (Cookie, Referer, Origin, User-Agent) nên chúng được gửi dưới tên x-gb-h-*,
+ * proxy đặt lại đúng tên; Set-Cookie của trang nguồn được trả về qua x-gb-set-cookie.
+ */
+const viaDev = (url: string) => DEV_PROXY && /^https?:\/\//.test(url) && !/googleapis\.com/.test(url);
+const FORBIDDEN = /^(cookie|referer|origin|user-agent|host|connection|content-length|accept-encoding|x-requested-with)$/i;
 
 export interface HttpOpts {
   method?: 'GET' | 'POST';
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
+}
+
+export interface HttpResult {
+  status: number;
+  /** Tên header viết thường; nhiều giá trị (vd. set-cookie) nối bằng ", ". */
+  headers: Record<string, string>;
+  body: string;
+  url: string;
 }
 
 export class HttpError extends Error {
@@ -24,33 +37,50 @@ export class HttpError extends Error {
 const UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
-export async function httpText(url: string, opts: HttpOpts = {}): Promise<string> {
+/** Gửi request, không ném lỗi theo mã HTTP (chỉ ném khi mất kết nối / quá thời gian). */
+export async function httpRequest(url: string, opts: HttpOpts = {}): Promise<HttpResult> {
   const method = opts.method || 'GET';
   const timeout = opts.timeoutMs ?? 30000;
+  const hasUA = Object.keys(opts.headers || {}).some((k) => k.toLowerCase() === 'user-agent');
   if (isNative) {
     const r = await CapacitorHttp.request({
       url,
       method,
-      headers: { 'User-Agent': UA, ...(opts.headers || {}) },
+      headers: { ...(hasUA ? {} : { 'User-Agent': UA }), ...(opts.headers || {}) },
       data: opts.body,
       responseType: 'text',
       connectTimeout: timeout,
       readTimeout: timeout,
     });
-    const body = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
-    if (r.status >= 400) throw new HttpError(r.status, `HTTP ${r.status}`, body);
-    return body;
+    const headers: Record<string, string> = {};
+    for (const [k, v] of Object.entries(r.headers || {})) if (k && k !== 'null') headers[k.toLowerCase()] = String(v);
+    const body = typeof r.data === 'string' ? r.data : r.data == null ? '' : JSON.stringify(r.data);
+    return { status: r.status, headers, body, url: r.url || url };
   }
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
   try {
-    const r = await fetch(viaDev(url), { method, headers: opts.headers, body: opts.body, signal: ctl.signal, redirect: 'follow' });
+    const dev = viaDev(url);
+    const h: Record<string, string> = {};
+    for (const [k, v] of Object.entries(opts.headers || {})) {
+      if (!FORBIDDEN.test(k)) h[k] = v;
+      else if (dev) h[`x-gb-h-${k.toLowerCase()}`] = v;
+    }
+    const r = await fetch(dev ? `/__gb/fetch?u=${encodeURIComponent(url)}` : url, { method, headers: h, body: opts.body, signal: ctl.signal, redirect: 'follow' });
     const body = await r.text();
-    if (!r.ok) throw new HttpError(r.status, `HTTP ${r.status}`, body);
-    return body;
+    const headers: Record<string, string> = {};
+    r.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
+    if (headers['x-gb-set-cookie']) headers['set-cookie'] = headers['x-gb-set-cookie'];
+    return { status: r.status, headers, body, url: headers['x-gb-url'] || url };
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function httpText(url: string, opts: HttpOpts = {}): Promise<string> {
+  const r = await httpRequest(url, opts);
+  if (r.status >= 400) throw new HttpError(r.status, `HTTP ${r.status}`, r.body);
+  return r.body;
 }
 
 export async function httpJson<T = any>(url: string, opts: HttpOpts = {}): Promise<T> {

@@ -18,6 +18,7 @@ import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
+import { siteFor } from '../core/web/sites';
 
 export function StoryPage({ id }: { id: string }) {
   const [story, setStory] = useState<S | null>(null);
@@ -93,7 +94,7 @@ export function StoryPage({ id }: { id: string }) {
                 )}
                 <div class="row wrap" style={{ marginTop: 8, gap: 6 }}>
                   <span class="badge">{story.lang === 'zh' ? '中文' : 'Tiếng Việt'}</span>
-                  {story.kind === 'web' && <span class="badge gold">sto9</span>}
+                  {story.kind === 'web' && <span class="badge gold">{siteFor(story.url)?.label || 'web'}</span>}
                 </div>
               </div>
             </div>

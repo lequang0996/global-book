@@ -44,6 +44,15 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Tải chương (`src/core/download.ts`): Plus 1 luồng nghỉ 1 s/chương, Pro 2 luồng 500 ms; gói miễn phí mở khoá từng truyện bằng 500 linh thạch hoặc tải lẻ 1 linh thạch/chương (hoàn lại nếu lỗi).
   Mặc định đọc online (nguyên văn chỉ giữ trong bộ nhớ tạm, `ensureSource(.., save=false)`); chương đã tải đọc offline từ máy.
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
+- Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
+  App tự lấy dữ liệu từ trang (cách làm giống plugin vBook, nhưng viết trong app): mỗi trang một SiteAdapter trong `src/core/web/`
+  (hiện có `sto9Site.ts`, `shuba69Site.ts`; phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);
+  link trang chưa có adapter thì báo chưa hỗ trợ. Adapter lo cả duyệt lẫn truyện trong thư viện (book/toc/chapter), `library.ts` gọi qua `siteFor(url)`.
+  Trang có Cloudflare (69shuba) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
+  thì hiện toàn màn hình để NGƯỜI DÙNG tự xác minh. Không tự nhấp, không giả lập, không lách lớp kiểm tra.
+  Hiển thị bằng giao diện app (lưới nguồn như tủ sách, tab/thể loại/tìm kiếm, chạm truyện -> chỉ nút "Thêm vào thư viện"),
+  chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
+  Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
 - Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc

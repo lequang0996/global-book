@@ -6,7 +6,7 @@ import { Cover, go, Sheet, toast, pickFile } from './kit';
 import { stories, importText, importEpub, importUrl } from '../core/library';
 import { settings } from '../core/settings';
 import { resStatus, dictReady } from '../core/resources';
-import { bookIdFromUrl } from '../core/sto9';
+import { webBookKey } from '../core/web/sites';
 import { isNative } from '../core/platform';
 import type { Story } from '../core/db';
 
@@ -160,7 +160,7 @@ export function AddSheet() {
 
   const onLink = async () => {
     const u = url.trim();
-    if (!bookIdFromUrl(u)) {
+    if (!webBookKey(u)) {
       toast(t('unsupportedUrl'));
       return;
     }

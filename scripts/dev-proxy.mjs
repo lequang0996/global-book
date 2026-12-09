@@ -2,7 +2,7 @@
 // ID thư mục đọc từ .env.local (đã gitignore), KHÔNG bao giờ vào bundle hay repo:
 //   GB_DEV_DICT_FOLDER, GB_DEV_NER_FOLDER, GB_DEV_CONFIG_FOLDER, GB_DEV_TRANSLATED_FOLDER
 // Ghi (putChapter, configAppend) chỉ lưu vào thư mục .devdrive/ trên máy dev.
-// Thêm /__gb/fetch?u=... để bản web đọc được nguồn truyện online (vượt CORS khi dev).
+// Thêm /__gb/fetch?u=... để bản web đọc được nguồn truyện online (vượt CORS khi dev), cả http lẫn https.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { readEpub, setChapter, buildEpub, sortedNums, chapterText } from './gas-epub.mjs';
 import { join } from 'node:path';
@@ -150,12 +150,21 @@ export function gbDevProxy(env) {
           const u = new URL(req.url, 'http://x');
           if (u.pathname === '/__gb/dl' || u.pathname === '/__gb/fetch') {
             const target = u.pathname === '/__gb/dl' ? dl(u.searchParams.get('id')) : u.searchParams.get('u');
-            if (!/^https:\/\//.test(target || '')) throw new Error('BAD_URL');
+            if (!/^https?:\/\//.test(target || '')) throw new Error('BAD_URL');
             const body = req.method === 'POST' ? await new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); }) : undefined;
-            const r = await fetch(target, { method: req.method, body, headers: { 'User-Agent': UA, ...(req.headers['content-type'] ? { 'Content-Type': req.headers['content-type'] } : {}) } });
+            // header trình duyệt không cho đặt (Cookie, Referer…) được gửi dưới tên x-gb-h-<tên> (xem src/core/http.ts)
+            const fwd = { 'User-Agent': UA };
+            for (const [k, v] of Object.entries(req.headers)) {
+              if (k === 'content-type' || k === 'accept' || k === 'accept-language') fwd[k] = v;
+              else if (k.startsWith('x-gb-h-')) fwd[k.slice(7)] = v;
+            }
+            const r = await fetch(target, { method: req.method, body, headers: fwd });
             res.statusCode = r.status;
             // fetch đã giải nén: chỉ giữ content-length khi trang gốc không nén (tránh cắt cụt nội dung)
             for (const h of r.headers.get('content-encoding') ? ['content-type'] : ['content-type', 'content-length']) if (r.headers.get(h)) res.setHeader(h, r.headers.get(h));
+            const sc = r.headers.getSetCookie?.() || [];
+            if (sc.length) res.setHeader('x-gb-set-cookie', sc.join(', '));
+            res.setHeader('x-gb-url', r.url);
             if (!r.body) return res.end();
             return Readable.fromWeb(r.body).pipe(res);
           }

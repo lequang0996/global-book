@@ -1,4 +1,4 @@
-/** Thư viện truyện: nhập TXT/EPUB/link sto9, tải chương, convert, xuất TXT. */
+/** Thư viện truyện: nhập TXT/EPUB/link truyện online (sto9, 69shuba…), tải chương, convert, xuất TXT. */
 import { signal } from '@preact/signals';
 import {
   getText, listChapters, listStories, putChapters, putStory, putText, getStory, type Chapter, type Story, type Lang,
@@ -6,8 +6,9 @@ import {
 import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading } from './text';
 import { parseEpub } from './epub';
-import { fetchBook, fetchChapter, fetchToc, fetchIntro, bookIdFromUrl } from './sto9';
+import { siteFor, webBookKey } from './web/sites';
 import { JunkCleaner } from './postprocess';
+import { t } from '../i18n';
 import { engine, toSimplified, type LineResult } from './qt/engine';
 import { dictStore } from './qt/dict';
 import { uid } from './platform';
@@ -57,7 +58,7 @@ export async function ensureIntro(story: Story): Promise<Story> {
   let changed = false;
   if (story.intro === undefined && story.kind === 'web') {
     try {
-      story.intro = await fetchIntro(story.url);
+      story.intro = (await siteFor(story.url)?.intro(story.url)) ?? '';
       changed = true;
     } catch {
       /* thử lại lần sau */
@@ -137,10 +138,18 @@ async function saveImported(story: Story, items: { num: string; title: string; l
   return story;
 }
 
+/** Truyện online đã có trong thư viện (cùng trang, cùng id truyện). */
+export function findWebStory(url: string): Story | undefined {
+  const key = webBookKey(url);
+  return key ? stories.value.find((s) => s.kind === 'web' && webBookKey(s.url) === key) : undefined;
+}
+
 export async function importUrl(url: string): Promise<Story> {
-  const existing = stories.value.find((s) => s.kind === 'web' && bookIdFromUrl(s.url) === bookIdFromUrl(url));
+  const existing = findWebStory(url);
   if (existing) return existing;
-  const book = await fetchBook(url);
+  const site = siteFor(url);
+  if (!site || !site.bookId(url)) throw new Error(t('unsupportedUrl'));
+  const book = await site.book(url);
   const story = newStory({ name: book.title, lang: 'zh', kind: 'web', url: book.url, author: book.author, cover: book.cover, intro: book.intro });
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
   const chs = book.toc.map((t, i) => {
@@ -159,10 +168,9 @@ export async function importUrl(url: string): Promise<Story> {
 /** Kiểm tra chương mới (truyện đọc online). Trả về số chương mới thêm. */
 export async function checkNewChapters(story: Story): Promise<number> {
   if (story.kind !== 'web') return 0;
-  const id = bookIdFromUrl(story.url);
-  if (!id) return 0;
-  const root = /^(https?:\/\/[^/]+)/.exec(story.url)?.[1] || 'https://sto9.com';
-  const toc = await fetchToc(root, id);
+  const site = siteFor(story.url);
+  if (!site || !site.bookId(story.url)) return 0;
+  const toc = await site.toc(story.url);
   const chs = await listChapters(story.id);
   const known = new Set(chs.map((c) => c.url));
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
@@ -218,8 +226,12 @@ export async function ensureSource(story: Story, ch: Chapter, save = false): Pro
   if (!lines) {
     const cl = junk();
     const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
-    const raw = await fetchChapter(ch.url, ch.title, (l) => strip.test(l));
+    const site = siteFor(story.url);
+    if (!site) throw new Error(t('unsupportedUrl'));
+    const raw = await site.chapter(ch.url, ch.title, (l) => strip.test(l));
     lines = cl.apply(raw);
+    // chương rỗng là lỗi (không giữ vào bộ nhớ tạm, không coi là đã tải) -> lần mở sau tải lại
+    if (!lines.length) throw new Error(t('chapterEmpty'));
   }
   if (save && lines.length) {
     await putText(story.id, ch.idx, 'src', lines);

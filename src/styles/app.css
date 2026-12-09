@@ -906,15 +906,17 @@ input[type='range'] {
   align-items: flex-end;
   justify-content: center;
   animation: fade 0.2s ease;
+  /* chừa chỗ cho banner quảng cáo ở đáy màn hình (banner native nằm đè lên WebView) */
+  padding-bottom: var(--banner-h);
 }
 .overlay.centered {
   align-items: center;
-  padding: 20px;
+  padding: 20px 20px calc(20px + var(--banner-h));
 }
 .sheet {
   width: 100%;
   max-width: 640px;
-  max-height: 88vh;
+  max-height: calc(88vh - var(--banner-h));
   overflow-y: auto;
   background: var(--surface);
   border-radius: 26px 26px 0 0;
@@ -3775,3 +3777,25 @@ input[type='range'] {
   font-family: var(--font-ui);
   font-size: 13px;
 }
+
+/* Đọc online */
+.online-tabs { display: flex; }
+.online-intro { white-space: pre-line; margin-top: 14px; max-height: 38vh; overflow: auto; color: var(--ink-2); line-height: 1.55; }
+/* nguồn đọc online: ô nguồn trong lưới (cùng tỉ lệ bìa sách) */
+.src-cover {
+  aspect-ratio: 2 / 3;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--surface), var(--surface-2));
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  color: var(--ink-3);
+}
+.src-cover img { width: 64px; height: 64px; border-radius: 18px; object-fit: cover; box-shadow: var(--shadow-1); }
+.src-cover small { font-size: 11.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

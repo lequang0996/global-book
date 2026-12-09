@@ -15,7 +15,7 @@ export type Route =
   | { name: 'guide' }
   | { name: 'stones' }
   | { name: 'resources' }
-  | { name: 'online' };
+  | { name: 'online'; source?: string };
 
 export const stack = signal<Route[]>([{ name: 'library' }]);
 export const route = () => stack.value[stack.value.length - 1];
@@ -236,12 +236,12 @@ function hash(s: string) {
 }
 export function Cover({ title, src, width, seal }: { title: string; src?: string; width?: number; seal?: string }) {
   const [a, b] = PALETTES[hash(title) % PALETTES.length];
+  const [failed, setFailed] = useState('');
+  const img = src && failed !== src ? src : '';
   return (
-    <div class="cover" style={width ? { width } : undefined}>
-      {src ? (
-        <img src={src} alt="" loading="lazy" referrerpolicy="no-referrer" onError={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
-      ) : null}
-      {!src && (
+    <div class="cover" style={width ? { width: `${width}px` } : undefined}>
+      {img ? <img src={img} alt="" loading="lazy" referrerpolicy="no-referrer" onError={() => setFailed(img)} /> : null}
+      {!img && (
         <div class="gen-cover" style={{ background: `linear-gradient(150deg, ${a}, ${b})` }}>
           <span class="orn" />
           <span class="t">{title}</span>
