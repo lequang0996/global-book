@@ -16,6 +16,7 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    | `NER_FOLDER` | ID thư mục NER (chứa `analyzer.zip`, hoặc thư mục `model/` với `lac_weights.bin`, `word.dic`, `tag.dic`, `q2b.dic`) |
    | `TRANSLATED_FOLDER` | ID thư mục `Translated` |
    | `CONFIG_FOLDER` | ID thư mục cấu hình |
+   | `VOICES_FOLDER` | ID thư mục giọng đọc Piper (`ngochuyennew.onnx` + `.onnx.json`, `en_US-lessac-high.onnx` + `.onnx.json`); chia sẻ "Bất kỳ ai có đường liên kết" như các thư mục khác |
 
    ID thư mục là phần sau `/folders/` trong link Drive.
 4. Chọn hàm `selfTest` → **Run** → cấp quyền Drive. Nhật ký phải in ra số file từ điển/NER/cấu hình.

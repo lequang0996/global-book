@@ -54,14 +54,14 @@ const epubPath = (folder) => join(LOCAL, 'Translated', `${safe(folder)}.epub`);
 const chapRe = (n) => new RegExp(`^ch(ư|u)(ơ|o)ng\\s*0*${String(n).replace(/[.\-]/g, '\\$&')}(\\s|[-:.]|$)`, 'i');
 
 export function gbDevProxy(env) {
-  const F = { dict: env.GB_DEV_DICT_FOLDER, ner: env.GB_DEV_NER_FOLDER, config: env.GB_DEV_CONFIG_FOLDER, tr: env.GB_DEV_TRANSLATED_FOLDER };
+  const F = { dict: env.GB_DEV_DICT_FOLDER, ner: env.GB_DEV_NER_FOLDER, config: env.GB_DEV_CONFIG_FOLDER, tr: env.GB_DEV_TRANSLATED_FOLDER, voices: env.GB_DEV_VOICES_FOLDER };
   async function findStory(folder, key) {
     const subs = (await listFolder(F.tr)).filter((e) => e.folder);
     const f = subs.find((e) => e.name === safe(folder)) || subs.find((e) => e.name === safe(key)) || subs.find((e) => e.name.startsWith(safe(key) + ' - '));
     return f || null;
   }
   const actions = {
-    manifest: async () => ({ dicts: await listFiles(F.dict), ner: await listFiles(F.ner), config: await listFiles(F.config, 2) }),
+    manifest: async () => ({ dicts: await listFiles(F.dict), ner: await listFiles(F.ner), config: await listFiles(F.config, 2), voices: F.voices ? await listFiles(F.voices) : [] }),
     config: async () => {
       const list = await listFiles(F.config, 2);
       const files = {};

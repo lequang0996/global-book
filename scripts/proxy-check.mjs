@@ -23,7 +23,7 @@ const ok = (name, cond, info = '') => {
 };
 
 const m = await call('manifest');
-ok('manifest', m.ok && m.data.dicts.length > 0, m.ok ? `từ điển ${m.data.dicts.length}, NER ${m.data.ner.length}, cấu hình ${m.data.config.length}` : m.error);
+ok('manifest', m.ok && m.data.dicts.length > 0, m.ok ? `từ điển ${m.data.dicts.length}, NER ${m.data.ner.length}, cấu hình ${m.data.config.length}, giọng đọc ${(m.data.voices || []).map((f) => `${f.name} (${Math.round(f.size / 1048576)} MB)`).join(', ') || 'chưa có'}` : m.error);
 
 const c = await call('config');
 const files = c.ok ? Object.keys(c.data.files) : [];

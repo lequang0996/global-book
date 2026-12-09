@@ -9,6 +9,7 @@
  *   NER_FOLDER         ID thư mục NER (analyzer.zip hoặc thư mục model/ chứa lac_weights.bin, word.dic, tag.dic, q2b.dic)
  *   TRANSLATED_FOLDER  ID thư mục "Translated" chứa bản biên tập
  *   CONFIG_FOLDER      ID thư mục cấu hình (config.json, regex_rules.json, ...)
+ *   VOICES_FOLDER      ID thư mục giọng đọc Piper (<giọng>.onnx + <giọng>.onnx.json)
  *
  * Triển khai: Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone.
  * Gemini KHÔNG đi qua đây: người dùng tự nhập API key trong ứng dụng.
@@ -46,7 +47,7 @@ function doPost(e) {
 
 var ACTIONS = {
   manifest: function () {
-    return { dicts: listFiles_(prop_('DICT_FOLDER'), true), ner: listFiles_(prop_('NER_FOLDER'), true), config: listFiles_(prop_('CONFIG_FOLDER'), false) };
+    return { dicts: listFiles_(prop_('DICT_FOLDER'), true), ner: listFiles_(prop_('NER_FOLDER'), true), config: listFiles_(prop_('CONFIG_FOLDER'), false), voices: listFiles_(prop_('VOICES_FOLDER'), true) };
   },
 
   config: function () {
