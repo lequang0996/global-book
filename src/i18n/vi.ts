@@ -73,6 +73,7 @@ export const vi = {
   // truyện
   startReading: 'Bắt đầu đọc',
   author: 'Tác giả',
+  originalName: 'Tên gốc',
   checkNew: 'Kiểm tra chương mới',
   newChapters: 'Có {n} chương mới',
   noNewChapters: 'Chưa có chương mới',

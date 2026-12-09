@@ -86,7 +86,7 @@ export function StoryPage({ id }: { id: string }) {
               <Cover title={title} src={story.cover} width={118} seal={story.lang === 'zh' ? '書' : '✦'} />
               <div class="grow">
                 <h1>{title}</h1>
-                {story.lang === 'zh' && story.viName && <div class="muted">{story.name}</div>}
+                {story.lang === 'zh' && story.viName && <div class="muted">{t('originalName')}: {story.name}</div>}
                 {story.author && (
                   <div class="small faint" style={{ marginTop: '4px' }}>
                     {t('author')}: {story.viAuthor || story.author}

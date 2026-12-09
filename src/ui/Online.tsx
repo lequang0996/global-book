@@ -428,7 +428,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
       <div class="row" style={{ alignItems: 'flex-start', gap: '14px' }}>
         <Cover title={name} src={d?.cover || item.cover} width={96} seal="書" />
         <div class="grow" style={{ minWidth: '0px' }}>
-          <div class="small faint">{d?.name || item.name}</div>
+          <div class="small faint">{t('originalName')}: {d?.name || item.name}</div>
           {d && (
             <div class="tiny faint" style={{ whiteSpace: 'pre-line', marginTop: '6px' }}>
               {d.info.join('\n')}

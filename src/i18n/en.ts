@@ -70,6 +70,7 @@ export const en: Record<keyof typeof vi, string> = {
   resNo: 'Missing',
   startReading: 'Start reading',
   author: 'Author',
+  originalName: 'Original title',
   checkNew: 'Check for new chapters',
   newChapters: '{n} new chapters',
   noNewChapters: 'No new chapters yet',
