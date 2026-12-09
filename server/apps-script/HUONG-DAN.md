@@ -24,14 +24,14 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
 6. Khi sửa `Code.gs`: **Deploy → Manage deployments → Edit → Version: New version** để giữ nguyên URL.
 
 ### Bản biên tập trên Drive
-Mỗi truyện có một thư mục trong Translated, bên trong là **một file EPUB** (`<tên thư mục>.epub`) chứa mọi chương đã biên tập
+Mỗi truyện là **một file EPUB** nằm thẳng trong Translated (`Tên Trung - Tên Việt.epub`, không có thư mục riêng) chứa mọi chương đã biên tập
 (mục lục tự cập nhật, tải về đọc được ngay). Chương mới được thêm vào, chương biên tập lại thì ghi đè.
-Các file `Chương N - ….txt` kiểu cũ tự được chuyển vào EPUB ở lần ghi tiếp theo rồi bỏ vào thùng rác.
+Truyện còn thư mục riêng kiểu cũ (EPUB hoặc các file `Chương N - ….txt` bên trong) tự được gộp vào file EPUB ở lần ghi tiếp theo rồi thư mục cũ bỏ vào thùng rác.
 
 ### Kiểm tra và xử lý lỗi
 - Trên GitHub: **Actions → proxy-check → Run workflow**. Workflow gọi thử mọi hàm proxy và in ✔/✘:
   manifest, config, không lộ API key, từ chối token sai, configAppend,
-  và ghi/đọc/tìm chương trong `Translated/_GB_SelfTest` (có thể xoá thư mục này sau khi kiểm tra).
+  và ghi/đọc/tìm chương trong `Translated/_GB_SelfTest.epub` (có thể xoá file này sau khi kiểm tra).
 - `putChapter … Access denied: DriveApp`: tài khoản chạy Apps Script **không ghi được** vào thư mục Translated.
   Khi đó chương biên tập không bao giờ được đẩy lên Drive, nên người dùng khác cũng không dùng lại được. Cách sửa:
   1. Dán bản `Code.gs` mới nhất, chọn `selfTest` → **Run**, rồi chấp nhận mọi quyền Drive được hỏi.

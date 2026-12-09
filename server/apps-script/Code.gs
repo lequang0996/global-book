@@ -100,29 +100,29 @@ var ACTIONS = {
   },
 
   findStory: function (req) {
-    var folder = findStoryFolder_(req.folder, req.key);
-    if (!folder) return { folder: null, chapters: [] };
+    var epub = findStoryEpub_(req.folder, req.key);
+    var old = findStoryFolder_(req.folder, req.key); // bố cục cũ: thư mục riêng cho truyện
+    if (!epub && !old) return { folder: null, chapters: [] };
     var names = [];
-    var epub = findEpub_(folder);
-    if (epub) {
-      var meta = readEpub_(epub).meta;
-      sortedNums_(meta).forEach(function (n) { names.push(meta[n] || 'Chương ' + n); });
+    var meta = readEpub_(epub || (old && findEpub_(old))).meta;
+    sortedNums_(meta).forEach(function (n) { names.push(meta[n] || 'Chương ' + n); });
+    if (old) {
+      var it = old.getFiles();
+      while (it.hasNext()) {
+        var f = it.next();
+        if (!/\.epub$/i.test(f.getName())) names.push(f.getName());
+      }
     }
-    var it = folder.getFiles();
-    while (it.hasNext()) {
-      var f = it.next();
-      if (!/\.epub$/i.test(f.getName())) names.push(f.getName());
-    }
-    return { folder: folder.getName(), chapters: names };
+    return { folder: epub ? epub.getName().replace(/\.epub$/i, '') : old.getName(), chapters: names };
   },
 
   /** Đọc một chương: từ file EPUB của truyện (có bộ nhớ đệm), hoặc file .txt cũ nếu chưa chuyển. */
   getChapter: function (req) {
-    var folder = findStoryFolder_(req.folder, req.key);
-    if (!folder) return null;
     var number = cleanNum_(req.number);
     if (!number) return null;
-    var epub = findEpub_(folder);
+    var epub = findStoryEpub_(req.folder, req.key);
+    var old = epub ? null : findStoryFolder_(req.folder, req.key);
+    if (!epub && old) epub = findEpub_(old);
     if (epub) {
       var cache = CacheService.getScriptCache();
       var ck = 'gbc:' + epub.getId() + ':' + epub.getLastUpdated().getTime() + ':';
@@ -143,12 +143,16 @@ var ACTIONS = {
       var blob = at >= 0 ? book.files[chapterPath_(number)] : null;
       if (blob) return { name: epub.getName(), text: xhtmlToText_(blob.getDataAsString('UTF-8')) };
     }
-    var f = findChapterFile_(folder, number);
+    if (!old) return null;
+    var f = findChapterFile_(old, number);
     if (!f) return null;
     return { name: f.getName(), text: f.getBlob().getDataAsString('UTF-8') };
   },
 
-  /** Ghi (ghi đè) một chương vào file EPUB của truyện: "<thư mục truyện>.epub" trong thư mục truyện. */
+  /**
+   * Ghi (ghi đè) một chương vào file EPUB của truyện, nằm thẳng trong thư mục Translated:
+   * "Translated/<Tên Trung - Tên Việt>.epub". Truyện còn thư mục riêng (bố cục cũ): gộp EPUB/.txt cũ vào rồi bỏ thư mục vào thùng rác.
+   */
   putChapter: function (req) {
     var text = String(req.text || '');
     if (!text.trim()) throw new Error('EMPTY');
@@ -158,27 +162,31 @@ var ACTIONS = {
     var lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try {
-      var folder = findStoryFolder_(req.folder, req.key);
-      if (!folder) folder = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER')).createFolder(safe_(req.folder || req.key));
-      var epub = findEpub_(folder);
+      var root = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER'));
+      var epub = findStoryEpub_(req.folder, req.key);
       var book = readEpub_(epub);
-      // chuyển các chương .txt cũ (nếu có) vào EPUB rồi bỏ vào thùng rác
-      var olds = [];
-      var it = folder.getFiles();
-      while (it.hasNext()) {
-        var f = it.next();
-        var m = /^ch(?:ư|u)(?:ơ|o)ng\s*0*([0-9][0-9.]*)\b.*\.txt$/i.exec(f.getName());
-        if (!m) continue;
-        var n = cleanNum_(m[1]);
-        if (n && !book.meta[n]) setChapter_(book, n, f.getBlob().getDataAsString('UTF-8'));
-        olds.push(f);
+      var old = findStoryFolder_(req.folder, req.key);
+      if (old) {
+        var ob = readEpub_(findEpub_(old));
+        sortedNums_(ob.meta).forEach(function (n) {
+          var b = ob.files[chapterPath_(n)];
+          if (b && !book.meta[n]) setChapter_(book, n, xhtmlToText_(b.getDataAsString('UTF-8')));
+        });
+        var it = old.getFiles();
+        while (it.hasNext()) {
+          var f = it.next();
+          var m = /^ch(?:ư|u)(?:ơ|o)ng\s*0*([0-9][0-9.]*)\b.*\.txt$/i.exec(f.getName());
+          if (!m) continue;
+          var n = cleanNum_(m[1]);
+          if (n && !book.meta[n]) setChapter_(book, n, f.getBlob().getDataAsString('UTF-8'));
+        }
       }
       setChapter_(book, number, text);
-      var name = epubFileName_(folder);
-      var blob = buildEpub_(book, epubTitle_(folder), name);
-      folder.createFile(blob); // DriveApp không thay được nội dung nhị phân -> tạo file mới, bỏ file cũ vào thùng rác
+      var base = epub ? epub.getName().replace(/\.epub$/i, '') : old ? safe_(old.getName()) : safe_(req.folder || req.key);
+      var name = base + '.epub';
+      root.createFile(buildEpub_(book, titleOf_(base), name)); // DriveApp không thay được nội dung nhị phân -> tạo file mới, bỏ file cũ vào thùng rác
       if (epub) epub.setTrashed(true);
-      olds.forEach(function (f) { f.setTrashed(true); });
+      if (old) old.setTrashed(true);
       return { name: name };
     } finally {
       lock.releaseLock();
@@ -278,19 +286,33 @@ function chapterPath_(n) {
   return EPUB_DIR + 'ch-' + n + '.xhtml';
 }
 
-function epubFileName_(folder) {
-  return safe_(folder.getName()) + '.epub';
-}
-
-/** Tên sách: phần tiếng Việt của thư mục "Tên Trung - Tên Việt", hoặc cả tên thư mục. */
-function epubTitle_(folder) {
-  var name = folder.getName();
+/** Tên sách: phần tiếng Việt của "Tên Trung - Tên Việt", hoặc cả tên. */
+function titleOf_(name) {
   var i = name.indexOf(' - ');
   return i > 0 ? name.slice(i + 3) : name;
 }
 
+/** File EPUB của truyện nằm thẳng trong Translated: "<tên>.epub", hoặc "<key>.epub" / "<key> - ….epub". */
+function findStoryEpub_(name, key) {
+  var root = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER'));
+  name = safe_(name);
+  key = safe_(key);
+  var tries = [name, key].filter(function (x) { return x; });
+  for (var i = 0; i < tries.length; i++) {
+    var it = root.getFilesByName(tries[i] + '.epub');
+    if (it.hasNext()) return it.next();
+  }
+  if (!key) return null;
+  var it2 = root.searchFiles('title contains "' + key.replace(/["\\]/g, ' ') + '" and trashed = false');
+  while (it2.hasNext()) {
+    var f = it2.next();
+    if (f.getName().indexOf(key + ' - ') === 0 && /\.epub$/i.test(f.getName())) return f;
+  }
+  return null;
+}
+
 function findEpub_(folder) {
-  var it = folder.getFilesByName(epubFileName_(folder));
+  var it = folder.getFilesByName(safe_(folder.getName()) + '.epub');
   if (it.hasNext()) return it.next();
   var all = folder.getFiles();
   while (all.hasNext()) {

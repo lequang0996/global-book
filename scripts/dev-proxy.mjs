@@ -49,7 +49,8 @@ function stripKeys(text) {
     return JSON.stringify(o, null, 2);
   } catch { return '{}'; }
 }
-const epubPath = (folder) => join(LOCAL, 'Translated', safe(folder), `${safe(folder)}.epub`);
+// giống Code.gs: EPUB của truyện nằm thẳng trong Translated (không có thư mục riêng)
+const epubPath = (folder) => join(LOCAL, 'Translated', `${safe(folder)}.epub`);
 const chapRe = (n) => new RegExp(`^ch(ư|u)(ơ|o)ng\\s*0*${String(n).replace(/[.\-]/g, '\\$&')}(\\s|[-:.]|$)`, 'i');
 
 export function gbDevProxy(env) {
@@ -90,24 +91,28 @@ export function gbDevProxy(env) {
       const f = await findStory(folder, key);
       const dir = join(LOCAL, 'Translated', safe(folder));
       const local = [];
-      if (existsSync(dir)) {
-        const ep = epubPath(folder);
-        if (existsSync(ep)) { const b = readEpub(readFileSync(ep)); local.push(...sortedNums(b.meta).map((n) => b.meta[n])); }
-        local.push(...readdirSync(dir).filter((x) => !/\.epub$/i.test(x)));
-      }
+      const ep = [epubPath(folder), join(dir, `${safe(folder)}.epub`)].find((x) => existsSync(x));
+      if (ep) { const b = readEpub(readFileSync(ep)); local.push(...sortedNums(b.meta).map((n) => b.meta[n])); }
+      if (existsSync(dir)) local.push(...readdirSync(dir).filter((x) => !/\.epub$/i.test(x)));
       if (!f) return { folder: local.length ? safe(folder) : null, chapters: local };
       return { folder: f.name, chapters: [...(await listFolder(f.id)).map((e) => e.name), ...local] };
     },
     getChapter: async ({ folder, key, number }) => {
       const dir = join(LOCAL, 'Translated', safe(folder));
-      const ep = epubPath(folder);
-      if (existsSync(ep)) {
+      for (const ep of [epubPath(folder), join(dir, `${safe(folder)}.epub`)]) {
+        if (!existsSync(ep)) continue;
         const text = chapterText(readEpub(readFileSync(ep)), number);
         if (text) return { name: `${safe(folder)}.epub`, text };
       }
       if (existsSync(dir)) {
         const n = readdirSync(dir).find((x) => chapRe(number).test(x));
         if (n) return { name: n, text: readFileSync(join(dir, n), 'utf8') };
+      }
+      const rootEp = (await listFolder(F.tr)).find((e) => !e.folder && (e.name === `${safe(folder)}.epub` || e.name === `${safe(key)}.epub`));
+      if (rootEp) {
+        const r = await fetch(dl(rootEp.id), { headers: { 'User-Agent': UA } });
+        const text = r.ok ? chapterText(readEpub(Buffer.from(await r.arrayBuffer())), number) : null;
+        if (text) return { name: rootEp.name, text };
       }
       const f = await findStory(folder, key);
       if (!f) return null;
@@ -123,11 +128,16 @@ export function gbDevProxy(env) {
     },
     // giống Code.gs: mỗi truyện một file EPUB, chương .txt cũ được chuyển vào rồi xoá
     putChapter: async ({ folder, number, text }) => {
-      const dir = join(LOCAL, 'Translated', safe(folder));
-      mkdirSync(dir, { recursive: true });
+      const dir = join(LOCAL, 'Translated', safe(folder)); // bố cục cũ: thư mục riêng -> gộp vào rồi xoá
+      mkdirSync(join(LOCAL, 'Translated'), { recursive: true });
       const ep = epubPath(folder);
       const book = readEpub(existsSync(ep) ? readFileSync(ep) : null);
-      for (const x of readdirSync(dir)) {
+      const oldEp = join(dir, `${safe(folder)}.epub`);
+      if (existsSync(oldEp)) {
+        const ob = readEpub(readFileSync(oldEp));
+        for (const n of sortedNums(ob.meta)) if (!book.meta[n]) { const t = chapterText(ob, n); if (t) setChapter(book, n, t); }
+      }
+      for (const x of existsSync(dir) ? readdirSync(dir) : []) {
         const m = /^ch(?:ư|u)(?:ơ|o)ng\s*0*([0-9][0-9.]*)\b.*\.txt$/i.exec(x);
         if (!m) continue;
         if (!book.meta[m[1]]) setChapter(book, m[1], readFileSync(join(dir, x), 'utf8'));
@@ -136,6 +146,7 @@ export function gbDevProxy(env) {
       setChapter(book, number, text);
       const title = safe(folder).includes(' - ') ? safe(folder).split(' - ').slice(1).join(' - ') : safe(folder);
       writeFileSync(ep, buildEpub(book, title));
+      if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
       return { name: `${safe(folder)}.epub` };
     },
   };
