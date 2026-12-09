@@ -5,6 +5,7 @@
 import { signal } from '@preact/signals';
 import { type Chapter, type Story } from './db';
 import { ensureSource } from './library';
+import { ChallengeError } from './web/webpage';
 
 export interface DlJob {
   total: number;
@@ -67,7 +68,8 @@ async function fetchOne(story: Story, ch: Chapter): Promise<boolean> {
   active.add(key);
   try {
     return (await ensureSource(story, ch, true)).length > 0;
-  } catch {
+  } catch (e) {
+    if (e instanceof ChallengeError) throw e; // trang đòi xác minh: dừng cả lượt tải
     return false;
   } finally {
     active.delete(key);
@@ -81,6 +83,20 @@ function markDone(id: string, idx: number) {
 }
 
 async function run(story: Story) {
+  try {
+    await runInner(story);
+  } catch {
+    // trang đòi xác minh (69shuba): dừng, các chương còn lại tính là chưa tải; người dùng mở chương để xác minh rồi tải lại
+    const id = story.id;
+    const left = pending.get(id)?.length || 0;
+    const j = dlJobs.value[id];
+    setJob(id, j ? { ...j, failed: j.failed + left, running: false } : null);
+    pending.delete(id);
+    cancelled.delete(id);
+  }
+}
+
+async function runInner(story: Story) {
   const id = story.id;
   const failed: Chapter[] = [];
   for (;;) {

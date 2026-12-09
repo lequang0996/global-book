@@ -226,7 +226,7 @@ export async function setSource(story: Story, ch: Chapter, lines: string[]) {
 }
 
 /** Lấy nguyên văn chương; chương online lấy về được lưu luôn trên máy (tải chương miễn phí), save=false chỉ giữ tạm. */
-export async function ensureSource(story: Story, ch: Chapter, save = true): Promise<string[]> {
+export async function ensureSource(story: Story, ch: Chapter, save = true, interactive = false): Promise<string[]> {
   const have = await getText(story.id, ch.idx, 'src');
   if (have && have.length) return have;
   if (story.kind !== 'web' || !ch.url) return have || [];
@@ -237,7 +237,7 @@ export async function ensureSource(story: Story, ch: Chapter, save = true): Prom
     const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
     const site = siteFor(story.url);
     if (!site) throw new Error(t('unsupportedUrl'));
-    const raw = await site.chapter(ch.url, ch.title, (l) => strip.test(l));
+    const raw = await site.chapter(ch.url, ch.title, (l) => strip.test(l), interactive);
     lines = cl.apply(raw);
     // chương rỗng là lỗi (không giữ vào bộ nhớ tạm, không coi là đã tải) -> lần mở sau tải lại
     if (!lines.length) throw new Error(t('chapterEmpty'));

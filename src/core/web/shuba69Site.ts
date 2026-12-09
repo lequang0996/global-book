@@ -100,8 +100,8 @@ export const shuba69Site: SiteAdapter = {
   async intro(url) {
     return introText((await bookDoc(url)).doc);
   },
-  async chapter(url, title, strip) {
-    const { doc } = await loadPage(url, { ready: '.txtnav' });
+  async chapter(url, title, strip, interactive) {
+    const { doc } = await loadPage(url, { ready: '.txtnav', interactive: !!interactive });
     return chapterLines(doc, title, strip);
   },
 };

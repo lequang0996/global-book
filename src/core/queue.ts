@@ -5,6 +5,7 @@ import { t } from '../i18n';
  */
 import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
+import { ChallengeError } from './web/webpage';
 import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
 import { settings, readingLang } from './settings';
 import type { CancelToken } from './gemini';
@@ -130,6 +131,12 @@ async function work() {
       if (code === 'cancel') {
         log('⏹');
         return;
+      }
+      // trang nguồn đòi xác minh (chạy nền không hiện trang xác minh): dừng hàng chờ, không tính là chương lỗi
+      if (e instanceof ChallengeError) {
+        lastError.value = msg;
+        queue.value = queue.value.filter((q) => q.storyId !== job.storyId || q.force);
+        continue;
       }
       lastError.value = code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : msg;
       log(`✗ ${msg}`);

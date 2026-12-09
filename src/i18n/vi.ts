@@ -304,6 +304,7 @@ export const vi = {
   nerAllNote: 'Phân tích tên chỉ chạy trên các chương đã tải về máy. App bắt đầu tải {n} chương còn lại (1 chương mỗi giây, miễn phí); chương nào lỗi sẽ được tải lại một lần, vẫn lỗi thì bỏ qua. Tải xong bấm Phân tích tên lần nữa để có đủ cả truyện.',
   geminiQuota: 'Các API key đã hết lượt dùng Gemini lúc này (hạn mức theo ngày reset lúc 14–15h giờ Việt Nam). Thêm key khác hoặc thử lại sau.',
   rdDictLoading: 'Đang tải từ điển convert… {p}%. Chương sẽ tự hiện khi tải xong.',
+  onlineVerifyLater: 'Trang đang yêu cầu xác minh; việc tải nền tạm dừng. Mở một chương để xác minh rồi app tự chạy tiếp.',
   rdFind: 'Tìm trong chương',
   rdFindPh: 'Tìm chữ trong chương…',
   findNone: 'Không thấy',

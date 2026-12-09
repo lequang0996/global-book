@@ -100,7 +100,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const listeningHere = k.startsWith(`${story.id}|${ch.idx}|`);
       // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
       if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
-      const src = await ensureSource(story, ch);
+      const src = await ensureSource(story, ch, true, true); // người dùng đang mở chương: được hiện trang xác minh
       c.raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)];
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
     } catch (e) {

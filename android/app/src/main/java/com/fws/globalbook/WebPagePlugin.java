@@ -186,6 +186,7 @@ public class WebPagePlugin extends Plugin {
         final PluginCall call;
         final String url, ready, hint, closeLabel;
         final int timeout, quiet;
+        final boolean interactive; // false: việc chạy nền -> gặp trang xác minh thì trả về ngay (challenge=true), không hiện lên
         boolean finished = false, shown = false;
         long startedAt, cfSince = 0;
         String lastUrl = "";
@@ -198,6 +199,7 @@ public class WebPagePlugin extends Plugin {
             this.closeLabel = call.getString("close", "Close");
             this.timeout = call.getInt("timeout", 180000);
             this.quiet = call.getInt("quietTimeout", 25000);
+            this.interactive = call.getBoolean("interactive", true);
         }
 
         void start() {
@@ -244,6 +246,10 @@ public class WebPagePlugin extends Plugin {
                         if (cfSince == 0) cfSince = now;
                         // trang kiểm tra không tự qua sau 3 s -> cho người dùng tự xác minh
                         if (!shown && now - cfSince > 3000) {
+                            if (!interactive) {
+                                challenge();
+                                return;
+                            }
                             shown = true;
                             show(hint, closeLabel);
                         }
@@ -266,6 +272,20 @@ public class WebPagePlugin extends Plugin {
 
         void closed() {
             snapshot(true);
+        }
+
+        /** Việc chạy nền gặp trang xác minh: trả về ngay, không làm phiền người dùng. */
+        void challenge() {
+            if (finished) return;
+            finished = true;
+            JSObject ret = new JSObject();
+            ret.put("html", "");
+            ret.put("url", lastUrl);
+            ret.put("shown", false);
+            ret.put("closed", false);
+            ret.put("challenge", true);
+            call.resolve(ret);
+            end();
         }
 
         void succeed(String html, boolean closedByUser) {

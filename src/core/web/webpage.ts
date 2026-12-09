@@ -18,7 +18,8 @@ interface WebPagePlugin {
     close?: string;
     timeout?: number;
     quietTimeout?: number;
-  }): Promise<{ html: string; url: string; shown: boolean; closed: boolean }>;
+    interactive?: boolean;
+  }): Promise<{ html: string; url: string; shown: boolean; closed: boolean; challenge?: boolean }>;
 }
 const WebPage = registerPlugin<WebPagePlugin>('WebPage');
 
@@ -34,10 +35,28 @@ export interface PageOpts {
   method?: 'GET' | 'POST';
   form?: Record<string, string>;
   charset?: string;
+  /** false: việc chạy nền (tải chương, biên tập, phân tích tên) -> không hiện trang xác minh, gặp thì báo lỗi */
+  interactive?: boolean;
 }
+
+/** Trang đòi xác minh mà đang chạy nền (hoặc người dùng vừa bấm Đóng): tạm dừng việc nền với trang đó. */
+export class ChallengeError extends Error {
+  constructor() {
+    super(t('onlineVerifyLater'));
+  }
+}
+const PAUSE_MS = 10 * 60_000;
+const pausedUntil = new Map<string, number>(); // host -> thời điểm được thử lại việc nền
 
 export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Document; url: string; closed: boolean }> {
   if (!isNative) throw new NeedAppError();
-  const r = await WebPage.load({ ...o, url, hint: t('onlineVerifyHint'), close: t('close') });
+  const host = new URL(url).host;
+  const interactive = o.interactive !== false;
+  if (!interactive && (pausedUntil.get(host) || 0) > Date.now()) throw new ChallengeError();
+  const r = await WebPage.load({ ...o, interactive, url, hint: t('onlineVerifyHint'), close: t('close') });
+  // gặp xác minh khi chạy nền, hoặc người dùng không xác minh mà bấm Đóng -> 10 phút không chạy nền với trang này
+  if (r.challenge || r.closed) pausedUntil.set(host, Date.now() + PAUSE_MS);
+  else if (r.shown) pausedUntil.delete(host);
+  if (r.challenge) throw new ChallengeError();
   return { doc: new DOMParser().parseFromString(r.html || '', 'text/html'), url: r.url || url, closed: r.closed };
 }

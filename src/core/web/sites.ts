@@ -47,7 +47,8 @@ export interface SiteAdapter {
   book(url: string): Promise<BookInfo>;
   toc(bookUrl: string): Promise<TocItem[]>;
   intro(bookUrl: string): Promise<string>;
-  chapter(url: string, title: string, strip: (l: string) => boolean): Promise<string[]>;
+  /** interactive: người dùng đang mở chương này (được hiện trang xác minh); mặc định là việc chạy nền */
+  chapter(url: string, title: string, strip: (l: string) => boolean, interactive?: boolean): Promise<string[]>;
 }
 
 const ADAPTERS: SiteAdapter[] = [sto9Site, shuba69Site];
