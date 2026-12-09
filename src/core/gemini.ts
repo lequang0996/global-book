@@ -18,7 +18,9 @@ const SAFETY = ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_C
 );
 
 export class GeminiError extends Error {
-  constructor(message: string, public code: 'quota' | 'key' | 'model' | 'other' | 'cancel' | 'nokey' | 'validate' = 'other') {
+  /** quota: chặn cặp model|key trong bao lâu (ms); busy: model đang quá tải. */
+  blockMs?: number;
+  constructor(message: string, public code: 'quota' | 'key' | 'model' | 'busy' | 'other' | 'cancel' | 'nokey' | 'validate' = 'other') {
     super(message);
   }
 }
@@ -34,6 +36,23 @@ const blocked = new Map<string, number>(); // `${model}|${keyIdx}` -> hết hạ
 const deadKeys = new Set<number>();
 let curKey = 0;
 let keysSig = '';
+
+/**
+ * Thời gian chặn một cặp model|key sau lỗi 429: hết hạn mức theo ngày -> đến lúc reset (0h giờ Thái Bình Dương);
+ * giới hạn theo phút -> theo RetryInfo của Google (mặc định 60 giây).
+ */
+function quotaBlockMs(err: any): number {
+  const details: any[] = Array.isArray(err?.details) ? err.details : [];
+  const daily = details.some((d) => (d?.violations || []).some((v: any) => /PerDay/i.test(String(v?.quotaId || ''))));
+  if (daily) {
+    const now = new Date();
+    const reset = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 8); // 0h PST = 8h UTC
+    return (reset > now.getTime() ? reset : reset + 86_400_000) - now.getTime();
+  }
+  const retry = details.find((d) => /RetryInfo/.test(String(d?.['@type'] || '')))?.retryDelay;
+  const sec = parseFloat(String(retry || ''));
+  return (Number.isFinite(sec) && sec > 0 ? sec + 2 : 60) * 1000;
+}
 
 async function callOnce(model: string, keys: string[], keyIdx: number, system: string, text: string, json: boolean): Promise<string> {
   const g = appConfig.value.gemini;
@@ -70,7 +89,13 @@ async function callOnce(model: string, keys: string[], keyIdx: number, system: s
         }
         const msg = String(err.message || e.body.slice(0, 200));
         const status = String(err.status || '');
-        if (e.status === 429 || status === 'RESOURCE_EXHAUSTED' || /quota/i.test(msg)) throw new GeminiError(msg, 'quota');
+        if (e.status === 429 || status === 'RESOURCE_EXHAUSTED' || /quota/i.test(msg)) {
+          const ge = new GeminiError(msg, 'quota');
+          ge.blockMs = quotaBlockMs(err);
+          throw ge;
+        }
+        // model đang quá tải (503 UNAVAILABLE / 500): sang model khác, không tốn lượt thử lại
+        if (e.status === 503 || e.status === 500 || status === 'UNAVAILABLE') throw new GeminiError(msg, 'busy');
         if (e.status === 404 || (e.status === 400 && /model/i.test(msg) && /not.*found/i.test(msg))) throw new GeminiError(msg, 'model');
         if (e.status === 401 || e.status === 403 || /api key not valid/i.test(msg)) throw new GeminiError(msg, 'key');
         throw new GeminiError(`HTTP ${e.status}: ${msg}`);
@@ -128,9 +153,10 @@ export async function generate(
     blocked.clear();
     curKey = 0;
   }
-  const cooldown = Number(appConfig.value.gemini.quota_cooldown_seconds ?? 900) * 1000;
   const budget = opts.retry || newRetryBudget();
   let lastErr: GeminiError | null = null;
+  // mọi cặp model|key đang bị chặn tạm (giới hạn theo phút, model quá tải): chờ rồi thử lại, tối đa 3 vòng
+  for (let round = 0; round < 3; round++) {
   for (const model of MODEL_ORDER) {
     let tried = 0; // số key đã thử với model này (không tính lần thử lại)
     while (tried < keys.length) {
@@ -150,8 +176,13 @@ export async function generate(
         const ge = e instanceof GeminiError ? e : new GeminiError(String(e));
         lastErr = ge;
         if (ge.code === 'nokey' || ge.code === 'cancel') throw ge;
+        if (ge.code === 'busy') {
+          for (let i = 0; i < keys.length; i++) blocked.set(`${model}|${i}`, Date.now() + 60_000);
+          opts.log?.(`[${model}] quá tải → model tiếp theo`);
+          break;
+        }
         if (ge.code === 'quota') {
-          blocked.set(`${model}|${k}`, Date.now() + cooldown);
+          blocked.set(`${model}|${k}`, Date.now() + (ge.blockMs ?? 60_000));
           opts.log?.(`[${model}] key ${k + 1}: quota → key tiếp theo`);
           curKey = (k + 1) % keys.length;
           tried++;
@@ -176,7 +207,16 @@ export async function generate(
     }
     if (tried >= keys.length) opts.log?.(`[${model}] hết quota mọi key → model tiếp theo`);
   }
-  throw lastErr && lastErr.code !== 'model' ? lastErr : new GeminiError('All keys/models exhausted', 'quota');
+    // cặp sớm nhất được mở lại trong vòng 2 phút -> chờ rồi thử lại; không thì báo hết hạn mức
+    const now = Date.now();
+    let soonest = Infinity;
+    for (const model of MODEL_ORDER)
+      for (let i = 0; i < keys.length; i++) if (!deadKeys.has(i)) soonest = Math.min(soonest, Math.max(now, blocked.get(`${model}|${i}`) || 0));
+    if (soonest - now > 120_000) break;
+    opts.log?.(`chờ ${Math.ceil((soonest - now) / 1000)}s rồi thử lại`);
+    await waitCancellable(soonest - now, opts.cancel);
+  }
+  throw lastErr && !['model', 'busy'].includes(lastErr.code) ? lastErr : new GeminiError('All keys/models exhausted', 'quota');
 }
 
 const splitOut = (out: string) =>
