@@ -3816,3 +3816,30 @@ input[type='range'] {
 ::highlight(gb-find-cur) { background-color: rgba(255, 140, 0, 0.75); }
 .junk-list { display: flex; flex-direction: column; gap: 6px; }
 .junk-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--surface-2, var(--accent-soft)); word-break: break-all; }
+
+/* ---------------------------------------------------------------- app Android: không dùng hiệu ứng làm mờ nặng */
+:root[data-native] {
+  --glass: rgba(255, 255, 255, 0.96);
+}
+:root[data-native][data-theme='dark'] {
+  --glass: rgba(17, 28, 51, 0.96);
+}
+:root[data-native] *,
+:root[data-native] *::before,
+:root[data-native] *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+:root[data-native] .story-bg {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-native] .story-bg img {
+  display: none;
+}
+:root[data-native] .story-bg-grad {
+  background:
+    radial-gradient(70% 90% at 15% 10%, rgba(30, 58, 110, 0.35), transparent 70%),
+    radial-gradient(60% 80% at 90% 0%, rgba(201, 146, 53, 0.3), transparent 70%),
+    linear-gradient(transparent 55%, var(--bg));
+}

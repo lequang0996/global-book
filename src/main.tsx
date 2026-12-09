@@ -10,6 +10,11 @@ import '@fontsource/itim/latin-ext-400.css';
 import '@fontsource/itim/vietnamese-400.css';
 import { doodleTile } from './assets/doodle.js';
 import './styles/app.css';
+import { Capacitor } from '@capacitor/core';
+
+// app Android: tắt các hiệu ứng làm mờ nặng (backdrop-filter, blur lớn, mask) — driver đồ hoạ của một số máy/trình giả lập
+// (vd. BlueStacks trên GPU NVIDIA) sập khi vẽ chúng
+if (Capacitor.isNativePlatform()) document.documentElement.dataset.native = '1';
 import { App } from './ui/App';
 import { back } from './ui/kit';
 import { autoBackup, autoRestore } from './core/backup';
