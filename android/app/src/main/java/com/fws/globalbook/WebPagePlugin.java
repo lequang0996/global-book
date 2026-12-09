@@ -111,12 +111,16 @@ public class WebPagePlugin extends Plugin {
         detach();
         if (parking == null) {
             parking = new FrameLayout(getActivity());
-            parking.setTranslationX(-100000f);
+            // ẩn bằng INVISIBLE (trang vẫn tải, JS vẫn chạy, không vẽ lên GPU); dời ra xa -100000 px làm trình giả lập
+            // (BlueStacks) sập khi WebView vẽ
+            parking.setVisibility(View.INVISIBLE);
             parking.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             ViewGroup root = getActivity().findViewById(android.R.id.content);
             root.addView(parking, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         parking.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        parking.setClickable(false);
+        parking.setFocusable(false);
     }
 
     private void detach() {
