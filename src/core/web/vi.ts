@@ -2,6 +2,7 @@
 import { engine } from '../qt/engine';
 import { dictStore } from '../qt/dict';
 import { db } from '../db';
+import { unsealText } from '../vault';
 
 const HAN = /[㐀-鿿]/;
 const memo = new Map<string, string>();
@@ -55,17 +56,14 @@ export async function zhQuery(query: string): Promise<string[]> {
     }
   };
   const d = await db();
-  let cur = await d.transaction('dict', 'readonly').store.openCursor();
-  while (cur) {
-    const row = cur.value as { key: string; data: string };
+  // đọc hết rồi mới giải mã (giao dịch IndexedDB tự đóng khi chờ việc khác)
+  for (const row of (await d.getAll('dict')) as { key: string; data: unknown }[]) {
     const table = row.key.slice(0, row.key.indexOf(':'));
-    if (table in RANK) {
-      for (const line of row.data.split('\n')) {
-        const p = line.indexOf('=');
-        if (p > 0) scan(table, line.slice(0, p), line.slice(p + 1));
-      }
+    if (!(table in RANK)) continue;
+    for (const line of (await unsealText(row.data)).split('\n')) {
+      const p = line.indexOf('=');
+      if (p > 0) scan(table, line.slice(0, p), line.slice(p + 1));
     }
-    cur = await cur.continue();
   }
   for (const [table, m] of await dictStore.loadOverlay()) for (const [k, v] of m) if (v && table in RANK) scan(table, k, v);
   const want = new Set(syl);

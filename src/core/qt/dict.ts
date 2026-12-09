@@ -8,6 +8,7 @@
  * Sửa từ điển của người dùng lưu ở bảng overlay (chỉ trên máy), ưu tiên cao hơn từ điển gốc.
  */
 import { blobGet, db, listOverlay, putOverlay, listNames, type StoryName } from '../db';
+import { unsealText } from '../vault';
 
 export type Table = 'name' | 'pronoun' | 'vp' | 'phienam';
 export const TABLES: Table[] = ['name', 'pronoun', 'vp'];
@@ -118,8 +119,9 @@ export class DictStore {
     if (this.phienam) return this.phienam;
     const b = await blobGet('dict:phienam');
     const m = new Map<string, string>();
-    if (b && typeof b.data === 'string') {
-      for (const line of b.data.split('\n')) {
+    const text = b ? await unsealText(b.data) : '';
+    if (text) {
+      for (const line of text.split('\n')) {
         const kv = splitEntry(line.replace(/\r$/, ''));
         if (kv) m.set(kv[0], kv[1]);
       }
@@ -131,7 +133,8 @@ export class DictStore {
   async ruleLines(): Promise<string[]> {
     if (this.rules) return this.rules;
     const b = await blobGet('dict:rule');
-    this.rules = b && typeof b.data === 'string' ? b.data.split(/\r?\n/) : [];
+    const text = b ? await unsealText(b.data) : '';
+    this.rules = text ? text.split(/\r?\n/) : [];
     return this.rules;
   }
 
@@ -149,8 +152,9 @@ export class DictStore {
       const tx = d.transaction('dict', 'readonly');
       const rows = await Promise.all(missing.map((f) => tx.store.get(`${table}:${f}`)));
       await tx.done;
+      const texts = await Promise.all(rows.map((r) => (r ? unsealText(r.data) : '')));
       missing.forEach((f, i) => {
-        const m = rows[i] ? parseBucket(rows[i]!.data) : new Map<string, string>();
+        const m = texts[i] ? parseBucket(texts[i]) : new Map<string, string>();
         this.cache.set(`${table}:${f}`, m);
         out.set(f, m);
       });

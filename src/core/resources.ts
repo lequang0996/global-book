@@ -17,6 +17,7 @@ import { dictStore } from './qt/dict';
 import { isNative } from './platform';
 import ResWorker from '../workers/resources.worker?worker';
 import { PIPER_VOICES, refreshPiperReady } from './piper';
+import { seal } from './vault';
 
 export type ResState = 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
 export interface ResStatus {
@@ -45,6 +46,9 @@ export function dictTableFor(fileName: string) {
   const n = fileName.toLowerCase().replace(/_merged/, '');
   return DICT_FILES[n];
 }
+
+/** Phiên bản lưu trữ mã hoá (vault.ts); đổi số này thì app tải lại và mã hoá lại dữ liệu. */
+const VAULT_VER = 1;
 
 const LAC_NEED = ['lac_weights.bin', 'word.dic', 'tag.dic', 'q2b.dic'];
 const LAC_OPT = ['nhanxung.txt', 'phienam.txt'];
@@ -182,6 +186,9 @@ export async function syncResources(force = false): Promise<void> {
     }
     // 2. từ điển + model
     const man = await remote.manifest();
+    // dữ liệu tải từ bản cũ (chưa mã hoá) -> tải lại một lần để lưu dạng mã hoá
+    const resealing = (await kvGet<number>('res:vault', 0)) !== VAULT_VER;
+    if (resealing) force = true;
     const meta = force ? {} : await kvGet<Record<string, string>>('res:dicts', {});
     const todo = man.dicts.filter((f) => dictTableFor(f.name) && meta[f.name] !== f.updated);
     const lac = lacFiles(man.ner);
@@ -193,6 +200,7 @@ export async function syncResources(force = false): Promise<void> {
     for (const v of voiceFiles(man.voices)) if (vMeta[v.name] !== v.version || !(await blobGet(`voice:${v.name}:onnx`))) vTodo.push(v);
     const total = todo.length + (needLac ? 1 : 0) + vTodo.length;
     if (!total) {
+      await kvSet('res:vault', VAULT_VER);
       retryCount = 0;
       setStatus({ state: 'ready', step: '', progress: 1 });
       await refreshReadyFlags();
@@ -233,13 +241,14 @@ export async function syncResources(force = false): Promise<void> {
       setStatus({ step: v.onnx.name, progress: 0, done });
       const json = new TextDecoder().decode(await download(v.json, () => {}));
       const onnx = await download(v.onnx, (p) => setStatus({ progress: p }));
-      await blobSet(`voice:${v.name}:onnx`, onnx);
-      await blobSet(`voice:${v.name}:json`, json);
+      await blobSet(`voice:${v.name}:onnx`, await seal(onnx));
+      await blobSet(`voice:${v.name}:json`, await seal(json));
       vMeta[v.name] = v.version;
       await kvSet('res:voices', vMeta);
       done++;
     }
     await refreshReadyFlags();
+    await kvSet('res:vault', VAULT_VER);
     retryCount = 0;
     setStatus({ state: 'ready', step: '', progress: 1, done });
   } catch (e) {

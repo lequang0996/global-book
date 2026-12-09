@@ -9,6 +9,7 @@ import { unzipSync, strFromU8 } from 'fflate';
 import { db } from '../core/db';
 import { bucketize } from '../core/qt/dict';
 import { decodeText } from '../core/text';
+import { seal } from '../core/vault';
 
 type Msg =
   | { type: 'dict'; table: 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'; buf: ArrayBuffer }
@@ -29,8 +30,10 @@ async function storeDict(table: 'name' | 'pronoun' | 'vp', text: string) {
   const entries = [...buckets.entries()];
   const BATCH = 1500;
   for (let i = 0; i < entries.length; i += BATCH) {
+    // mã hoá trước (ngoài giao dịch IndexedDB: giao dịch tự đóng khi chờ việc không phải IndexedDB)
+    const rows = await Promise.all(entries.slice(i, i + BATCH).map(async ([first, lines]) => ({ key: `${table}:${first}`, data: await seal(lines.join('\n')) })));
     const tx = d.transaction('dict', 'readwrite');
-    for (const [first, lines] of entries.slice(i, i + BATCH)) void tx.store.put({ key: `${table}:${first}`, data: lines.join('\n') });
+    for (const r of rows) void tx.store.put(r);
     await tx.done;
     postMessage({ type: 'progress', p: Math.min(1, (i + BATCH) / entries.length) });
   }
@@ -44,7 +47,7 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
     if (m.type === 'dict') {
       const text = decodeText(m.buf);
       if (m.table === 'phienam' || m.table === 'rule') {
-        await d.put('blobs', { key: `dict:${m.table}`, data: text, at: Date.now() });
+        await d.put('blobs', { key: `dict:${m.table}`, data: await seal(text), at: Date.now() });
         postMessage({ type: 'done', count: text.length });
       } else {
         const n = await storeDict(m.table, text);
@@ -62,7 +65,7 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
       for (const n of need) if (!files[n]) throw new Error(`Model NER thiếu ${n}`);
       const w = files['model/lac_weights.bin'];
       const weights = w.buffer.slice(w.byteOffset, w.byteOffset + w.byteLength);
-      await d.put('blobs', { key: 'lac:weights', data: weights as ArrayBuffer, at: Date.now() });
+      await d.put('blobs', { key: 'lac:weights', data: await seal(weights as ArrayBuffer), at: Date.now() });
       for (const [k, f] of [
         ['lac:word', 'model/word.dic'],
         ['lac:tag', 'model/tag.dic'],
@@ -70,7 +73,7 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
         ['lac:nhanxung', 'nhanxung.txt'],
         ['lac:phienam', 'phienam.txt'],
       ] as const) {
-        if (files[f]) await d.put('blobs', { key: k, data: strFromU8(files[f]).replace(/^﻿/, ''), at: Date.now() });
+        if (files[f]) await d.put('blobs', { key: k, data: await seal(strFromU8(files[f]).replace(/^﻿/, '')), at: Date.now() });
       }
       postMessage({ type: 'done', count: weights.byteLength });
     }

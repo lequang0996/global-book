@@ -5,6 +5,7 @@
  */
 import { db } from '../core/db';
 import { LacModel, tagChapter } from '../core/ner/lacCore';
+import { unsealBin, unsealText } from '../core/vault';
 
 let model: LacModel | null = null;
 
@@ -12,12 +13,13 @@ async function load(): Promise<LacModel> {
   if (model) return model;
   const d = await db();
   const w = await d.get('blobs', 'lac:weights');
-  if (!w || !(w.data instanceof ArrayBuffer)) throw new Error('LAC_MISSING');
+  const weights = w ? await unsealBin(w.data) : null;
+  if (!weights) throw new Error('LAC_MISSING');
   const txt = async (k: string) => {
     const b = await d.get('blobs', k);
-    return b && typeof b.data === 'string' ? b.data : '';
+    return b ? unsealText(b.data) : '';
   };
-  model = new LacModel({ weights: w.data, word: await txt('lac:word'), tag: await txt('lac:tag'), q2b: await txt('lac:q2b'), nhanxung: await txt('lac:nhanxung') });
+  model = new LacModel({ weights, word: await txt('lac:word'), tag: await txt('lac:tag'), q2b: await txt('lac:q2b'), nhanxung: await txt('lac:nhanxung') });
   return model;
 }
 

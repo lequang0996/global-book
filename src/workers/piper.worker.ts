@@ -9,6 +9,7 @@ import * as ort from 'onnxruntime-web/wasm';
 // @ts-ignore: module Emscripten (CommonJS), không có kiểu
 import createPiperPhonemize from '@diffusionstudio/piper-wasm/build/piper_phonemize.js';
 import { db } from '../core/db';
+import { unsealBin, unsealText } from '../core/vault';
 
 const BASE = new URL('/piper/', self.location.origin).href; // app (https://localhost/) và dev đều phục vụ /piper/ ở gốc
 ort.env.wasm.numThreads = 1; // WebView không có SharedArrayBuffer (không cross-origin isolated)
@@ -70,9 +71,10 @@ async function voice(name: string) {
   const d = await db();
   const model = await d.get('blobs', `voice:${name}:onnx`);
   const json = await d.get('blobs', `voice:${name}:json`);
-  if (!model || !(model.data instanceof ArrayBuffer) || !json) throw new Error('VOICE_MISSING');
-  const cfg = JSON.parse(String(json.data)) as VoiceCfg;
-  const s = await ort.InferenceSession.create(new Uint8Array(model.data), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+  const bin = model ? await unsealBin(model.data) : null;
+  if (!bin || !json) throw new Error('VOICE_MISSING');
+  const cfg = JSON.parse(await unsealText(json.data)) as VoiceCfg;
+  const s = await ort.InferenceSession.create(new Uint8Array(bin), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
   // chỉ giữ một giọng trong bộ nhớ (model lớn)
   for (const [k, v] of sessions) if (k !== name) (void v.s.release(), sessions.delete(k));
   const v = { s, cfg };

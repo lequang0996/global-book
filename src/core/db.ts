@@ -49,7 +49,7 @@ interface GBSchema extends DBSchema {
   stories: { key: string; value: Story; indexes: { byUpdated: number } };
   chapters: { key: [string, number]; value: Chapter; indexes: { byStory: string } };
   texts: { key: string; value: { key: string; lines: string[]; at: number } };
-  dict: { key: string; value: { key: string; data: string } };
+  dict: { key: string; value: { key: string; data: string | ArrayBuffer } }; // ArrayBuffer = đã mã hoá (vault.ts)
   blobs: { key: string; value: { key: string; data: ArrayBuffer | string; at: number } };
   names: { key: [string, string]; value: StoryName; indexes: { byStory: string } };
   overlay: { key: [string, string]; value: { table: string; key: string; value: string | null } };
