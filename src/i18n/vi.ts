@@ -305,6 +305,8 @@ export const vi = {
   geminiQuota: 'Các API key đã hết lượt dùng Gemini lúc này (hạn mức theo ngày reset lúc 14–15h giờ Việt Nam). Thêm key khác hoặc thử lại sau.',
   rdDictLoading: 'Đang tải từ điển convert… {p}%. Chương sẽ tự hiện khi tải xong.',
   onlineVerifyLater: 'Trang đang yêu cầu xác minh; việc tải nền tạm dừng. Mở một chương để xác minh rồi app tự chạy tiếp.',
+  rdNeedVerify: 'Trang nguồn đang yêu cầu xác minh nên chưa tải được chương này.',
+  rdVerify: 'Xác minh',
   rdFind: 'Tìm trong chương',
   rdFindPh: 'Tìm chữ trong chương…',
   findNone: 'Không thấy',

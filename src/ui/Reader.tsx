@@ -6,6 +6,7 @@ import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
+import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
 import { autoQueue, enqueue, active, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
@@ -49,6 +50,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const setTab = (v: Tab | ((c: Tab) => Tab)) => setTabRaw((c) => gateTab(typeof v === 'function' ? v(c) : v));
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
+  const [needVerify, setNeedVerify] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk'>('');
   const [find, setFind] = useState<string | null>(null);
@@ -87,10 +89,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     };
   }, [id]);
 
-  const loadChapter = useCallback(async () => {
+  // interactive: chỉ khi người dùng bấm "Xác minh" mới hiện trang xác minh của nguồn (69shuba); đọc bình thường không hiện
+  const loadChapter = useCallback(async (interactive = false) => {
     if (!story || !ch) return;
     setLoading(true);
     setErr('');
+    setNeedVerify(false);
     const c: Content = {};
     try {
       c.edit = await getText(story.id, ch.idx, 'edit');
@@ -100,11 +104,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const listeningHere = k.startsWith(`${story.id}|${ch.idx}|`);
       // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
       if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
-      const src = await ensureSource(story, ch, true, true); // người dùng đang mở chương: được hiện trang xác minh
+      const src = await ensureSource(story, ch, true, interactive);
       c.raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)];
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
     } catch (e) {
-      setErr((e as Error).message || (e as Error).name || String(e));
+      if (e instanceof ChallengeError) setNeedVerify(true);
+      else setErr((e as Error).message || (e as Error).name || String(e));
     }
     setContent(c);
     setLoading(false);
@@ -356,6 +361,15 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   // ---------------------------------------------------------------- hiển thị
   const renderBody = () => {
     if (loading) return [0, 1, 2, 3, 4, 5].map((i) => <div class="skeleton" key={i} style={{ width: `${90 - (i % 3) * 12}%` }} />);
+    if (needVerify && !content.raw)
+      return (
+        <div class="empty">
+          <p>{t('rdNeedVerify')}</p>
+          <button class="btn btn-primary" onClick={() => void loadChapter(true)}>
+            {t('rdVerify')}
+          </button>
+        </div>
+      );
     if (err) return <div class="empty">{t('loadFailed', { e: err })}</div>;
     if (tab === 'convert' && story.lang === 'zh' && !content.convert)
       return (

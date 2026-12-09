@@ -293,6 +293,8 @@ export const en: Record<keyof typeof vi, string> = {
   geminiQuota: 'Your API keys have run out of Gemini quota for now (daily quota resets at midnight Pacific time). Add other keys or try again later.',
   rdDictLoading: 'Downloading the conversion dictionary… {p}%. The chapter appears when it finishes.',
   onlineVerifyLater: 'The site is asking for verification; background downloads are paused. Open a chapter to verify and the app continues.',
+  rdNeedVerify: 'The source site is asking for verification, so this chapter could not be loaded.',
+  rdVerify: 'Verify',
   rdFind: 'Find in chapter',
   rdFindPh: 'Find text in this chapter…',
   findNone: 'Not found',
