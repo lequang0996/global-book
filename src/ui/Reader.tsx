@@ -104,7 +104,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       c.raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)];
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr((e as Error).message || (e as Error).name || String(e));
     }
     setContent(c);
     setLoading(false);

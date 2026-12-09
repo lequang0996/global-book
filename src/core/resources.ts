@@ -11,6 +11,7 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { blobGet, blobSet, db, kvGet, kvSet } from './db';
+import { unseal } from './vault';
 import { remote, driveDownloadUrl, type RemoteFile } from './remote';
 import { saveConfigFiles, CONFIG_FILES, type ConfigFile } from './config';
 import { dictStore } from './qt/dict';
@@ -46,7 +47,7 @@ export function dictTableFor(fileName: string) {
 }
 
 /** Phiên bản lưu trữ mã hoá (vault.ts); đổi số này thì app tải lại và mã hoá lại dữ liệu. */
-const VAULT_VER = 1;
+const VAULT_VER = 2; // 2: khoá cố định (bản 1 dùng khoá đổi theo từng bản build)
 
 const LAC_NEED = ['lac_weights.bin', 'word.dic', 'tag.dic', 'q2b.dic'];
 const LAC_OPT = ['nhanxung.txt', 'phienam.txt'];
@@ -62,11 +63,31 @@ function lacFiles(ner: RemoteFile[]): { files: RemoteFile[]; version: string } |
   return { files, version: files.map((f) => `${f.name}@${f.updated}`).join('|') };
 }
 
+/** Giải mã thử dữ liệu đã lưu (phiên âm, hoặc model NER); chưa có gì thì coi là ổn. */
+async function vaultOk(): Promise<boolean> {
+  if ((await kvGet<number>('res:vault', 0)) !== VAULT_VER && (await blobGet('dict:meta'))) return false;
+  const b = (await blobGet('dict:phienam')) || (await blobGet('lac:tag'));
+  if (!b) return true;
+  try {
+    await unseal(b.data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function refreshReadyFlags() {
   const meta = await kvGet<Record<string, string>>('res:dicts', {});
   const tables = new Set(Object.keys(meta).map((k) => dictTableFor(k)).filter(Boolean));
   const ok = ['name', 'vp', 'phienam'].every((t) => tables.has(t as any));
   if (ok) await blobSet('dict:meta', JSON.stringify(meta));
+  // dữ liệu mã hoá bằng khoá khác (bản cũ): coi như chưa có -> tải lại
+  if (!(await vaultOk())) {
+    await kvSet('res:vault', 0);
+    dictReady.value = false;
+    lacReady.value = false;
+    return;
+  }
   dictReady.value = ok || !!(await blobGet('dict:meta'));
   lacReady.value = !!(await blobGet('lac:weights'));
   // giọng đọc Piper của bản cũ (đã bỏ tính năng): xoá để giải phóng bộ nhớ
@@ -219,8 +240,8 @@ export async function syncResources(force = false): Promise<void> {
       await kvSet('res:lac', lac.version);
       done++;
     }
-    await refreshReadyFlags();
     await kvSet('res:vault', VAULT_VER);
+    await refreshReadyFlags();
     retryCount = 0;
     setStatus({ state: 'ready', step: '', progress: 1, done });
   } catch (e) {

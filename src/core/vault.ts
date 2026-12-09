@@ -1,12 +1,12 @@
 /**
- * Mã hoá dữ liệu tải về khi lưu trên máy (từ điển QT, model NER, giọng đọc): AES-GCM 256, khoá dẫn xuất từ một bí mật
- * gắn vào bản build. Dữ liệu trong IndexedDB không còn đọc được dưới dạng văn bản/file gốc; chỉ app giải mã khi dùng.
+ * Mã hoá dữ liệu tải về khi lưu trên máy (từ điển QT, model NER): AES-GCM 256, khoá dẫn xuất từ một bí mật CỐ ĐỊNH của app
+ * (không được đổi giữa các bản build, nếu không bản cập nhật sẽ không đọc được dữ liệu đã tải). Dữ liệu trong IndexedDB không còn đọc được dưới dạng văn bản/file gốc; chỉ app giải mã khi dùng.
  * (Khoá nằm trong app nên đây là lớp che giấu, không chống được người dịch ngược app.)
  * Định dạng: "GBV1" + 1 byte loại (0 = chuỗi, 1 = nhị phân) + 12 byte IV + bản mã. Dữ liệu cũ chưa mã hoá vẫn đọc được.
  * Dùng được cả trong worker.
  */
 const MAGIC = [0x47, 0x42, 0x56, 0x31]; // "GBV1"
-const SECRET = `gb-vault-v1|com.fws.globalbook|${import.meta.env.VITE_GB_SEALED || 'dev'}`;
+const SECRET = 'gb-vault-v2|com.fws.globalbook|7f3c9a51e2d84b06a9c1f5e83d2b7a64';
 
 let keyP: Promise<CryptoKey> | null = null;
 function key(): Promise<CryptoKey> {
@@ -44,7 +44,12 @@ export async function unseal(v: unknown): Promise<string | ArrayBuffer | null> {
   if (v == null) return null;
   if (!isSealed(v)) return v as string | ArrayBuffer;
   const u = new Uint8Array(v);
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(5, 17) }, await key(), u.subarray(17));
+  let plain: ArrayBuffer;
+  try {
+    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(5, 17) }, await key(), u.subarray(17));
+  } catch {
+    throw new Error('VAULT_DECRYPT'); // khoá không khớp (dữ liệu của bản cũ) -> resources.ts tải lại
+  }
   return u[4] === 0 ? new TextDecoder().decode(plain) : plain;
 }
 

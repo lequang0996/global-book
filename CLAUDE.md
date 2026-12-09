@@ -69,7 +69,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
   Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
 - Dữ liệu tải về (từ điển QT, model NER) được mã hoá AES-GCM khi lưu (`src/core/vault.ts`: `seal`/`unseal*`, khoá dẫn xuất từ bí mật
-  của bản build); mọi chỗ đọc phải giải mã. Đổi định dạng thì tăng `VAULT_VER` trong `resources.ts` (app tải lại và mã hoá lại).
+  CỐ ĐỊNH trong `vault.ts`, không được đổi theo bản build, nếu không bản cập nhật không đọc được dữ liệu); mọi chỗ đọc phải giải mã;
+  không giải mã được (`vaultOk`) thì app tự tải lại. Đổi định dạng thì tăng `VAULT_VER` trong `resources.ts` (app tải lại và mã hoá lại).
 - Không dùng thư viện GPL (đã bỏ giọng Piper/espeak-ng); đọc truyện chỉ dùng giọng TTS của máy.
 - Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
