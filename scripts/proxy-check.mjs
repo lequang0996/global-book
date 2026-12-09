@@ -76,5 +76,15 @@ ok('getChapter chương không có -> null', n.ok && n.data === null, n.ok ? '' 
 const tr = await call('findStory', { folder: '', key: '' });
 ok('findStory rỗng -> không có', tr.ok && tr.data.folder === null);
 
+// mỗi nguồn một file: "<tên> - <nguồn>.epub"; dấu vân tay nguyên văn (sig) được lưu và trả lại
+const sfolder = `${folder} - Nguon`;
+const sig = 's1:' + '0123abcd'.repeat(64);
+const ps = await call('putChapter', { folder: `${sfolder} - sto9`, key: folder, source: 'sto9', number: '1', title: 'Nguồn', text: text1, sig });
+ok('putChapter theo nguồn -> file "… - sto9.epub"', ps.ok && /- sto9\.epub$/.test(ps.data?.name || ''), ps.ok ? ps.data.name : ps.error);
+const gs = await call('getChapter', { folder: `${sfolder} - sto9`, key: folder, source: 'sto9', number: '1' });
+ok('getChapter trả dấu vân tay nguyên văn', gs.ok && gs.data?.sig === sig, gs.ok ? (gs.data?.sig || 'không có sig').slice(0, 20) : gs.error);
+const go = await call('getChapter', { folder: `${sfolder} - 69shuba`, key: folder, source: '69shuba', number: '1' });
+ok('nguồn khác không đọc file của sto9', go.ok && (!go.data || !/- sto9\.epub$/.test(go.data.name)), go.ok ? (go.data ? go.data.name : 'null') : go.error);
+
 console.log(fail ? `::error::${fail} kiểm tra lỗi` : 'Tất cả chức năng Apps Script hoạt động đúng');
 process.exit(fail ? 1 : 0);
