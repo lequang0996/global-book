@@ -13,7 +13,7 @@ import { enqueue, doneTick } from '../core/queue';
 import { readingLang, isPro, isPremium } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockPro, unlockFeature } from './Unlock';
-import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, DL_UNLOCK_COST } from '../core/download';
+import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, isQueued, DL_UNLOCK_COST } from '../core/download';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -265,6 +265,11 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
                   {zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
+                {web && canDownload(story) && !isDownloaded(c) && (
+                  <button class="chx-dl" onClick={(e) => (e.stopPropagation(), downloadChapters(story, [c]))} aria-label={t('dlOne')} title={t('dlOne')}>
+                    {isQueued(story.id, c.idx) ? <span class="spinner sm" /> : <Icon name="download" size={16} />}
+                  </button>
+                )}
                 <span class={`dot ${c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`} title={c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')} />
               </div>
             );

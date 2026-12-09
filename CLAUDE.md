@@ -47,7 +47,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải, không tự tải thêm).
 - Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 linh thạch, tối đa 10/ngày; xuất EPUB / xuất danh sách tên: gói Pro hoặc 500 linh thạch mỗi lần (`src/ui/Unlock.tsx`); điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
-- Tải chương (`src/core/download.ts`): Plus và Pro 1 chương/giây (giới thiệu gói chỉ ghi "tải chương đọc offline mọi truyện"); gói miễn phí mở khoá từng truyện bằng 500 linh thạch ("Tải tất cả"). Không có nút tải lẻ từng chương.
+- Tải chương (`src/core/download.ts`): Plus và Pro 1 chương/giây (giới thiệu gói chỉ ghi "tải chương đọc offline mọi truyện"); gói miễn phí mở khoá từng truyện bằng 500 linh thạch ("Tải tất cả"). Nút tải từng chương (không tốn linh thạch) chỉ hiện khi đã được tải (gói Plus/Pro hoặc truyện đã mở khoá), để tải lại chương bị sót.
   Mặc định đọc online (nguyên văn chỉ giữ trong bộ nhớ tạm, `ensureSource(.., save=false)`); chương đã tải đọc offline từ máy.
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
