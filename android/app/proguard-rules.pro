@@ -23,3 +23,13 @@
 -keep class com.google.android.play.core.** { *; }
 -dontwarn com.google.android.gms.**
 -dontwarn com.google.android.play.core.**
+
+# WorkManager (used by the ads/Play libraries) builds its Room database by reflection (WorkDatabase_Impl).
+# Without these rules R8 strips the generated class / constructor and the release app crashes at startup
+# ("Failed to create an instance of androidx.work.impl.WorkDatabase").
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class androidx.work.impl.** { *; }
+-keep class androidx.startup.** { *; }
+-keep class * implements androidx.startup.Initializer { <init>(); }
+-dontwarn androidx.work.**
