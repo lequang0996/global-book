@@ -291,6 +291,7 @@ export const en: Record<keyof typeof vi, string> = {
   exportSub: 'Use {n} diamonds for one export ({left}/{max} left this month). Plus: 5, Pro: 30 exports a month.',
   nerAllNote: 'Name analysis only uses chapters downloaded to this device. The app is now downloading the remaining {n} chapters (1 per second, free); failed chapters are retried once, then skipped. When it finishes, tap Analyze names again to cover the whole story.',
   geminiQuota: 'Your API keys have run out of Gemini quota for now (daily quota resets at midnight Pacific time). Add other keys or try again later.',
+  rdDictLoading: 'Downloading the conversion dictionary… {p}%. The chapter appears when it finishes.',
   rdFind: 'Find in chapter',
   rdFindPh: 'Find text in this chapter…',
   findNone: 'Not found',

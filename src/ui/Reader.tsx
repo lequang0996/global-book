@@ -10,7 +10,7 @@ import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvaila
 import { autoQueue, enqueue, active, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
-import { dictReady, lacReady } from '../core/resources';
+import { dictReady, lacReady, resStatus } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
@@ -137,6 +137,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   }, [story?.id, ch?.idx]);
 
   // biên tập chạy ngầm chỉ khi đang đọc ở Convert / Biên tập (hoặc Bản dịch); xem nguyên văn thì không tự biên tập
+  // mở chương khi từ điển chưa sẵn sàng (lần đầu cài, đang tải lại): tải xong thì convert lại chương đang mở
+  const dictOk = dictReady.value;
+  useEffect(() => {
+    if (dictOk && story?.lang === 'zh' && ch && !loading && !content.convert) void loadChapter();
+  }, [dictOk]);
+
   useEffect(() => {
     if (!story || !ch || tab === 'raw') return;
     void autoQueue(story, ch.idx);
@@ -351,7 +357,19 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const renderBody = () => {
     if (loading) return [0, 1, 2, 3, 4, 5].map((i) => <div class="skeleton" key={i} style={{ width: `${90 - (i % 3) * 12}%` }} />);
     if (err) return <div class="empty">{t('loadFailed', { e: err })}</div>;
-    if (tab === 'convert' && story.lang === 'zh' && !content.convert) return <div class="empty">{t('needDict')}</div>;
+    if (tab === 'convert' && story.lang === 'zh' && !content.convert)
+      return (
+        <div class="empty">
+          {resStatus.value.state === 'downloading' || resStatus.value.state === 'checking' ? (
+            <>
+              <div class="spinner" style={{ margin: '0 auto 12px' }} />
+              {t('rdDictLoading', { p: Math.round(((resStatus.value.done || 0) + (resStatus.value.progress || 0)) / Math.max(1, resStatus.value.total || 1) * 100) })}
+            </>
+          ) : (
+            t('needDict')
+          )}
+        </div>
+      );
     if ((tab === 'edit' && !content.edit) || (tab === 'tr' && !content.tr)) {
       const isTr = tab === 'tr';
       const busy = !!jobHere || queuedHere;
