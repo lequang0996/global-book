@@ -101,7 +101,7 @@ var ACTIONS = {
   },
 
   findStory: function (req) {
-    var epub = findStoryEpub_(req.folder, req.key);
+    var epub = findStoryEpubFor_(req).file;
     var old = findStoryFolder_(req.folder, req.key); // bố cục cũ: thư mục riêng cho truyện
     if (!epub && !old) return { folder: null, chapters: [] };
     var names = [];
@@ -121,7 +121,7 @@ var ACTIONS = {
   getChapter: function (req) {
     var number = cleanNum_(req.number);
     if (!number) return null;
-    var epub = findStoryEpub_(req.folder, req.key);
+    var epub = findStoryEpubFor_(req).file;
     var old = epub ? null : findStoryFolder_(req.folder, req.key);
     if (!epub && old) epub = findEpub_(old);
     if (epub) {
@@ -168,7 +168,8 @@ var ACTIONS = {
     lock.waitLock(30000);
     try {
       var root = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER'));
-      var epub = findStoryEpub_(req.folder, req.key);
+      var found = findStoryEpubFor_(req);
+      var epub = found.file;
       var book = readEpub_(epub);
       var old = findStoryFolder_(req.folder, req.key);
       if (old) {
@@ -187,7 +188,8 @@ var ACTIONS = {
         }
       }
       setChapter_(book, number, text, req.sig);
-      var base = epub ? epub.getName().replace(/\.epub$/i, '') : old ? safe_(old.getName()) : safe_(req.folder || req.key);
+      // file cũ không ghi nguồn: nguồn ghi đầu tiên nhận file, đổi sang tên có nguồn
+      var base = epub && !found.legacy ? epub.getName().replace(/\.epub$/i, '') : req.source ? safe_(req.folder) : old ? safe_(old.getName()) : safe_(req.folder || req.key);
       var name = base + '.epub';
       root.createFile(buildEpub_(book, titleOf_(base), name)); // DriveApp không thay được nội dung nhị phân -> tạo file mới, bỏ file cũ vào thùng rác
       if (epub) epub.setTrashed(true);
@@ -295,6 +297,33 @@ function chapterPath_(n) {
 function titleOf_(name) {
   var i = name.indexOf(' - ');
   return i > 0 ? name.slice(i + 3) : name;
+}
+
+/**
+ * Mỗi nguồn (trang web) một file riêng: "<Tên Trung> - <Tên Việt> - <nguồn>.epub" (vd. "… - sto9.epub", "… - 69shuba.epub");
+ * máy đọc nguồn nào thì đọc/ghi file của nguồn đó. File cũ không ghi nguồn được đọc tạm, và được đổi sang tên có nguồn
+ * ở lần ghi đầu tiên của một nguồn (nguồn đó nhận file cũ). Truyện nhập từ file (không có nguồn) dùng tên không ghi nguồn.
+ * Trả về { file, legacy } (legacy = file cũ không ghi nguồn trong khi máy có nguồn).
+ */
+var SOURCE_SUFFIX_RE_ = / - [a-z0-9][a-z0-9.]*\.epub$/;
+function findStoryEpubFor_(req) {
+  var source = safe_(req.source || '');
+  if (!source) return { file: findStoryEpub_(req.folder, req.key), legacy: false };
+  var root = DriveApp.getFolderById(prop_('TRANSLATED_FOLDER'));
+  var name = safe_(req.folder), key = safe_(req.key), tail = ' - ' + source + '.epub';
+  var it = root.getFilesByName(name + '.epub');
+  if (it.hasNext()) return { file: it.next(), legacy: false };
+  var legacy = null;
+  if (key) {
+    var it2 = root.searchFiles('title contains "' + key.replace(/["\\]/g, ' ') + '" and trashed = false');
+    while (it2.hasNext()) {
+      var f = it2.next(), n = f.getName();
+      if (n.indexOf(key + ' - ') !== 0 && n !== key + '.epub') continue;
+      if (n.slice(-tail.length) === tail) return { file: f, legacy: false }; // cùng nguồn, tên Việt khác
+      if (!SOURCE_SUFFIX_RE_.test(n) && /\.epub$/i.test(n) && !legacy) legacy = f; // file cũ không ghi nguồn
+    }
+  }
+  return { file: legacy, legacy: !!legacy };
 }
 
 /** File EPUB của truyện nằm thẳng trong Translated: "<tên>.epub", hoặc "<key>.epub" / "<key> - ….epub". */

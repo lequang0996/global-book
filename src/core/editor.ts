@@ -16,6 +16,7 @@ import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern,
 import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
 import { sourceSig, sigSimilarity, SAME_CHAPTER } from './srcsig';
+import { siteFor } from './web/sites';
 import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
 
 export type Log = (m: string) => void;
@@ -30,7 +31,7 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
   if (local && local.length) return local;
   if (!remote.available() || !driveNo(ch)) return null;
   try {
-    const r = await remote.getChapter(storyFolder(story), storyKey(story), driveNo(ch));
+    const r = await remote.getChapter(folderOf(story), storyKey(story), driveNo(ch), sourceOf(story));
     if (r && r.text.trim()) {
       // bản trên Drive được biên tập từ nguyên văn của nguồn khác mà nội dung không khớp (lệch số chương, tách/gộp chương)
       // -> không dùng, tự biên tập trên máy và không ghi đè bản trên Drive
@@ -52,6 +53,16 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
     log(`Drive: ${(e as Error).message}`);
   }
   return null;
+}
+
+/** Nguồn của truyện online (id của trang: sto9, 69shuba…); truyện nhập từ file: rỗng. */
+function sourceOf(story: Story): string {
+  return story.kind === 'web' ? siteFor(story.url)?.id || '' : '';
+}
+/** Tên file trên Drive: "<Tên Trung> - <Tên Việt> - <nguồn>" (mỗi nguồn một file riêng). */
+function folderOf(story: Story): string {
+  const src = sourceOf(story);
+  return src ? `${storyFolder(story)} - ${src}` : storyFolder(story);
 }
 
 /** Chương mà bản trên Drive thuộc nguyên văn khác (nguồn khác): không tải bản của máy này lên đè. */
@@ -85,7 +96,7 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
   if (upload && remote.available() && driveNo(ch) && !mismatch.has(`${story.id}|${ch.idx}`)) {
     try {
       const sig = await localSig(story, ch);
-      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'), sig);
+      const r = await remote.putChapter(folderOf(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'), sig, sourceOf(story));
       log(`☁ ↑ ${r.name}`);
     } catch (e) {
       log(`Drive ↑: ${(e as Error).message}`);
@@ -107,7 +118,7 @@ export async function syncUploads(story: Story, chapters: Chapter[], log: Log = 
   if (!local.length) return 0;
   let onDrive: Set<string>;
   try {
-    const r = await remote.findStory(storyFolder(story), storyKey(story));
+    const r = await remote.findStory(folderOf(story), storyKey(story), sourceOf(story));
     onDrive = new Set(
       r.chapters.map((n) => n.match(/^ch(?:ư|u)(?:ơ|o)ng\s*0*(\d+(?:\.\d+)?)/i)?.[1]).filter((x): x is string => !!x).map(numKey),
     );
@@ -121,7 +132,7 @@ export async function syncUploads(story: Story, chapters: Chapter[], log: Log = 
     const lines = await getText(story.id, ch.idx, 'edit');
     if (!lines?.length) continue;
     try {
-      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, lines.join('\n'), await localSig(story, ch));
+      const r = await remote.putChapter(folderOf(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, lines.join('\n'), await localSig(story, ch), sourceOf(story));
       log(`☁ ↑ ${r.name}`);
       n++;
     } catch (e) {

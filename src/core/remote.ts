@@ -43,12 +43,14 @@ export const remote = {
   manifest: () => call<Manifest>('manifest'),
   config: () => call<{ files: Record<string, string>; version: string }>('config'),
   configAppend: (file: string, entries: object[]) => call<{ added: number }>('configAppend', { file, entries }),
-  findStory: (folder: string, key: string) => call<{ folder: string | null; chapters: string[] }>('findStory', { folder, key }),
-  getChapter: (folder: string, key: string, number: string) =>
-    call<{ name: string; text: string; sig?: string } | null>('getChapter', { folder, key, number }),
-  /** sig: dấu vân tay nguyên văn (srcsig.ts) để máy dùng nguồn khác kiểm tra cùng nội dung */
-  putChapter: (folder: string, key: string, number: string, title: string, text: string, sig = '') =>
-    call<{ name: string }>('putChapter', { folder, key, number, title, text, sig }),
+  /** source: nguồn của truyện (sto9, 69shuba…; rỗng = truyện nhập từ file) -> mỗi nguồn một file EPUB riêng trên Drive */
+  findStory: (folder: string, key: string, source = '') =>
+    call<{ folder: string | null; chapters: string[] }>('findStory', { folder, key, source }),
+  getChapter: (folder: string, key: string, number: string, source = '') =>
+    call<{ name: string; text: string; sig?: string } | null>('getChapter', { folder, key, number, source }),
+  /** sig: dấu vân tay nguyên văn (srcsig.ts) để kiểm tra cùng nội dung */
+  putChapter: (folder: string, key: string, number: string, title: string, text: string, sig = '', source = '') =>
+    call<{ name: string }>('putChapter', { folder, key, number, title, text, sig, source }),
 };
 
 /** Đường dẫn tải trực tiếp file công khai trên Drive (dùng cho file từ điển/model lớn). */
