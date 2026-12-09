@@ -144,17 +144,6 @@ export function SettingsPage() {
         <div class="set-label">{t('secEditing')}</div>
         <div class="card set-card">
           <div class="field">
-            <label>{t('autoEdit')}</label>
-            <Seg
-              value={s.autoEdit}
-              onChange={(v) => patchSettings({ autoEdit: v })}
-              options={[
-                { v: 'next3', label: t('autoNext3') },
-                { v: 'full', label: t('autoFull') },
-              ]}
-            />
-          </div>
-          <div class="field">
             <label>{t('geminiKey')}</label>
             {s.geminiKeys.length > 0 && (
               <div class="key-list">

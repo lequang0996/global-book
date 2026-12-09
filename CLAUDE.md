@@ -37,8 +37,10 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
   Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
-- Tự biên tập nền (`autoQueue` trong `queue.ts`): chương đang mở miễn phí; chương sau chưa tải (gói miễn phí, truyện chưa mở khoá) được tự tải + biên tập
-  với giá 1 linh thạch/chương (hoàn lại nếu tải lỗi); hết linh thạch thì không tự biên tập chương chưa mở khoá nữa.
+- Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; mỗi chương có bản trên
+  Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`). Chương đang khoá
+  (`chapterLocked`: gói miễn phí, truyện chưa mở khoá, chương chưa tải) không tự biên tập (trừ chương đang đọc), "Biên tập cả truyện" cũng bỏ qua.
+- Phân tích tên khi đọc: chương đang đọc trước, rồi chạy ngầm cả truyện (`autoNamesStory`, chỉ chương có nguyên văn trên máy).
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +

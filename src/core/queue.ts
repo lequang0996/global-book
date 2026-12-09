@@ -11,8 +11,8 @@ import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
 import { autoNames } from './ner/analyze';
-import { canDownload, downloadChapters, isDownloaded, isQueued, DL_CHAPTER_COST } from './download';
-import { spendStones } from './stones';
+import { canDownload, isDownloaded } from './download';
+import type { Chapter } from './db';
 
 export interface Job {
   storyId: string;
@@ -27,16 +27,19 @@ export interface JobState extends Job {
 }
 
 export const queue = signal<Job[]>([]);
-export const current = signal<JobState | null>(null);
+/** Các chương đang biên tập (tối đa MAX_PARALLEL cùng lúc). */
+export const active = signal<JobState[]>([]);
+export const current = computed<JobState | null>(() => active.value[0] ?? null);
+const MAX_PARALLEL = 2; // số lệnh gọi Gemini chạy cùng lúc
 export const logLines = signal<string[]>([]);
 export const lastError = signal<string>('');
-export const queueBusy = computed(() => !!current.value || queue.value.length > 0);
+export const queueBusy = computed(() => active.value.length > 0 || queue.value.length > 0);
 /** Tăng mỗi khi một chương xong, để màn hình đọc tải lại nội dung. */
 export const doneTick = signal(0);
 export const doneJob = signal<Job | null>(null);
 
 let cancel: CancelToken = { cancelled: false };
-let running = false;
+let workers = 0;
 
 export function log(m: string) {
   const t = new Date().toLocaleTimeString();
@@ -68,8 +71,7 @@ export const failedToday = (j: Job) => !!failMap()[failKey(j)];
 const same = (a: Job, b: Job) => a.storyId === b.storyId && a.idx === b.idx && a.kind === b.kind;
 
 export function enqueue(jobs: Job[], front = false) {
-  const cur = current.value;
-  const fresh = jobs.filter((j) => !(cur && same(cur, j)) && !queue.value.some((q) => same(q, j)));
+  const fresh = jobs.filter((j) => !active.value.some((a) => same(a, j)) && !queue.value.some((q) => same(q, j)));
   if (!fresh.length) return;
   queue.value = front ? [...fresh, ...queue.value] : [...queue.value, ...fresh];
   void pump();
@@ -84,86 +86,96 @@ async function done(job: Job): Promise<boolean> {
   return !!(await getText(job.storyId, job.idx, job.kind));
 }
 
-async function pump() {
-  if (running) return;
-  running = true;
-  try {
-    while (queue.value.length) {
-      const [job, ...rest] = queue.value;
-      queue.value = rest;
-      if (!job.force && (await done(job))) continue;
-      const story = await getStory(job.storyId);
-      const ch = await getChapter(job.storyId, job.idx);
-      if (!story || !ch) continue;
-      cancel = { cancelled: false };
-      current.value = { ...job, progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` };
-      try {
-        const onP = (p: number) => current.value && (current.value = { ...current.value, progress: p });
-        // tên riêng của chương được phân tích trước để convert/biên tập dùng đúng tên
-        if (story.lang === 'zh') {
-          await ensureSource(story, ch).catch(() => {});
-          const n = await autoNames(story, [ch.idx]);
-          if (n) log(`NER +${n}`);
-        }
-        if (job.kind === 'edit') await editChapter(story, ch, cancel, log, onP, !!job.force);
-        else await translateChapter(story, ch, 'en', cancel, log, onP);
-        doneJob.value = job;
-        doneTick.value++;
-        // chương đã xong: bỏ các mục trùng còn chờ (không bắt buộc) để giao diện không còn báo "đang biên tập"
-        queue.value = queue.value.filter((q) => q.force || !same(q, job));
-      } catch (e) {
-        const msg = (e as Error).message || String(e);
-        if ((e as any).code === 'cancel') {
-          log('⏹');
-          break;
-        }
-        lastError.value = (e as any).code === 'nokey' ? t('geminiNoKey') : msg;
-        log(`✗ ${msg}`);
-        // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
-        if (!['quota', 'nokey', 'key'].includes((e as any).code)) markFailed(job);
-        if ((e as any).code === 'quota' || (e as any).code === 'nokey' || (e as any).code === 'key') {
-          queue.value = [];
-          break;
-        }
-      } finally {
-        current.value = null;
-      }
-    }
-  } finally {
-    running = false;
-    current.value = null;
+function setActive(job: Job, patch: Partial<JobState> | null) {
+  const rest = active.value.filter((a) => !same(a, job));
+  if (!patch) return void (active.value = rest);
+  const cur = active.value.find((a) => same(a, job));
+  active.value = [...rest, { progress: 0, label: '', ...cur, ...job, ...patch }];
+}
+
+/** Chạy hàng đợi với tối đa MAX_PARALLEL chương cùng lúc. */
+function pump() {
+  if (!workers) cancel = { cancelled: false };
+  while (workers < MAX_PARALLEL && queue.value.length) {
+    workers++;
+    void work().finally(() => workers--);
   }
 }
 
-/** Tự động xếp hàng sau khi mở chương idx. */
+async function work() {
+  const my = cancel;
+  while (queue.value.length && !my.cancelled) {
+    const [job, ...rest] = queue.value;
+    queue.value = rest;
+    if (!job.force && (await done(job))) continue;
+    const story = await getStory(job.storyId);
+    const ch = await getChapter(job.storyId, job.idx);
+    if (!story || !ch) continue;
+    setActive(job, { progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` });
+    try {
+      const onP = (p: number) => setActive(job, { progress: p });
+      // tên riêng của chương được phân tích trước để convert/biên tập dùng đúng tên
+      if (story.lang === 'zh') {
+        await ensureSource(story, ch).catch(() => {});
+        const n = await autoNames(story, [ch.idx]);
+        if (n) log(`NER +${n}`);
+      }
+      if (job.kind === 'edit') await editChapter(story, ch, my, log, onP, !!job.force);
+      else await translateChapter(story, ch, 'en', my, log, onP);
+      doneJob.value = job;
+      doneTick.value++;
+      // chương đã xong: bỏ các mục trùng còn chờ (không bắt buộc) để giao diện không còn báo "đang biên tập"
+      queue.value = queue.value.filter((q) => q.force || !same(q, job));
+    } catch (e) {
+      const msg = (e as Error).message || String(e);
+      const code = (e as any).code;
+      if (code === 'cancel') {
+        log('⏹');
+        return;
+      }
+      lastError.value = code === 'nokey' ? t('geminiNoKey') : msg;
+      log(`✗ ${msg}`);
+      // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
+      if (!['quota', 'nokey', 'key'].includes(code)) markFailed(job);
+      if (code === 'quota' || code === 'nokey' || code === 'key') {
+        queue.value = [];
+        return;
+      }
+    } finally {
+      setActive(job, null);
+    }
+  }
+}
+
+/** Chương đang khoá với gói hiện tại: gói miễn phí, truyện online chưa mở khoá và chương chưa tải. */
+export function chapterLocked(story: Story, c: Chapter): boolean {
+  return story.kind === 'web' && !canDownload(story) && !isDownloaded(c);
+}
+
+/**
+ * Tự biên tập nền sau khi mở chương idx: cả truyện, bắt đầu từ chương đang đọc (rồi các chương trước đó).
+ * Mỗi chương: có bản trên Drive thì lấy về, chưa có thì biên tập rồi tải lên (editChapter).
+ * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ); chương đang khoá với gói hiện tại thì bỏ qua
+ * (trừ chương đang đọc).
+ */
 export async function autoQueue(story: Story, idx: number) {
-  const mode = settings.value.autoEdit;
   if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
-  const targets = mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3);
-  let broke = false;
+  const at = Math.max(0, chs.findIndex((c) => c.idx === idx));
+  const ordered = [...chs.slice(at), ...chs.slice(0, at)];
   const jobs: Job[] = [];
-  for (const c of targets) {
+  for (const c of ordered) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
     if (kind === 'edit' && c.edited) continue;
+    if (c.idx !== idx && chapterLocked(story, c)) continue;
     const job: Job = { storyId: story.id, idx: c.idx, kind };
     if (failedToday(job)) continue;
-    // chương sau chưa tải (gói miễn phí, truyện chưa mở khoá): tự tải + biên tập, trừ 1 linh thạch/chương
-    // (hoàn lại nếu tải lỗi); hết linh thạch -> không tự biên tập các chương chưa mở khoá nữa
-    if (c.idx !== idx && story.kind === 'web' && !isDownloaded(c) && !canDownload(story)) {
-      if (broke) continue;
-      if (!isQueued(story.id, c.idx)) {
-        if (!spendStones(DL_CHAPTER_COST)) {
-          broke = true;
-          continue;
-        }
-        downloadChapters(story, [c], DL_CHAPTER_COST);
-      }
-    }
     jobs.push(job);
   }
+  // một truyện một lúc: giữ việc người dùng tự bấm (force), thay hàng chờ tự động bằng thứ tự mới
+  queue.value = queue.value.filter((q) => q.force);
   enqueue(jobs);
 }
 

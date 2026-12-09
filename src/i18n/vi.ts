@@ -303,6 +303,7 @@ export const vi = {
   piperSubLocked: 'Chỉ dành cho gói Pro',
   piperProOnly: 'Giọng đọc chất lượng cao chỉ dành cho gói Pro',
   piperNotReady: 'Giọng đọc đang được tải về, vui lòng chờ…',
+  editAllNone: 'Không còn chương nào để biên tập (chương đang khoá cần tải hoặc mở khoá trước).',
   rdFind: 'Tìm trong chương',
   rdFindPh: 'Tìm chữ trong chương…',
   findNone: 'Không thấy',

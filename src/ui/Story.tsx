@@ -9,7 +9,7 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
-import { enqueue, doneTick } from '../core/queue';
+import { enqueue, doneTick, chapterLocked } from '../core/queue';
 import { readingLang, isPro, isPremium } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockPro, unlockFeature } from './Unlock';
@@ -60,8 +60,9 @@ export function StoryPage({ id }: { id: string }) {
     }
   };
   const onEditAll = async () => {
-    const todo = chs.filter((c) => !c.edited);
-    if (!todo.length) return;
+    // gói miễn phí: chương đang khoá (chưa tải, truyện chưa mở khoá) không biên tập
+    const todo = chs.filter((c) => !c.edited && c.number && !chapterLocked(story, c));
+    if (!todo.length) return toast(t('editAllNone'));
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
     const kind = readingLang() === 'en' ? 'tr:en' : 'edit';
     enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind })));

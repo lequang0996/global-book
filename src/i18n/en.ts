@@ -291,6 +291,7 @@ export const en: Record<keyof typeof vi, string> = {
   piperSubLocked: 'Pro plan only',
   piperProOnly: 'The high-quality voice is for the Pro plan only',
   piperNotReady: 'The voice is still downloading, please wait…',
+  editAllNone: 'No chapters left to edit (locked chapters must be downloaded or unlocked first).',
   rdFind: 'Find in chapter',
   rdFindPh: 'Find text in this chapter…',
   findNone: 'Not found',

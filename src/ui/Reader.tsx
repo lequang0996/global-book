@@ -7,12 +7,12 @@ import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
-import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
+import { autoQueue, enqueue, active, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium, isPro } from '../core/settings';
 import { PIPER_VOICES, PIPER_VOICE_ID, piperReady } from '../core/piper';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady } from '../core/resources';
-import { autoNames } from '../core/ner/analyze';
+import { autoNames, autoNamesStory } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
@@ -65,8 +65,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const ch = chs.find((c) => c.idx === idx);
   const ttsKey = `${id}|${idx}|${tab}`;
   const seg = tts.ttsSeg.value;
-  const job = current.value;
-  const jobHere = job && job.storyId === id && job.idx === idx ? job : null;
+  const jobHere = active.value.find((j) => j.storyId === id && j.idx === idx) || null;
   // mục chờ của chương này: chỉ tính khi còn việc thật (bắt buộc làm lại, hoặc chưa có bản biên tập/dịch)
   const queuedHere = queue.value.some((j) => j.storyId === id && j.idx === idx && (j.force || !(j.kind === 'edit' ? content.edit : content.tr)));
 
@@ -114,18 +113,19 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
     setSel(null);
-    // phân tích tên chương đang đọc + 3 chương sau (chạy nền), có tên mới -> convert lại chương hiện tại
+    // phân tích tên: chương đang đọc trước, rồi chạy ngầm cả truyện (chỉ chương có nguyên văn trên máy: chương khoá không làm);
+    // có tên mới -> convert lại chương hiện tại
     if (story.lang === 'zh' && lacReady.value) {
       const here = ch;
+      const reconvert = async (n: number) => {
+        if (!n || !dictReady.value) return;
+        const conv = await convertChapter(story, here);
+        setContent((c) => ({ ...c, convert: conv, raw: c.raw }));
+      };
       void (async () => {
-        const pos = chs.findIndex((c) => c.idx === here.idx);
-        const next = chs.slice(pos, pos + 4);
-        for (const c of next) await ensureSource(story, c).catch(() => {});
-        const n = await autoNames(story, next.map((c) => c.idx));
-        if (n && dictReady.value) {
-          const conv = await convertChapter(story, here);
-          setContent((c) => ({ ...c, convert: conv, raw: c.raw }));
-        }
+        await ensureSource(story, here).catch(() => {});
+        await reconvert(await autoNames(story, [here.idx]));
+        await reconvert(await autoNamesStory(story));
       })();
     }
   }, [story?.id, ch?.idx]);

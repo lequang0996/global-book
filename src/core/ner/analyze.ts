@@ -348,6 +348,18 @@ export function exportFileName(story: Story, now = new Date()): string {
  * (chưa có trong từ điển riêng của truyện, đủ phiên âm) vào từ điển riêng của truyện. Trả về số tên mới.
  */
 const autoRunning = new Set<string>();
+/**
+ * Chạy ngầm phân tích tên cả truyện (mỗi truyện một lần mỗi phiên mở app): chỉ các chương có nguyên văn trên máy
+ * (đã tải, hoặc đang đọc online), không tự tải thêm -> chương đang khoá với gói miễn phí không được phân tích.
+ */
+const storyDone = new Set<string>();
+export async function autoNamesStory(story: Story): Promise<number> {
+  if (story.lang !== 'zh' || storyDone.has(story.id)) return 0;
+  storyDone.add(story.id);
+  const chs = await listChapters(story.id);
+  return autoNames(story, chs.map((c) => c.idx));
+}
+
 export async function autoNames(story: Story, idxs: number[]): Promise<number> {
   if (story.lang !== 'zh' || !idxs.length) return 0;
   if (!(await blobGet('lac:weights'))) return 0;
