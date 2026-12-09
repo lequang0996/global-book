@@ -10,14 +10,12 @@ import { signal } from '@preact/signals';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
-import { blobGet, blobSet, kvGet, kvSet } from './db';
+import { blobGet, blobSet, db, kvGet, kvSet } from './db';
 import { remote, driveDownloadUrl, type RemoteFile } from './remote';
 import { saveConfigFiles, CONFIG_FILES, type ConfigFile } from './config';
 import { dictStore } from './qt/dict';
 import { isNative } from './platform';
 import ResWorker from '../workers/resources.worker?worker';
-import { PIPER_VOICES, refreshPiperReady } from './piper';
-import { seal } from './vault';
 
 export type ResState = 'idle' | 'checking' | 'downloading' | 'ready' | 'error';
 export interface ResStatus {
@@ -71,19 +69,8 @@ export async function refreshReadyFlags() {
   if (ok) await blobSet('dict:meta', JSON.stringify(meta));
   dictReady.value = ok || !!(await blobGet('dict:meta'));
   lacReady.value = !!(await blobGet('lac:weights'));
-  await refreshPiperReady();
-}
-
-/** Giọng Piper trên Drive (thư mục Voices): "<giọng>.onnx" + "<giọng>.onnx.json" cho mỗi giọng trong PIPER_VOICES. */
-function voiceFiles(voices: RemoteFile[] | undefined) {
-  const out: { name: string; onnx: RemoteFile; json: RemoteFile; version: string }[] = [];
-  for (const name of Object.values(PIPER_VOICES)) {
-    const pick = (n: string) => (voices || []).find((f) => f.name.toLowerCase() === n.toLowerCase());
-    const onnx = pick(`${name}.onnx`);
-    const json = pick(`${name}.onnx.json`);
-    if (onnx && json) out.push({ name, onnx, json, version: `${onnx.updated}|${json.updated}` });
-  }
-  return out;
+  // giọng đọc Piper của bản cũ (đã bỏ tính năng): xoá để giải phóng bộ nhớ
+  void db().then((d) => d.delete('blobs', IDBKeyRange.bound('voice:', 'voice:￿'))).catch(() => {});
 }
 
 function runWorker(msg: object, transfer: Transferable[], onProgress: (p: number) => void): Promise<void> {
@@ -194,11 +181,7 @@ export async function syncResources(force = false): Promise<void> {
     const lac = lacFiles(man.ner);
     const lacMeta = await kvGet<string>('res:lac', '');
     const needLac = !!lac && (force || lacMeta !== lac.version || !(await blobGet('lac:weights')));
-    // giọng đọc Piper: tải tự động lần đầu (dùng được với gói Pro), tải lại khi file trên Drive đổi
-    const vMeta = force ? {} : await kvGet<Record<string, string>>('res:voices', {});
-    const vTodo = [];
-    for (const v of voiceFiles(man.voices)) if (vMeta[v.name] !== v.version || !(await blobGet(`voice:${v.name}:onnx`))) vTodo.push(v);
-    const total = todo.length + (needLac ? 1 : 0) + vTodo.length;
+    const total = todo.length + (needLac ? 1 : 0);
     if (!total) {
       await kvSet('res:vault', VAULT_VER);
       retryCount = 0;
@@ -234,17 +217,6 @@ export async function syncResources(force = false): Promise<void> {
       const msg = zip ? { type: 'lac', buf: zip } : { type: 'lac', files: bufs };
       await runWorker(msg, Object.values(bufs), () => {});
       await kvSet('res:lac', lac.version);
-      done++;
-    }
-    await refreshReadyFlags(); // từ điển + NER sẵn sàng trước, giọng đọc tải sau
-    for (const v of vTodo) {
-      setStatus({ step: v.onnx.name, progress: 0, done });
-      const json = new TextDecoder().decode(await download(v.json, () => {}));
-      const onnx = await download(v.onnx, (p) => setStatus({ progress: p }));
-      await blobSet(`voice:${v.name}:onnx`, await seal(onnx));
-      await blobSet(`voice:${v.name}:json`, await seal(json));
-      vMeta[v.name] = v.version;
-      await kvSet('res:voices', vMeta);
       done++;
     }
     await refreshReadyFlags();

@@ -21,7 +21,6 @@ export interface Manifest {
   dicts: RemoteFile[];
   ner: RemoteFile[];
   config: RemoteFile[];
-  voices?: RemoteFile[]; // giọng đọc Piper (.onnx + .onnx.json)
 }
 
 export class RemoteError extends Error {}
