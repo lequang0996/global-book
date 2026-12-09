@@ -257,7 +257,7 @@ export function SettingsPage() {
           <Item icon="star" tone="gold" title={t('rateApp')} desc={t('rateAppSub')} onClick={() => window.open(PLAY_LISTING_URL, '_system')} />
           <Item icon="grid" title={t('moreApps')} desc="FWs Studio" onClick={() => window.open(DEVELOPER_URL, '_system')} />
         </div>
-        <p class="center tiny faint" style={{ marginTop: 22 }}>
+        <p class="center tiny faint" style={{ marginTop: '22px' }}>
           Global Book: Read All In One · {t('version', { v: APP_VERSION })} · © FWs Studio
         </p>
       </div>
@@ -294,7 +294,7 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose} title={t('clearCache')}>
       {!map ? (
-        <div class="center" style={{ padding: 24 }}>
+        <div class="center" style={{ padding: '24px' }}>
           <div class="spinner" />
         </div>
       ) : list.length === 0 ? (
@@ -400,7 +400,7 @@ export function ResourcesPage() {
       <div class="page-inner narrow">
         <PageHeader title={t('resTitle')} showBack />
         <ResourceCards />
-        <p class="tiny faint center" style={{ marginTop: 16 }}>
+        <p class="tiny faint center" style={{ marginTop: '16px' }}>
           {t('resAutoSub')}
         </p>
       </div>

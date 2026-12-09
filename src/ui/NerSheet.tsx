@@ -97,11 +97,11 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
   return (
     <Sheet onClose={onClose} title={t('nerTitle')} wide={!!res}>
       {!lacReady.value && (
-        <div class="notice" style={{ marginBottom: 12 }}>
+        <div class="notice" style={{ marginBottom: '12px' }}>
           <Icon name="download" />
           <div class="grow">
             {t('nerNeedModel')}{' '}
-            <button class="btn btn-sm btn-gold" style={{ marginTop: 8 }} onClick={() => go({ name: 'resources' })}>
+            <button class="btn btn-sm btn-gold" style={{ marginTop: '8px' }} onClick={() => go({ name: 'resources' })}>
               {t('resTitle')}
             </button>
           </div>
@@ -216,7 +216,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                 })}
               </div>
               {visible.length > limit && (
-                <button class="btn btn-ghost btn-block" style={{ marginTop: 8 }} onClick={() => setLimit(limit + PAGE * 3)}>
+                <button class="btn btn-ghost btn-block" style={{ marginTop: '8px' }} onClick={() => setLimit(limit + PAGE * 3)}>
                   {t('nerShowMore', { n: visible.length - limit })}
                 </button>
               )}

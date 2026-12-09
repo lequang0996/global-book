@@ -206,7 +206,7 @@ export function ConfirmHost() {
   };
   return (
     <Modal onClose={() => done(false)}>
-      <p style={{ fontSize: 16, lineHeight: 1.55, margin: '4px 0 22px' }}>{c.text}</p>
+      <p style={{ fontSize: '16px', lineHeight: 1.55, margin: '4px 0 22px' }}>{c.text}</p>
       <div class="row" style={{ justifyContent: 'flex-end' }}>
         <button class="btn btn-ghost" onClick={() => done(false)}>
           {t('cancel')}

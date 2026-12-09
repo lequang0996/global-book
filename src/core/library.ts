@@ -73,9 +73,16 @@ export async function ensureIntro(story: Story): Promise<Story> {
       /* bỏ qua */
     }
   }
+  if (story.lang === 'zh' && story.author && !story.viAuthor) {
+    const vi = await viOf(story.author);
+    if (vi) {
+      story.viAuthor = vi;
+      changed = true;
+    }
+  }
   if (changed) {
     const fresh = (await getStory(story.id)) || story;
-    const s = { ...fresh, intro: story.intro, viIntro: story.viIntro };
+    const s = { ...fresh, intro: story.intro, viIntro: story.viIntro, viAuthor: story.viAuthor };
     await putStory(s);
     stories.value = stories.value.map((x) => (x.id === s.id ? s : x));
     return s;
@@ -158,6 +165,7 @@ export async function importUrl(url: string): Promise<Story> {
   });
   story.chapterCount = chs.length;
   story.viName = await viOf(story.name);
+  if (story.author) story.viAuthor = (await viOf(story.author)) || undefined;
   await putChapters(chs);
   await putStory(story);
   await fillViTitles(story, chs);

@@ -28,8 +28,8 @@ export function LanguagePicker({ onDone }: { onDone: () => void }) {
     <Modal onClose={() => {}} dismissable={false}>
       <div class="center">
         <Logo size={72} />
-        <h2 style={{ marginTop: 14 }}>{t('chooseLanguage')}</h2>
-        <p class="muted small" style={{ marginTop: 0 }}>
+        <h2 style={{ marginTop: '14px' }}>{t('chooseLanguage')}</h2>
+        <p class="muted small" style={{ marginTop: '0px' }}>
           {t('chooseLanguageSub')}
         </p>
       </div>
@@ -106,7 +106,7 @@ export function GuidePage() {
           )}
           <h1>{t('guideTitle')}</h1>
         </div>
-        <div class="card stack" style={{ gap: 22 }}>
+        <div class="card stack" style={{ gap: '22px' }}>
           {GUIDE.map((g) => (
             <div class="guide-step" key={g.t}>
               <span class="n">

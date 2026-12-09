@@ -81,7 +81,7 @@ export function Library() {
                 <div class="small" style={{ opacity: 0.85 }}>
                   {t('chapterOf', { a: last.lastChapter + 1, b: last.chapterCount })}
                 </div>
-                <div class="progress" style={{ marginTop: 10 }}>
+                <div class="progress" style={{ marginTop: '10px' }}>
                   <i style={{ width: `${Math.round(((last.lastChapter + 1) / Math.max(1, last.chapterCount)) * 100)}%` }} />
                 </div>
               </div>

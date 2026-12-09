@@ -132,12 +132,12 @@ function QueueCard() {
   const j = current.value;
   if (!j) return null;
   return (
-    <div class="card" style={{ padding: 12 }}>
+    <div class="card" style={{ padding: '12px' }}>
       <div class="row small">
         <ProgressRing p={j.progress} />
         <b class="grow">{t('queueTitle')}</b>
       </div>
-      <div class="tiny faint ellipsis" style={{ marginTop: 6 }}>
+      <div class="tiny faint ellipsis" style={{ marginTop: '6px' }}>
         {j.label}
       </div>
       {queue.value.length > 0 && <div class="tiny faint">{t('queueWaiting', { n: queue.value.length })}</div>}

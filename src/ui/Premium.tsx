@@ -93,7 +93,7 @@ export function PremiumPage() {
           </div>
         </div>
         {s.tier !== 'free' && (
-          <div class="center" style={{ marginTop: 14 }}>
+          <div class="center" style={{ marginTop: '14px' }}>
             <button class="btn btn-sm btn-ghost" onClick={() => void manage()}>
               {t('manageSub')}
             </button>

@@ -88,11 +88,11 @@ export function StoryPage({ id }: { id: string }) {
                 <h1>{title}</h1>
                 {story.lang === 'zh' && story.viName && <div class="muted">{story.name}</div>}
                 {story.author && (
-                  <div class="small faint" style={{ marginTop: 4 }}>
-                    {t('author')}: {story.author}
+                  <div class="small faint" style={{ marginTop: '4px' }}>
+                    {t('author')}: {story.viAuthor || story.author}
                   </div>
                 )}
-                <div class="row wrap" style={{ marginTop: 8, gap: 6 }}>
+                <div class="row wrap" style={{ marginTop: '8px', gap: '6px' }}>
                   <span class="badge">{story.lang === 'zh' ? '中文' : 'Tiếng Việt'}</span>
                   {story.kind === 'web' && <span class="badge gold">{siteFor(story.url)?.label || 'web'}</span>}
                 </div>
@@ -211,7 +211,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
           <div class="dl-ic">
             <Icon name={canDownload(story) ? 'download' : 'lock'} size={20} />
           </div>
-          <div class="grow" style={{ minWidth: 0 }}>
+          <div class="grow" style={{ minWidth: '0px' }}>
             <b>{job?.running ? t('dlRunning', { a: job.done, b: job.total }) : missing.length ? t('dlTitle') : t('dlAllDone', { n: chapters.length })}</b>
             <small>
               {job?.running
@@ -223,7 +223,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
                     : ''}
             </small>
             {job?.running && (
-              <div class="progress" style={{ marginTop: 6 }}>
+              <div class="progress" style={{ marginTop: '6px' }}>
                 <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
               </div>
             )}
@@ -339,7 +339,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
         <div class="dict-cover">
           <Cover title={storyTitle(story)} src={story.cover} width={48} seal={story.lang === 'zh' ? '書' : '✦'} />
         </div>
-        <div class="grow" style={{ minWidth: 0 }}>
+        <div class="grow" style={{ minWidth: '0px' }}>
           <b class="ellipsis">{storyTitle(story)}</b>
           <small>{t('dictCount', { n: (names?.length || 0).toLocaleString(lang.value) })}</small>
         </div>
@@ -388,7 +388,7 @@ function Intro({ text }: { text: string }) {
   const long = text.length > 180 || text.split('\n').length > 3;
   return (
     <div class="card intro">
-      <div class="small faint" style={{ marginBottom: 6, fontWeight: 600 }}>{t('storyIntro')}</div>
+      <div class="small faint" style={{ marginBottom: '6px', fontWeight: 600 }}>{t('storyIntro')}</div>
       <div class={`intro-text ${open || !long ? 'open' : ''}`}>
         {text.split('\n').map((l, i) => (
           <p key={i}>{l}</p>

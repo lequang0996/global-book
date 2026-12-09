@@ -11,6 +11,7 @@ export interface Story {
   kind: 'file' | 'web' | 'epub';
   url: string;
   author: string;
+  viAuthor?: string; // tên tác giả đã convert sang tiếng Việt (truyện Trung)
   cover: string; // data URL hoặc http URL
   intro?: string; // mô tả nội dung (nguyên văn)
   viIntro?: string; // mô tả đã convert sang tiếng Việt (truyện Trung)

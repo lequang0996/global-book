@@ -441,7 +441,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         >
           {renderBody()}
           {!loading && tab === 'edit' && content.edit && (
-            <div class="row" style={{ justifyContent: 'center', marginTop: 24, fontFamily: 'var(--font-ui)' }}>
+            <div class="row" style={{ justifyContent: 'center', marginTop: '24px', fontFamily: 'var(--font-ui)' }}>
               <button class="btn btn-sm btn-ghost" disabled={!!jobHere || queuedHere} onClick={() => requestJob('edit', true)}>
                 {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
                 {jobHere || queuedHere ? t('editing') : t('reEditChapter')}
@@ -795,7 +795,7 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
   const left = typeof timer === 'number' ? Math.max(0, Math.ceil((timer - Date.now()) / 60000)) : 0;
   return (
     <Sheet onClose={onClose} title={t('readerSettings')}>
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: '16px' }}>
         <Seg
           value={pane}
           onChange={setPane}
@@ -807,7 +807,7 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
         />
       </div>
       {pane === 'display' && (
-        <div class="stack" style={{ gap: 18 }}>
+        <div class="stack" style={{ gap: '18px' }}>
           <div class="field">
             <label>
               {t('fontSize')} · {s.fontSize}px
@@ -838,7 +838,7 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
         </div>
       )}
       {pane === 'voice' && (
-        <div class="stack" style={{ gap: 18 }}>
+        <div class="stack" style={{ gap: '18px' }}>
           <div class="field">
             <label>{t('ttsVoice')}</label>
             <Select
@@ -955,7 +955,7 @@ function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Sto
       <div class="stack">
         <dl class="kv">
           <dt>{t('wordSource')}</dt>
-          <dd style={{ fontSize: 20 }} lang="zh">
+          <dd style={{ fontSize: '20px' }} lang="zh">
             {src}
           </dd>
           {kindKey && (
