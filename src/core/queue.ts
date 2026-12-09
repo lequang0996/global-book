@@ -107,6 +107,8 @@ async function pump() {
         else await translateChapter(story, ch, 'en', cancel, log, onP);
         doneJob.value = job;
         doneTick.value++;
+        // chương đã xong: bỏ các mục trùng còn chờ (không bắt buộc) để giao diện không còn báo "đang biên tập"
+        queue.value = queue.value.filter((q) => q.force || !same(q, job));
       } catch (e) {
         const msg = (e as Error).message || String(e);
         if ((e as any).code === 'cancel') {
@@ -138,7 +140,9 @@ export async function autoQueue(story: Story, idx: number) {
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
-  const targets = mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3);
+  // chương đang mở + các chương sau ĐÃ TẢI về máy (không tự lấy/biên tập chương chưa mở khoá)
+  const ahead = (c: (typeof chs)[number]) => c.idx === idx || c.hasSource;
+  const targets = (mode === 'full' ? chs.filter((c) => c.idx >= idx) : chs.filter((c) => c.idx >= idx && c.idx <= idx + 3)).filter(ahead);
   const jobs: Job[] = [];
   for (const c of targets) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua

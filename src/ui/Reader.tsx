@@ -66,7 +66,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const seg = tts.ttsSeg.value;
   const job = current.value;
   const jobHere = job && job.storyId === id && job.idx === idx ? job : null;
-  const queuedHere = queue.value.some((j) => j.storyId === id && j.idx === idx);
+  // mục chờ của chương này: chỉ tính khi còn việc thật (bắt buộc làm lại, hoặc chưa có bản biên tập/dịch)
+  const queuedHere = queue.value.some((j) => j.storyId === id && j.idx === idx && (j.force || !(j.kind === 'edit' ? content.edit : content.tr)));
 
   // ---------------------------------------------------------------- tải dữ liệu
   useEffect(() => {
@@ -784,7 +785,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             <Icon name="headphones" size={18} />
             <span>{t('rdListen')}</span>
           </button>
-          {story.lang === 'zh' && (
+          {story.lang === 'zh' && (tab === 'convert' || tab === 'raw') && (
             <button onClick={() => (window.getSelection()?.removeAllRanges(), setSel(null), setSheet('ner'))}>
               <Icon name="userSearch" size={18} />
               <span>{t('selNer')}</span>

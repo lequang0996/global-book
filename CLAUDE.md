@@ -36,6 +36,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
+  Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
+- Tự biên tập nền (`autoQueue` trong `queue.ts`): chương đang mở + các chương sau ĐÃ TẢI về máy; không tự lấy/biên tập chương chưa tải.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +
