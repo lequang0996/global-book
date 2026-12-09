@@ -33,6 +33,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Các phần được ghép lại đúng vị trí dòng gốc. Sau biên tập áp `tu_cum_thay_the.json` nhưng giữ nguyên cụm trong `cum_ngoai_le.json`,
   `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), sửa câu sót, rồi `checkHeading`.
 - Màn hình convert không có chạm vào chữ để tra/sửa (chỉ bôi đen để tra/xoá rác).
+- Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
+  cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
+  Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +

@@ -104,7 +104,7 @@ export function buildConfig(files: Partial<Record<ConfigFile, string>>, version:
   delete (g as any).api_keys; // không bao giờ giữ API key trong app
   return {
     chapterPatterns: cs && cs.length ? cs : DEFAULT.chapterPatterns,
-    junk: [...((main.junk?.patterns as JunkPattern[]) || []), ...(Array.isArray(regexRules) ? regexRules : [])],
+    junk: withLocal([...((main.junk?.patterns as JunkPattern[]) || []), ...(Array.isArray(regexRules) ? regexRules : [])]),
     stripLines: (main.crawler?.strip_line_patterns as string[]) || DEFAULT.stripLines,
     replacements: parseJson<ReplaceEntry[]>(files['tu_cum_thay_the.json'], []),
     exceptions: parseJson<ExceptionEntry[]>(files['cum_ngoai_le.json'], []),
@@ -122,7 +122,36 @@ function stripAdult(p: string): string {
   return p.replace(/\s*\(bao gồm cả nội dung 18\+\)/gi, '').replace(/,?\s*kể cả nội dung 18\+/gi, '');
 }
 
+/**
+ * Mẫu xoá rác riêng của máy này (bôi đen -> "Xoá rác" trong trình đọc): chỉ lưu trên máy, không gửi lên Drive.
+ * Cấu hình trên Drive là bản gốc dùng chung; app áp dụng cả hai (chung + riêng).
+ */
+export const localJunk = signal<JunkPattern[]>([]);
+let sharedJunk: JunkPattern[] = [];
+function withLocal(shared: JunkPattern[]): JunkPattern[] {
+  sharedJunk = shared;
+  return [...shared, ...localJunk.value];
+}
+
+async function saveLocalJunk(list: JunkPattern[]) {
+  localJunk.value = list;
+  await blobSet('local:junk', JSON.stringify(list));
+  appConfig.value = { ...appConfig.value, junk: [...sharedJunk, ...list] };
+}
+
+/** Thêm mẫu xoá rác riêng (bỏ qua nếu đã có). */
+export async function addLocalJunk(p: JunkPattern) {
+  if (localJunk.value.some((x) => x.pattern === p.pattern && (x.flags || '') === (p.flags || ''))) return;
+  await saveLocalJunk([...localJunk.value, p]);
+}
+
+export async function removeLocalJunk(i: number) {
+  await saveLocalJunk(localJunk.value.filter((_, j) => j !== i));
+}
+
 export async function loadCachedConfig(): Promise<void> {
+  const lj = await blobGet('local:junk');
+  localJunk.value = parseJson<JunkPattern[]>(typeof lj?.data === 'string' ? lj.data : '[]', []);
   const files: Partial<Record<ConfigFile, string>> = { ...BUNDLED };
   let any = true;
   for (const f of CONFIG_FILES) {

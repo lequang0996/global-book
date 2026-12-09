@@ -5,9 +5,8 @@ import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select } from
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
-import { getStory, listChapters, getText, putNames, putText, type Chapter, type Story } from '../core/db';
-import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, setSource } from '../core/library';
-import { saveEdited } from '../core/editor';
+import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
+import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
 import { autoQueue, enqueue, current, doneJob, queue, lastError } from '../core/queue';
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
@@ -16,9 +15,8 @@ import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
-import { appendLocal } from '../core/config';
-import { junkPatternFor, compileJunk } from '../core/postprocess';
-import { remote } from '../core/remote';
+import { addLocalJunk, removeLocalJunk, appConfig, localJunk } from '../core/config';
+import { junkPatternFor, compileJunk, JunkCleaner } from '../core/postprocess';
 import * as tts from '../core/tts';
 import { Ring } from './TtsMini';
 import type { Key } from '../i18n';
@@ -47,7 +45,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk'>('');
+  const [find, setFind] = useState<string | null>(null);
+  const [findAt, setFindAt] = useState(0);
+  const [findN, setFindN] = useState(0);
   const [cfgPane, setCfgPane] = useState<CfgPane>('display');
   const [chrome, setChrome] = useState(false);
   const [tabMenu, setTabMenu] = useState(false);
@@ -95,7 +96,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
       if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
       const src = await ensureSource(story, ch);
-      c.raw = [sourceHeading(story, ch), ...src];
+      c.raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)];
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
     } catch (e) {
       setErr((e as Error).message);
@@ -203,9 +204,44 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const lines: string[] = (() => {
     if (tab === 'raw') return content.raw || [];
     if (tab === 'convert') return (content.convert || []).map((r) => r.text);
-    if (tab === 'edit') return content.edit || [];
-    return content.tr || [];
+    const own = tab === 'edit' ? content.edit : content.tr;
+    if (!own || !localJunk.value.length) return own || [];
+    return [own[0], ...new JunkCleaner({ junk: localJunk.value, stripLines: [] }).apply(own.slice(1))];
   })();
+
+  // tìm chữ trong chương: tô các chỗ khớp (CSS Custom Highlight), cuộn tới chỗ đang chọn
+  useEffect(() => {
+    const H = (window as any).Highlight;
+    const reg = (CSS as any).highlights as Map<string, unknown> | undefined;
+    const clear = () => (reg?.delete('gb-find'), reg?.delete('gb-find-cur'));
+    const q = (find || '').trim().toLowerCase();
+    const box = bodyRef.current?.querySelector('.prose');
+    if (!q || !box) return (clear(), setFindN(0));
+    const ranges: Range[] = [];
+    const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!(n.parentElement as Element | null)?.closest('[data-line]')) continue;
+      const txt = (n.textContent || '').toLowerCase();
+      for (let at = txt.indexOf(q); at >= 0; at = txt.indexOf(q, at + q.length)) {
+        const r = document.createRange();
+        r.setStart(n, at);
+        r.setEnd(n, at + q.length);
+        ranges.push(r);
+      }
+    }
+    setFindN(ranges.length);
+    if (!ranges.length) return void clear();
+    const cur = ranges[Math.min(findAt, ranges.length - 1)];
+    if (H && reg) {
+      reg.set('gb-find', new H(...ranges));
+      reg.set('gb-find-cur', new H(cur));
+    }
+    const b = bodyRef.current!;
+    const rr = cur.getBoundingClientRect();
+    const br = b.getBoundingClientRect();
+    if (rr.top < br.top + 90 || rr.bottom > br.bottom - 90) b.scrollTop += rr.top - br.top - b.clientHeight / 3;
+    return () => void clear();
+  }, [find, findAt, lines.join('\n'), tab]);
 
   // tự đọc tiếp sau khi chuyển chương bằng TTS
   useEffect(() => {
@@ -258,7 +294,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const title = storyTitle(story);
   const chTitle = ch ? (story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
 
-  /** Xoá đoạn bôi đen: thêm vào regex_rules (trên máy + Drive), áp dụng ngay cho chương đang đọc. */
+  /** Xoá đoạn bôi đen: thêm mẫu xoá rác RIÊNG của máy này (không gửi lên Drive), áp dụng ngay cho chương đang đọc. */
   const removeJunk = async (x: { line: number; text: string; src: string }) => {
     const useSrc = tab === 'raw' || tab === 'convert';
     const stored = useSrc && ch ? await sourceIfAvailable(story, ch) : [];
@@ -275,37 +311,25 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       }
     }
     const p = junkPatternFor(piece);
-    await appendLocal('regex_rules.json', [p]);
-    if (remote.available()) remote.configAppend('regex_rules.json', [p]).catch(() => {});
+    const rx = compileJunk(p);
+    const hay = useSrc ? stored : lines;
+    const found = !!rx && hay.some((l) => ((rx[0].lastIndex = 0), rx[0].test(l)));
+    await addLocalJunk(p);
     window.getSelection()?.removeAllRanges();
     setSel(null);
+    await refreshAfterJunk();
+    toast(found ? t('junkRemoved') : t('junkNone'));
+  };
+
+  /** Áp lại mẫu xoá rác (chung + riêng) cho chương đang mở, giữ vị trí đọc. */
+  const refreshAfterJunk = async () => {
+    if (!ch) return;
     const keep = bodyRef.current?.scrollTop ?? 0;
-    const restore = () => requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
-    if (useSrc && ch) {
-      // xoá ngay trong nguyên văn đã lưu rồi convert lại tại chỗ (không tải lại cả màn hình, giữ vị trí đọc)
-      const cur = stored;
-      const rx = compileJunk(p);
-      const cleaned = rx ? cur.map((l) => l.replace(rx[0], rx[1]).replace(/\s{2,}/g, ' ').trim()).filter(Boolean) : cur;
-      const changed = cleaned.length !== cur.length || cleaned.some((l, i) => l !== cur[i]);
-      if (changed) await setSource(story, ch, cleaned);
-      const raw = [sourceHeading(story, ch), ...cleaned];
-      const convert = story.lang === 'vi' || dictReady.value ? await convertChapter(story, ch) : content.convert;
-      setContent((c) => ({ ...c, raw, convert }));
-      restore();
-      toast(changed ? t('junkRemoved') : t('junkNone'));
-      return;
-    }
-    if (tab === 'edit' && content.edit && ch) {
-      const cleaned = content.edit.map((l, i) => (i === x.line ? l.split(x.text).join('').replace(/\s{2,}/g, ' ').trim() : l)).filter((l, i) => i === 0 || l);
-      const fixed = await saveEdited(story, ch, cleaned, true);
-      setContent((c) => ({ ...c, edit: fixed }));
-    } else if (tab === 'tr' && content.tr && ch) {
-      const cleaned = content.tr.map((l, i) => (i === x.line ? l.split(x.text).join('').trim() : l)).filter((l, i) => i === 0 || l);
-      await putText(story.id, ch.idx, 'tr:en', cleaned);
-      setContent((c) => ({ ...c, tr: cleaned }));
-    }
-    restore();
-    toast(t('junkRemoved'));
+    const stored = await sourceIfAvailable(story, ch);
+    const raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(stored)];
+    const convert = story.lang === 'vi' || dictReady.value ? await convertChapter(story, ch) : content.convert;
+    setContent((c) => ({ ...c, raw, convert }));
+    requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
   };
 
   const requestJob = (kind: 'edit' | 'tr:en', force = false) => {
@@ -481,6 +505,17 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 <Icon name="close" />
               </button>
               <div class="grow" />
+              <button class="icon-btn plain" onClick={() => (setChrome(false), setFindAt(0), setFind(find ?? ''))} aria-label={t('rdFind')} title={t('rdFind')}>
+                <Icon name="search" />
+              </button>
+              {story.lang === 'zh' && (
+                <button class="icon-btn plain" onClick={() => setSheet('ner')} aria-label={t('rdNames')} title={t('rdNames')}>
+                  <Icon name="userSearch" />
+                </button>
+              )}
+              <button class="icon-btn plain" onClick={() => setSheet('junk')} aria-label={t('rdJunk')} title={t('rdJunk')}>
+                <Icon name="eraser" />
+              </button>
             </div>
             <div class="rd-title">
               <b>{title}</b>
@@ -640,6 +675,56 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         </div>
       )}
 
+      {find !== null && (
+        <div class="rd-find">
+          <Icon name="search" size={18} />
+          <input
+            autoFocus
+            value={find}
+            placeholder={t('rdFindPh')}
+            onInput={(e) => (setFind((e.target as HTMLInputElement).value), setFindAt(0))}
+            onKeyDown={(e) => e.key === 'Enter' && findN && setFindAt((findAt + (e.shiftKey ? findN - 1 : 1)) % findN)}
+          />
+          <span class="tiny faint">{find.trim() ? (findN ? `${findAt + 1}/${findN}` : t('findNone')) : ''}</span>
+          <button class="icon-btn plain" disabled={!findN} onClick={() => setFindAt((findAt + findN - 1) % findN)} aria-label={t('rdPrev')}>
+            <Icon name="chevronUp" size={18} />
+          </button>
+          <button class="icon-btn plain" disabled={!findN} onClick={() => setFindAt((findAt + 1) % findN)} aria-label={t('rdNext')}>
+            <Icon name="chevronDown" size={18} />
+          </button>
+          <button class="icon-btn plain" onClick={() => setFind(null)} aria-label={t('close')}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      )}
+      {sheet === 'junk' && (
+        <Sheet onClose={() => setSheet('')} title={t('junkLocalTitle')}>
+          <p class="small muted" style={{ marginTop: '0' }}>
+            {t('junkLocalHint')}
+          </p>
+          {!localJunk.value.length && <div class="empty small">{t('junkLocalEmpty')}</div>}
+          <div class="junk-list">
+            {localJunk.value.map((p, i) => (
+              <div class="junk-row" key={`${i}:${p.pattern}`}>
+                <span class="grow" lang={/[一-鿿]/.test(p.note || '') ? 'zh' : undefined}>
+                  {p.note || p.pattern || p.regex}
+                </span>
+                <button
+                  class="icon-btn plain"
+                  aria-label={t('delete')}
+                  onClick={async () => {
+                    await removeLocalJunk(i);
+                    await refreshAfterJunk();
+                    toast(t('junkLocalRemoved'));
+                  }}
+                >
+                  <Icon name="trash" size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </Sheet>
+      )}
       {sheet === 'toc' && (
         <Sheet onClose={() => setSheet('')} title={`${t('chapterList')} · ${chs.length}`} tall>
           <ChapterList
