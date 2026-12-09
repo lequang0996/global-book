@@ -126,9 +126,13 @@ var ACTIONS = {
     if (!epub && old) epub = findEpub_(old);
     if (epub) {
       var cache = CacheService.getScriptCache();
-      var ck = 'gbc:' + epub.getId() + ':' + epub.getLastUpdated().getTime() + ':';
+      var ck = 'gbc2:' + epub.getId() + ':' + epub.getLastUpdated().getTime() + ':';
       var hit = cache.get(ck + number);
-      if (hit !== null) return hit ? { name: epub.getName(), text: hit } : null;
+      if (hit !== null) {
+        if (!hit) return null;
+        var h = JSON.parse(hit);
+        return { name: epub.getName(), text: h.t, sig: h.s || '' };
+      }
       var book = readEpub_(epub);
       var nums = sortedNums_(book.meta);
       var at = nums.indexOf(number);
@@ -138,11 +142,11 @@ var ACTIONS = {
       nums.slice(Math.max(0, at), Math.max(0, at) + 6).forEach(function (n) {
         var b = book.files[chapterPath_(n)];
         var t = b ? xhtmlToText_(b.getDataAsString('UTF-8')) : '';
-        if (t.length < 90000) put[ck + n] = t;
+        if (t.length < 90000) put[ck + n] = t ? JSON.stringify({ t: t, s: (book.src || {})[n] || '' }) : '';
       });
       try { cache.putAll(put, 21600); } catch (e) {}
       var blob = at >= 0 ? book.files[chapterPath_(number)] : null;
-      if (blob) return { name: epub.getName(), text: xhtmlToText_(blob.getDataAsString('UTF-8')) };
+      if (blob) return { name: epub.getName(), text: xhtmlToText_(blob.getDataAsString('UTF-8')), sig: (book.src || {})[number] || '' };
     }
     if (!old) return null;
     var f = findChapterFile_(old, number);
@@ -182,7 +186,7 @@ var ACTIONS = {
           if (n && !book.meta[n]) setChapter_(book, n, f.getBlob().getDataAsString('UTF-8'));
         }
       }
-      setChapter_(book, number, text);
+      setChapter_(book, number, text, req.sig);
       var base = epub ? epub.getName().replace(/\.epub$/i, '') : old ? safe_(old.getName()) : safe_(req.folder || req.key);
       var name = base + '.epub';
       root.createFile(buildEpub_(book, titleOf_(base), name)); // DriveApp không thay được nội dung nhị phân -> tạo file mới, bỏ file cũ vào thùng rác
@@ -331,12 +335,16 @@ function readEpub_(file) {
       files[b.getName()] = b;
     });
   }
-  var meta = {};
+  var meta = {}, src = {};
   var mb = files[EPUB_DIR + 'gb.json'];
   if (mb) {
-    try { meta = JSON.parse(mb.getDataAsString('UTF-8')).chapters || {}; } catch (e) { meta = {}; }
+    try {
+      var j = JSON.parse(mb.getDataAsString('UTF-8'));
+      meta = j.chapters || {};
+      src = j.src || {};
+    } catch (e) { meta = {}; src = {}; }
   }
-  return { meta: meta, files: files };
+  return { meta: meta, src: src, files: files };
 }
 
 function sortedNums_(meta) {
@@ -357,7 +365,8 @@ function unesc_(s) {
     .replace(/&amp;/g, '&');
 }
 
-function setChapter_(book, number, text) {
+/** sig: dấu vân tay nguyên văn tiếng Trung của chương (để máy dùng nguồn khác kiểm tra có cùng nội dung). */
+function setChapter_(book, number, text, sig) {
   var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
   var title = (lines[0] || 'Chương ' + number).trim();
@@ -371,6 +380,9 @@ function setChapter_(book, number, text) {
     '<body>\n' + body + '\n</body>\n</html>\n';
   book.files[chapterPath_(number)] = Utilities.newBlob(x, 'application/xhtml+xml', chapterPath_(number));
   book.meta[number] = title;
+  if (!book.src) book.src = {};
+  if (sig) book.src[number] = String(sig).slice(0, 2000);
+  else delete book.src[number];
 }
 
 /** Nội dung chương trong EPUB -> văn bản (mỗi dòng một đoạn, dòng đầu là tiêu đề). */
@@ -428,7 +440,7 @@ function buildEpub_(book, title, fileName) {
     { name: EPUB_DIR + 'nav.xhtml', bytes: bytes(nav) },
     { name: EPUB_DIR + 'toc.ncx', bytes: bytes(ncx) },
     { name: EPUB_DIR + 'style.css', bytes: bytes(css) },
-    { name: EPUB_DIR + 'gb.json', bytes: bytes(JSON.stringify({ chapters: book.meta })) },
+    { name: EPUB_DIR + 'gb.json', bytes: bytes(JSON.stringify({ chapters: book.meta, src: book.src || {} })) },
   ];
   nums.forEach(function (n) {
     var b = book.files[chapterPath_(n)];

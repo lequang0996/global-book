@@ -4,7 +4,7 @@
 // Ghi (putChapter, configAppend) chỉ lưu vào thư mục .devdrive/ trên máy dev.
 // Thêm /__gb/fetch?u=... để bản web đọc được nguồn truyện online (vượt CORS khi dev), cả http lẫn https.
 import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
-import { readEpub, setChapter, buildEpub, sortedNums, chapterText } from './gas-epub.mjs';
+import { readEpub, setChapter, buildEpub, sortedNums, chapterText, chapterSig } from './gas-epub.mjs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -101,8 +101,9 @@ export function gbDevProxy(env) {
       const dir = join(LOCAL, 'Translated', safe(folder));
       for (const ep of [epubPath(folder), join(dir, `${safe(folder)}.epub`)]) {
         if (!existsSync(ep)) continue;
-        const text = chapterText(readEpub(readFileSync(ep)), number);
-        if (text) return { name: `${safe(folder)}.epub`, text };
+        const book = readEpub(readFileSync(ep));
+        const text = chapterText(book, number);
+        if (text) return { name: `${safe(folder)}.epub`, text, sig: chapterSig(book, number) };
       }
       if (existsSync(dir)) {
         const n = readdirSync(dir).find((x) => chapRe(number).test(x));
@@ -111,8 +112,9 @@ export function gbDevProxy(env) {
       const rootEp = (await listFolder(F.tr)).find((e) => !e.folder && (e.name === `${safe(folder)}.epub` || e.name === `${safe(key)}.epub`));
       if (rootEp) {
         const r = await fetch(dl(rootEp.id), { headers: { 'User-Agent': UA } });
-        const text = r.ok ? chapterText(readEpub(Buffer.from(await r.arrayBuffer())), number) : null;
-        if (text) return { name: rootEp.name, text };
+        const book = r.ok ? readEpub(Buffer.from(await r.arrayBuffer())) : null;
+        const text = book ? chapterText(book, number) : null;
+        if (text) return { name: rootEp.name, text, sig: chapterSig(book, number) };
       }
       const f = await findStory(folder, key);
       if (!f) return null;
@@ -127,7 +129,7 @@ export function gbDevProxy(env) {
       return c ? { name: c.name, text: await fileText(c.id) } : null;
     },
     // giống Code.gs: mỗi truyện một file EPUB, chương .txt cũ được chuyển vào rồi xoá
-    putChapter: async ({ folder, number, text }) => {
+    putChapter: async ({ folder, number, text, sig }) => {
       const dir = join(LOCAL, 'Translated', safe(folder)); // bố cục cũ: thư mục riêng -> gộp vào rồi xoá
       mkdirSync(join(LOCAL, 'Translated'), { recursive: true });
       const ep = epubPath(folder);
@@ -143,7 +145,7 @@ export function gbDevProxy(env) {
         if (!book.meta[m[1]]) setChapter(book, m[1], readFileSync(join(dir, x), 'utf8'));
         rmSync(join(dir, x));
       }
-      setChapter(book, number, text);
+      setChapter(book, number, text, sig);
       const title = safe(folder).includes(' - ') ? safe(folder).split(' - ').slice(1).join(' - ') : safe(folder);
       writeFileSync(ep, buildEpub(book, title));
       if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });

@@ -63,7 +63,8 @@ const gs = new Function('Utilities', 'PropertiesService', 'DriveApp', `${src}\nr
 export function readEpub(buf) {
   return gs.readEpub_(buf ? { getBlob: () => blob(buf) } : null);
 }
-export const setChapter = (book, number, text) => gs.setChapter_(book, gs.cleanNum_(number), text);
+export const setChapter = (book, number, text, sig) => gs.setChapter_(book, gs.cleanNum_(number), text, sig);
+export const chapterSig = (book, number) => (book.src || {})[gs.cleanNum_(number)] || '';
 export const buildEpub = (book, title) => gs.buildEpub_(book, title, 'book.epub').buffer;
 export const sortedNums = (meta) => gs.sortedNums_(meta);
 export function chapterText(book, number) {

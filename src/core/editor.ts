@@ -15,6 +15,7 @@ import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
+import { sourceSig, sigSimilarity, SAME_CHAPTER } from './srcsig';
 import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
 
 export type Log = (m: string) => void;
@@ -31,6 +32,17 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
   try {
     const r = await remote.getChapter(storyFolder(story), storyKey(story), driveNo(ch));
     if (r && r.text.trim()) {
+      // bản trên Drive được biên tập từ nguyên văn của nguồn khác mà nội dung không khớp (lệch số chương, tách/gộp chương)
+      // -> không dùng, tự biên tập trên máy và không ghi đè bản trên Drive
+      if (story.lang === 'zh' && r.sig) {
+        const mine = await localSig(story, ch);
+        const sim = sigSimilarity(mine, r.sig);
+        if (sim !== null && sim < SAME_CHAPTER) {
+          mismatch.add(`${story.id}|${ch.idx}`);
+          log(`☁ ${r.name}: nguyên văn khác nguồn (giống ${Math.round(sim * 100)}%) → biên tập riêng trên máy`);
+          return null;
+        }
+      }
       log(`☁ ${r.name}`);
       const lines = r.text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
       await saveEdited(story, ch, lines, false);
@@ -40,6 +52,19 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
     log(`Drive: ${(e as Error).message}`);
   }
   return null;
+}
+
+/** Chương mà bản trên Drive thuộc nguyên văn khác (nguồn khác): không tải bản của máy này lên đè. */
+const mismatch = new Set<string>();
+
+/** Dấu vân tay nguyên văn của chương trên máy này (rỗng nếu chưa lấy được nguyên văn). */
+async function localSig(story: Story, ch: Chapter): Promise<string> {
+  if (story.lang !== 'zh') return '';
+  try {
+    return sourceSig(await ensureSource(story, ch));
+  } catch {
+    return '';
+  }
 }
 
 /** Khoá chương trên Drive = số chương. Chương không có số (lời cảm tạ, thông báo…) không đồng bộ với Drive. */
@@ -57,9 +82,10 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[], upl
     await putChapters([ch]);
     await touchStory(story, { editedCount: (story.editedCount || 0) + 1 });
   }
-  if (upload && remote.available() && driveNo(ch)) {
+  if (upload && remote.available() && driveNo(ch) && !mismatch.has(`${story.id}|${ch.idx}`)) {
     try {
-      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'));
+      const sig = await localSig(story, ch);
+      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, fixed.join('\n'), sig);
       log(`☁ ↑ ${r.name}`);
     } catch (e) {
       log(`Drive ↑: ${(e as Error).message}`);
@@ -95,7 +121,7 @@ export async function syncUploads(story: Story, chapters: Chapter[], log: Log = 
     const lines = await getText(story.id, ch.idx, 'edit');
     if (!lines?.length) continue;
     try {
-      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, lines.join('\n'));
+      const r = await remote.putChapter(storyFolder(story), storyKey(story), driveNo(ch), ch.viTitle || ch.title, lines.join('\n'), await localSig(story, ch));
       log(`☁ ↑ ${r.name}`);
       n++;
     } catch (e) {

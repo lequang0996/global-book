@@ -27,6 +27,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated, lưu thành MỘT file EPUB mỗi truyện nằm thẳng trong Translated
   (`Tên Trung - Tên Việt.epub` cho truyện Trung, không có thư mục riêng; Apps Script thêm/ghi đè chương, thư mục riêng kiểu cũ tự gộp vào rồi bỏ;
   dev dùng chung mã qua `scripts/gas-epub.mjs`, bản web dev chỉ ghi vào `.devdrive/` trên máy, không ghi lên Drive thật). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này" (Gemini, ghi đè lên Drive).
+  Mỗi chương tải lên kèm dấu vân tay nguyên văn (`src/core/srcsig.ts`, lưu trong `gb.json` của EPUB, không hiện ở tiêu đề/nội dung);
+  máy lấy về chỉ dùng khi nguyên văn của mình giống ≥ 70% (cùng truyện ở nguồn khác có thể lệch chương), không thì biên tập riêng, không ghi đè Drive.
   Chương trên Drive được khoá theo số chương; chương không có số (lời cảm tạ, thông báo…) có `number` rỗng, không đẩy/lấy từ Drive
   và bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
 - Biên tập (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
