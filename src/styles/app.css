@@ -3237,11 +3237,14 @@ input[type='range'] {
   border-radius: 12px;
   font-weight: 700;
   font-size: 13px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
-  color: var(--ink);
+  background: var(--grad);
+  border: 0;
+  box-shadow: 0 8px 18px rgba(30, 58, 110, 0.28);
+  color: #fff;
   white-space: nowrap;
+}
+.dict-export:active {
+  transform: scale(0.97);
 }
 .dict-tools {
   position: sticky;
