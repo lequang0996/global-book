@@ -16,7 +16,9 @@ android {
         versionCode((project.findProperty('gbVersionCode') ?: '1') as Integer)
         versionName((project.findProperty('gbVersionName') ?: '1.0.0') as String)
         // APK (test) dùng App ID test của Google; AAB (thật) lấy từ GitHub Secret ADMOB_APP_ID
-        manifestPlaceholders = [admobAppId: (project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713')]
+        // webDebug: chỉ bản APK thử (quảng cáo test) bật gỡ lỗi WebView để kiểm tra trên trình giả lập; bản AAB lên Play luôn tắt
+        manifestPlaceholders = [admobAppId: (project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713'),
+                                webDebug: (project.findProperty('webDebug') == 'true' ? 'true' : 'false')]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

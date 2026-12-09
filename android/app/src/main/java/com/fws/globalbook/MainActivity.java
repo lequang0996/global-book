@@ -12,5 +12,11 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebPagePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        try {
+            android.os.Bundle md = getPackageManager()
+                .getApplicationInfo(getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
+            if (md != null && "true".equals(String.valueOf(md.get("gb.webDebug")))) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+        } catch (Exception ignored) {
+        }
     }
 }

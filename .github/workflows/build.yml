@@ -109,7 +109,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease \
             -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
-            -PadmobAppId=ca-app-pub-3940256099942544~3347511713
+            -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true
           mkdir -p ../out/apk
           cp app/build/outputs/apk/release/*.apk ../out/apk/globalbook-$VERSION_NAME-test-ads.apk
           echo "Chứng chỉ ký APK:"
