@@ -1,12 +1,10 @@
 /**
  * Tải nguyên văn chương (truyện online) để đọc offline / xuất EPUB / phân tích tên.
- * Plus (hoặc gói miễn phí đã mở khoá truyện bằng linh thạch): 1 luồng, nghỉ 1 giây mỗi chương.
- * Pro: 2 luồng, nghỉ 500 ms mỗi chương.
+ * Miễn phí với mọi gói: 1 luồng, 1 chương / giây; chương lỗi được thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
  */
 import { signal } from '@preact/signals';
-import { getStory, putStory, type Chapter, type Story } from './db';
+import { type Chapter, type Story } from './db';
 import { ensureSource } from './library';
-import { isPremium, settings, patchSettings } from './settings';
 
 export interface DlJob {
   total: number;
@@ -22,20 +20,8 @@ export const dlDone = signal<Record<string, Set<number>>>({});
 
 const cancelled = new Set<string>();
 const pending = new Map<string, Chapter[]>();
-
-export const DL_UNLOCK_COST = 500;
-/** Gói miễn phí tải lẻ từng chương: 1 linh thạch / chương (hoàn lại nếu tải lỗi). */
-export const DL_CHAPTER_COST = 1;
-const paid = new Map<string, number>(); // `${storyId}|${idx}` -> số linh thạch đã trả
-export const canDownload = (story: Story) => isPremium() || !!story.dlUnlocked;
-export const dlSpeed = () => ({ threads: 1, delay: 1000 }); // Plus và Pro: 1 chương / giây
-
-export async function markUnlocked(story: Story) {
-  const s = (await getStory(story.id)) || story;
-  s.dlUnlocked = true;
-  story.dlUnlocked = true;
-  await putStory(s);
-}
+const active = new Set<string>();
+const DELAY = 1000; // 1 chương / giây
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,24 +36,18 @@ export function isDownloaded(c: Chapter) {
   return c.hasSource || !!dlDone.value[c.storyId]?.has(c.idx);
 }
 
-/** Thêm chương vào hàng tải của truyện (bỏ qua chương đã có). Chạy nền, có thể huỷ. */
 export function isQueued(storyId: string, idx: number) {
   return !!pending.get(storyId)?.some((c) => c.idx === idx) || active.has(`${storyId}|${idx}`);
 }
-const active = new Set<string>();
 
-/** cost: số linh thạch đã trả cho mỗi chương (tải lẻ ở gói miễn phí) — hoàn lại nếu tải lỗi. */
-export function downloadChapters(story: Story, chapters: Chapter[], cost = 0) {
+/** Thêm chương vào hàng tải của truyện (bỏ qua chương đã có). Chạy nền, có thể huỷ. */
+export function downloadChapters(story: Story, chapters: Chapter[]) {
   if (story.kind !== 'web') return;
   const want = chapters.filter((c) => !isDownloaded(c) && c.url && !isQueued(story.id, c.idx));
   if (!want.length) return;
-  if (cost) for (const c of want) paid.set(`${story.id}|${c.idx}`, cost);
   const job = dlJobs.value[story.id];
   if (job?.running) {
-    const q = pending.get(story.id) || [];
-    const seen = new Set(q.map((c) => c.idx));
-    for (const c of want) if (!seen.has(c.idx)) q.push(c);
-    pending.set(story.id, q);
+    pending.get(story.id)!.push(...want);
     setJob(story.id, { ...job, total: job.total + want.length });
     return;
   }
@@ -79,50 +59,54 @@ export function downloadChapters(story: Story, chapters: Chapter[], cost = 0) {
 
 export function cancelDownload(storyId: string) {
   cancelled.add(storyId);
-  // chương đã trả linh thạch mà chưa tải -> hoàn lại
-  let back = 0;
-  for (const c of pending.get(storyId) || []) {
-    const k = `${storyId}|${c.idx}`;
-    back += paid.get(k) || 0;
-    paid.delete(k);
-  }
-  if (back) patchSettings({ stones: settings.value.stones + back });
   pending.delete(storyId);
+}
+
+async function fetchOne(story: Story, ch: Chapter): Promise<boolean> {
+  const key = `${story.id}|${ch.idx}`;
+  active.add(key);
+  try {
+    return (await ensureSource(story, ch, true)).length > 0;
+  } catch {
+    return false;
+  } finally {
+    active.delete(key);
+  }
+}
+
+function markDone(id: string, idx: number) {
+  const set = new Set(dlDone.value[id] || []);
+  set.add(idx);
+  dlDone.value = { ...dlDone.value, [id]: set };
 }
 
 async function run(story: Story) {
   const id = story.id;
-  const { threads, delay } = dlSpeed();
-  const worker = async () => {
-    for (;;) {
-      if (cancelled.has(id)) return;
-      const ch = pending.get(id)?.shift();
-      if (!ch) return;
-      let ok = false;
-      const key = `${id}|${ch.idx}`;
-      active.add(key);
-      try {
-        ok = (await ensureSource(story, ch, true)).length > 0;
-      } catch {
-        ok = false;
-      }
-      active.delete(key);
-      const refund = paid.get(key);
-      paid.delete(key);
-      if (!ok && refund) patchSettings({ stones: settings.value.stones + refund });
-      const j = dlJobs.value[id];
-      if (j) setJob(id, { ...j, done: j.done + 1, failed: j.failed + (ok ? 0 : 1) });
-      if (ok) {
-        const set = new Set(dlDone.value[id] || []);
-        set.add(ch.idx);
-        dlDone.value = { ...dlDone.value, [id]: set };
-      }
-      await sleep(delay);
+  const failed: Chapter[] = [];
+  for (;;) {
+    if (cancelled.has(id)) break;
+    const ch = pending.get(id)?.shift();
+    if (!ch) break;
+    const ok = await fetchOne(story, ch);
+    if (ok) markDone(id, ch.idx);
+    else failed.push(ch);
+    const j = dlJobs.value[id];
+    if (j) setJob(id, { ...j, done: j.done + 1 });
+    await sleep(DELAY);
+  }
+  // thử lại một lượt các chương lỗi; vẫn lỗi thì bỏ qua
+  let still = 0;
+  for (const ch of failed) {
+    if (cancelled.has(id)) {
+      still++;
+      continue;
     }
-  };
-  await Promise.all(Array.from({ length: threads }, worker));
+    if (await fetchOne(story, ch)) markDone(id, ch.idx);
+    else still++;
+    await sleep(DELAY);
+  }
   const j = dlJobs.value[id];
-  setJob(id, j ? { ...j, running: false } : null);
+  setJob(id, j ? { ...j, failed: still, running: false } : null);
   pending.delete(id);
   cancelled.delete(id);
 }

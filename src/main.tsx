@@ -12,6 +12,7 @@ import { doodleTile } from './assets/doodle.js';
 import './styles/app.css';
 import { App } from './ui/App';
 import { back } from './ui/kit';
+import { autoBackup, autoRestore } from './core/backup';
 import { loadSettings, settings, patchSettings, isPremium } from './core/settings';
 import { loadCachedConfig } from './core/config';
 import { refreshStories } from './core/library';
@@ -39,6 +40,8 @@ async function startServices() {
 async function boot() {
   await loadSettings();
   patchSettings({ launches: settings.value.launches + 1 });
+  // cài lại app: Android đã khôi phục bản sao lưu tự động -> nạp lại dữ liệu
+  await autoRestore();
 
   effect(() => {
     const dark = settings.value.theme === 'dark' && isPremium(); // giao diện tối: gói Plus/Pro
@@ -61,6 +64,7 @@ async function boot() {
       void KeepAwake.keepAwake().catch(() => {});
       if (servicesStarted) syncIfStale();
     });
+    CapApp.addListener('pause', () => void autoBackup());
     CapApp.addListener('backButton', () => {
       if (!back()) void CapApp.minimizeApp();
     });

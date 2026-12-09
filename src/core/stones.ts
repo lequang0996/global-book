@@ -1,5 +1,5 @@
 /**
- * Linh thạch: điểm danh mỗi ngày +1; điểm danh đủ 30 ngày liên tiếp được thưởng ngẫu nhiên 1–100 rồi bắt đầu chu kỳ mới
+ * Kim cương: điểm danh mỗi ngày +1; điểm danh đủ 30 ngày liên tiếp được thưởng ngẫu nhiên 1–100 rồi bắt đầu chu kỳ mới
  * (lỡ một ngày thì chuỗi tính lại từ đầu). Xem quảng cáo tặng thưởng +5 (ads.ts).
  */
 import { settings, patchSettings } from './settings';
@@ -36,7 +36,7 @@ export function checkIn(): { gained: number; bonus: number } | null {
   return { gained: CHECKIN_REWARD, bonus };
 }
 
-/** Giá mở khoá một lần các tính năng Pro (xuất EPUB, xuất danh sách tên) bằng linh thạch. */
+/** Giá mở khoá một lần các tính năng Pro (xuất EPUB, xuất danh sách tên) bằng kim cương. */
 export const UNLOCK_COST = 500;
 
 export function spendStones(n: number): boolean {

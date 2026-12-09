@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Flag, Logo } from './icons';
-import { go, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
+import { go, route, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
 import { settings, patchSettings, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
 import { createBackup, restoreBackup, translationsByStory, deleteTranslations } from '../core/backup';
 import { stories, refreshStories } from '../core/library';
 import { listChapters, type Chapter } from '../core/db';
 import { storyTitle } from './Library';
-import { appConfig } from '../core/config';
+import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PRIVACY_URL, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
@@ -30,18 +30,25 @@ export function SettingsPage() {
   };
   const [vlist, setVlist] = useState<{ name: string; lang: string; i: number }[]>([]);
   const ttsLang = (s.readLang === 'auto' ? s.uiLang : s.readLang) === 'en' ? 'en' : 'vi';
+  // mở từ tab Biên tập khi chưa có API key: cuộn tới ô nhập key
+  const r = route();
+  useEffect(() => {
+    if (r.name !== 'settings' || r.focus !== 'gemini') return;
+    // chờ trang chuyển cảnh xong rồi mới cuộn
+    const h = setTimeout(() => {
+      const el = document.getElementById('set-gemini');
+      el?.scrollIntoView({ block: 'center' });
+      (el?.parentElement?.querySelector('input,textarea') as HTMLElement | null)?.focus({ preventScroll: true });
+    }, 400);
+    return () => clearTimeout(h);
+  }, [r]);
   useEffect(() => {
     void voices().then((vs) => setVlist(vs.map((v, i) => ({ name: v.name, lang: v.lang, i })).filter((v) => v.lang.toLowerCase().startsWith(ttsLang))));
   }, [ttsLang]);
 
   const [trOpen, setTrOpen] = useState(false);
   const [bkBusy, setBkBusy] = useState('');
-  const needPlan = () => {
-    toast(t('backupPlusOnly'));
-    go({ name: 'premium' });
-  };
   const onBackup = async () => {
-    if (!isPremium()) return needPlan();
     setBkBusy('backup');
     try {
       const r = await createBackup(t('backupCreate'));
@@ -53,7 +60,6 @@ export function SettingsPage() {
     }
   };
   const onRestore = async () => {
-    if (!isPremium()) return needPlan();
     const [f] = await pickFile('.gbk,application/octet-stream,application/gzip,application/json');
     if (!f) return;
     if (!(await confirmBox(t('restoreConfirm')))) return;
@@ -61,6 +67,7 @@ export function SettingsPage() {
     try {
       const r = await restoreBackup(await f.arrayBuffer());
       await refreshStories();
+      await loadCachedConfig(); // xoá rác riêng vừa khôi phục
       toast(t('restoreDone', { n: r.stories, c: r.chapters }));
     } catch (e) {
       toast((e as Error).message === 'BAD_BACKUP' ? t('restoreBad') : (e as Error).message);
@@ -144,7 +151,7 @@ export function SettingsPage() {
         <div class="set-label">{t('secEditing')}</div>
         <div class="card set-card">
           <div class="field">
-            <label>{t('geminiKey')}</label>
+            <label id="set-gemini">{t('geminiKey')}</label>
             {s.geminiKeys.length > 0 && (
               <div class="key-list">
                 {s.geminiKeys.map((k, i) => (
@@ -224,7 +231,7 @@ export function SettingsPage() {
             title={t('backupCreate')}
             desc={t('backupCreateSub')}
             onClick={onBackup}
-            right={bkBusy === 'backup' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold"><Icon name="lock" size={12} /> Plus</span> : undefined}
+            right={bkBusy === 'backup' ? <div class="spinner" /> : undefined}
           />
           <Item
             icon="upload"
@@ -232,7 +239,7 @@ export function SettingsPage() {
             title={t('backupRestore')}
             desc={t('backupRestoreSub')}
             onClick={onRestore}
-            right={bkBusy === 'restore' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold"><Icon name="lock" size={12} /> Plus</span> : undefined}
+            right={bkBusy === 'restore' ? <div class="spinner" /> : undefined}
           />
           <Item icon="trash" tone="rose" title={t('clearCache')} desc={t('clearCacheSub')} onClick={() => setTrOpen(true)} />
         </div>

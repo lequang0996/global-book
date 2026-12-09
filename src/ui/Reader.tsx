@@ -11,7 +11,7 @@ import { autoQueue, enqueue, active, doneJob, queue, lastError } from '../core/q
 import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady } from '../core/resources';
-import { autoNames, autoNamesStory } from '../core/ner/analyze';
+import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
@@ -32,16 +32,21 @@ interface Content {
 
 let pendingAutoPlay = false;
 
+const hasGeminiKey = () => settings.value.geminiKeys.some((k) => k.trim());
+const gateTab = (v: Tab): Tab => ((v === 'edit' || v === 'tr') && !hasGeminiKey() ? 'convert' : v);
+
 export function Reader({ id, idx }: { id: string; idx: number }) {
   const [story, setStory] = useState<Story | null>(null);
   const [chs, setChs] = useState<Chapter[]>([]);
   // đang nghe chính chương này (vd. TTS vừa tự sang chương, hoặc mở lại từ bong bóng) -> mở đúng chế độ xem đang đọc
-  const [tab, setTab] = useState<Tab>(() => {
+  const [tab, setTabRaw] = useState<Tab>(() => {
     const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
     const [sid, sidx, stab] = k.split('|');
-    if (sid === id && Number(sidx) === idx && stab) return stab as Tab;
-    return readingLang() === 'en' ? 'tr' : 'edit';
+    if (sid === id && Number(sidx) === idx && stab) return gateTab(stab as Tab);
+    return gateTab(readingLang() === 'en' ? 'tr' : 'edit');
   });
+  // tab Biên tập / Bản dịch cần API key Gemini: chưa có thì ở lại Convert
+  const setTab = (v: Tab | ((c: Tab) => Tab)) => setTabRaw((c) => gateTab(typeof v === 'function' ? v(c) : v));
   const [content, setContent] = useState<Content>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -112,7 +117,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
     setSel(null);
-    // phân tích tên: chương đang đọc trước, rồi chạy ngầm cả truyện (chỉ chương có nguyên văn trên máy: chương khoá không làm);
+    // phân tích tên chương đang đọc + chương tiếp theo;
     // có tên mới -> convert lại chương hiện tại
     if (story.lang === 'zh' && lacReady.value) {
       const here = ch;
@@ -122,9 +127,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         setContent((c) => ({ ...c, convert: conv, raw: c.raw }));
       };
       void (async () => {
-        await ensureSource(story, here).catch(() => {});
-        await reconvert(await autoNames(story, [here.idx]));
-        await reconvert(await autoNamesStory(story));
+        // chương đang đọc + chương tiếp theo
+        const pos = chs.findIndex((c) => c.idx === here.idx);
+        const two = chs.slice(pos, pos + 2);
+        for (const c of two) await ensureSource(story, c).catch(() => {});
+        await reconvert(await autoNames(story, two.map((c) => c.idx)));
       })();
     }
   }, [story?.id, ch?.idx]);
@@ -334,10 +341,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   };
 
   const requestJob = (kind: 'edit' | 'tr:en', force = false) => {
-    if (!settings.value.geminiKeys.some((k) => k.trim())) {
-      toast(t('geminiNoKey'));
-      return;
-    }
+    if (!hasGeminiKey()) return go({ name: 'settings', focus: 'gemini' });
     lastError.value = '';
     enqueue([{ storyId: id, idx, kind, ...(force ? { force } : {}) }], true);
     if (force) toast(t('reEditStarted'));
@@ -536,7 +540,17 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               {tabMenu && (
                 <div class="rd-menu">
                   {tabs.map((x) => (
-                    <button key={x.v} class={x.v === tab ? 'on' : ''} onClick={() => (tts.stop(), setTab(x.v), setTabMenu(false))}>
+                    <button
+                      key={x.v}
+                      class={x.v === tab ? 'on' : ''}
+                      onClick={() => {
+                        setTabMenu(false);
+                        // chưa có API key: không vào được tab Biên tập / Bản dịch, chuyển thẳng đến chỗ nhập key
+                        if (gateTab(x.v) !== x.v) return go({ name: 'settings', focus: 'gemini' });
+                        tts.stop();
+                        setTab(x.v);
+                      }}
+                    >
                       {x.label}
                       {x.v === tab && <Icon name="check" size={16} stroke={2.4} />}
                     </button>

@@ -10,7 +10,7 @@ export type Route =
   | { name: 'library' }
   | { name: 'story'; id: string }
   | { name: 'reader'; id: string; idx: number }
-  | { name: 'settings' }
+  | { name: 'settings'; focus?: 'gemini' }
   | { name: 'premium' }
   | { name: 'guide' }
   | { name: 'stones' }

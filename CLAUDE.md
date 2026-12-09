@@ -16,6 +16,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - **Không bao giờ** ghi link/ID thư mục Google Drive của chủ ứng dụng vào repo hay vào app. Chúng chỉ ở Script Properties
   của `server/apps-script/Code.gs`. App gọi proxy qua `src/core/remote.ts`; địa chỉ proxy được niêm phong lúc build
   (`scripts/seal.mjs` → `VITE_GB_SEALED`, giải ở `src/core/env.ts`).
+- Sao lưu / khôi phục (`src/core/backup.ts`) miễn phí mọi gói: file .gbk chuyển sang máy bất kỳ. Bản tự động `autobackup/globalbook.gbk` (thư mục riêng
+  của app, ≤ 20 MB) được Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`: chỉ thư mục đó) giữ trên tài khoản Google;
+  cài lại app thì tự khôi phục khi chưa có truyện (gồm kim cương, API key).
 - Không commit keystore, mật khẩu, `.env*`, `keystore.properties`.
 - CI chỉ trả 2 artifact: `globalbook-release-aab` (AdMob thật) và `globalbook-release-apk` (AdMob test).
 - Mọi chương sau convert/biên tập phải có tiêu đề dạng `Chương X: Tên` (`normalizeHeading`/`ensureHeading` trong `src/core/text.ts`).
@@ -38,19 +41,23 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
   Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; mỗi chương có bản trên
-  Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`). Chương đang khoá
-  (`chapterLocked`: gói miễn phí, truyện chưa mở khoá, chương chưa tải) không tự biên tập (trừ chương đang đọc), "Biên tập cả truyện" cũng bỏ qua.
-- Phân tích tên khi đọc: chương đang đọc trước, rồi chạy ngầm cả truyện (`autoNamesStory`, chỉ chương có nguyên văn trên máy).
+  Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
+- Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện: báo chỉ chạy trên chương đã tải, bắt đầu tải
+  toàn bộ truyện (1 chương/giây) rồi phân tích các chương đã có.
+- Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
+  trong Cài đặt (`route settings focus: 'gemini'`), không hiện thông báo.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +
   namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
-  `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải, không tự tải thêm).
-- Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 linh thạch, tối đa 10/ngày; xuất EPUB / xuất danh sách tên: gói Pro hoặc 500 linh thạch mỗi lần (`src/ui/Unlock.tsx`); điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
+  `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải).
+- Tiền trong app là kim cương (không dùng chữ "linh thạch"). Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/4 giờ; rewarded +5 kim cương, tối đa 10/ngày; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
+- Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
+  gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
-- Tải chương (`src/core/download.ts`): Plus và Pro 1 chương/giây (giới thiệu gói chỉ ghi "tải chương đọc offline mọi truyện"); gói miễn phí mở khoá từng truyện bằng 500 linh thạch ("Tải tất cả"). Nút tải từng chương luôn hiện ở chương chưa tải: có gói hoặc truyện đã mở khoá 0 linh thạch, chưa thì 1 linh thạch/chương (hoàn lại nếu lỗi).
-  Mặc định đọc online (nguyên văn chỉ giữ trong bộ nhớ tạm, `ensureSource(.., save=false)`); chương đã tải đọc offline từ máy.
+- Tải chương (`src/core/download.ts`): miễn phí với mọi gói, 1 chương/giây, chương lỗi thử lại một lượt rồi bỏ qua. Không có thẻ "Tải tất cả" hay nút tải
+  từng chương trong mục lục; chương đọc (hoặc biên tập) được lưu luôn trên máy (`ensureSource` mặc định `save=true`), tải cả truyện qua nút Phân tích tên.
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
   App tự lấy dữ liệu từ trang (cách làm giống plugin vBook, nhưng viết trong app): mỗi trang một SiteAdapter trong `src/core/web/`

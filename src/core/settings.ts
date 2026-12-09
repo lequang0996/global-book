@@ -12,7 +12,6 @@ export interface Settings {
   fontSize: number;
   lineHeight: number;
   paper: boolean; // nền giấy ngà ở chế độ sáng
-  autoEdit: 'next3' | 'full';
   geminiKeys: string[]; // API key của người dùng, chỉ lưu trên máy (không vào config/Drive)
   ttsRate: number;
   ttsPitch: number;
@@ -32,6 +31,8 @@ export interface Settings {
   sleepCustom: number; // số phút hẹn giờ tự nhập lần trước (0 = chưa có)
   checkinDay: string; // ngày điểm danh gần nhất (yyyy-mm-dd)
   checkinStreak: number; // số ngày điểm danh liên tiếp trong chu kỳ 30 ngày
+  exportMonth: string; // tháng (yyyy-mm) của bộ đếm lượt xuất EPUB / danh sách tên
+  exportCount: number; // số lượt xuất đã dùng trong tháng đó
 }
 
 export const DEFAULTS: Settings = {
@@ -41,7 +42,6 @@ export const DEFAULTS: Settings = {
   fontSize: 19,
   lineHeight: 1.8,
   paper: true,
-  autoEdit: 'next3',
   geminiKeys: [],
   ttsRate: 1.0,
   ttsPitch: 1.0,
@@ -61,6 +61,8 @@ export const DEFAULTS: Settings = {
   sleepCustom: 0,
   checkinDay: '',
   checkinStreak: 0,
+  exportMonth: '',
+  exportCount: 0,
 };
 
 const KEY = 'gb.settings.v1';
@@ -72,7 +74,7 @@ export async function loadSettings(): Promise<void> {
     const { value } = await Preferences.get({ key: KEY });
     if (value) {
       const v = { ...DEFAULTS, ...JSON.parse(value) };
-      if (v.autoEdit !== 'full') v.autoEdit = 'next3';
+      delete v.autoEdit; // tuỳ chọn cũ (đã bỏ)
       v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
       settings.value = v;
     }

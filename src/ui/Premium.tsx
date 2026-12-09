@@ -59,9 +59,8 @@ export function PremiumPage() {
             </div>
             <ul class="perks">
               <Perk icon="shield" text={t('plusF1')} />
-              <Perk icon="download" text={t('plusF4')} />
               <Perk icon="moon" text={t('plusF5')} />
-              <Perk icon="cloud" text={t('plusF3')} />
+              <Perk icon="book" text={t('plusF4')} />
               <Perk icon="star" text={t('plusF2')} />
             </ul>
             <button class="btn btn-soft btn-block" disabled={s.tier === 'plus' || !!busy} onClick={() => onBuy('plus')}>
@@ -84,7 +83,6 @@ export function PremiumPage() {
             <ul class="perks">
               <Perk icon="check" text={t('proF1')} />
               <Perk icon="book" text={t('proF2')} />
-              <Perk icon="download" text={t('proF3')} />
             </ul>
             <button class="btn btn-gold btn-block" disabled={s.tier === 'pro' || !!busy} onClick={() => onBuy('pro')}>
               {busy === 'pro' ? <div class="spinner" /> : s.tier === 'pro' ? t('current') : t('subscribe')}
@@ -103,7 +101,7 @@ export function PremiumPage() {
   );
 }
 
-/** Linh thạch: số dư, điểm danh hằng ngày (chu kỳ 30 ngày có thưởng), xem quảng cáo +5. */
+/** Kim cương: số dư, điểm danh hằng ngày (chu kỳ 30 ngày có thưởng), xem quảng cáo +5. */
 export function StonesPage() {
   const s = settings.value;
   const [busy, setBusy] = useState(false);

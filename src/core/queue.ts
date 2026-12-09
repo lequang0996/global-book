@@ -11,8 +11,6 @@ import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
 import { autoNames } from './ner/analyze';
-import { canDownload, isDownloaded } from './download';
-import type { Chapter } from './db';
 
 export interface Job {
   storyId: string;
@@ -147,16 +145,10 @@ async function work() {
   }
 }
 
-/** Chương đang khoá với gói hiện tại: gói miễn phí, truyện online chưa mở khoá và chương chưa tải. */
-export function chapterLocked(story: Story, c: Chapter): boolean {
-  return story.kind === 'web' && !canDownload(story) && !isDownloaded(c);
-}
-
 /**
  * Tự biên tập nền sau khi mở chương idx: cả truyện, bắt đầu từ chương đang đọc (rồi các chương trước đó).
  * Mỗi chương: có bản trên Drive thì lấy về, chưa có thì biên tập rồi tải lên (editChapter).
- * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ); chương đang khoá với gói hiện tại thì bỏ qua
- * (trừ chương đang đọc).
+ * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ).
  */
 export async function autoQueue(story: Story, idx: number) {
   if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
@@ -169,7 +161,6 @@ export async function autoQueue(story: Story, idx: number) {
   for (const c of ordered) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
     if (kind === 'edit' && c.edited) continue;
-    if (c.idx !== idx && chapterLocked(story, c)) continue;
     const job: Job = { storyId: story.id, idx: c.idx, kind };
     if (failedToday(job)) continue;
     jobs.push(job);

@@ -9,11 +9,11 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
-import { enqueue, doneTick, chapterLocked } from '../core/queue';
-import { readingLang, isPro, isPremium } from '../core/settings';
+import { enqueue, doneTick } from '../core/queue';
+import { readingLang, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
-import { unlockPro, unlockFeature } from './Unlock';
-import { dlJobs, dlDone, isDownloaded, canDownload, downloadChapters, cancelDownload, markUnlocked, dlSpeed, isQueued, DL_UNLOCK_COST, DL_CHAPTER_COST } from '../core/download';
+import { unlockExport, exportsLeft } from './Unlock';
+import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters } from '../core/download';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -59,10 +59,20 @@ export function StoryPage({ id }: { id: string }) {
       setBusy('');
     }
   };
+  // phân tích tên cả truyện: chỉ dùng chương đã tải; đồng thời bắt đầu tải toàn bộ truyện (1 chương / giây, miễn phí)
+  const onNerAll = async () => {
+    if (story.kind === 'web') {
+      const missing = chs.filter((c) => !isDownloaded(c));
+      if (missing.length) {
+        if (await confirmBox(t('nerAllNote', { n: missing.length }), { okText: t('dlAll') })) downloadChapters(story, missing);
+      }
+    }
+    setSheet('ner');
+  };
   const onEditAll = async () => {
-    // gói miễn phí: chương đang khoá (chưa tải, truyện chưa mở khoá) không biên tập
-    const todo = chs.filter((c) => !c.edited && c.number && !chapterLocked(story, c));
-    if (!todo.length) return toast(t('editAllNone'));
+    if (!settings.value.geminiKeys.some((k) => k.trim())) return go({ name: 'settings', focus: 'gemini' });
+    const todo = chs.filter((c) => !c.edited && c.number);
+    if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
     const kind = readingLang() === 'en' ? 'tr:en' : 'edit';
     enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind })));
@@ -124,7 +134,7 @@ export function StoryPage({ id }: { id: string }) {
                 </button>
               )}
               {story.lang === 'zh' && (
-                <button class="action" onClick={() => setSheet('ner')}>
+                <button class="action" onClick={onNerAll}>
                   <Icon name="userSearch" size={20} /> {t('analyzeNames')}
                 </button>
               )}
@@ -138,7 +148,7 @@ export function StoryPage({ id }: { id: string }) {
               </button>
               <button class="action" onClick={() => setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
-                {!isPro() && <span class="badge gold" style={{ marginLeft: 'auto' }}>Pro</span>}
+                <span class="badge gold" style={{ marginLeft: 'auto' }}>{exportsLeft().max - exportsLeft().used}/{exportsLeft().max}</span>
               </button>
               <button class="action" onClick={onDelete} style={{ color: 'var(--danger)' }}>
                 <Icon name="trash" size={20} /> {t('deleteStory')}
@@ -179,74 +189,22 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   const web = story.kind === 'web';
   const job = dlJobs.value[story.id];
   void dlDone.value; // cập nhật khi có chương tải xong
-  const missing = web ? chapters.filter((c) => !isDownloaded(c)) : [];
-  const ensureAccess = async () => {
-    if (canDownload(story)) return true;
-    const ok = await unlockFeature(t('dlTitle'), { plan: 'plus', sub: t('dlSub', { n: DL_UNLOCK_COST }), cost: DL_UNLOCK_COST });
-    if (ok && !isPremium()) await markUnlocked(story);
-    return ok;
-  };
-  const dl = async (list: Chapter[]) => {
-    if (await ensureAccess()) downloadChapters(story, list);
-  };
-  // tải lẻ 1 chương: gói Plus/Pro hoặc truyện đã mở khoá -> miễn phí; gói miễn phí -> 1 linh thạch / chương
-  const dlOne = async (c: Chapter) => {
-    if (canDownload(story)) return downloadChapters(story, [c]);
-    if (isQueued(story.id, c.idx)) return;
-    const name = zh ? c.viTitle || c.title : c.title;
-    const ok = await unlockFeature(name || t('dlOne'), {
-      plan: 'plus',
-      sub: t('dlOneSub', { n: DL_CHAPTER_COST }),
-      cost: DL_CHAPTER_COST,
-      stoneLabel: t('dlOneStones', { n: DL_CHAPTER_COST }),
-    });
-    if (!ok) return;
-    if (canDownload(story)) downloadChapters(story, [c]);
-    else downloadChapters(story, [c], DL_CHAPTER_COST);
-  };
-  const sp = dlSpeed();
   return (
     <div class="chl">
-      {web && (
+      {web && job?.running && (
         <div class="dl-card">
           <div class="dl-ic">
-            <Icon name={canDownload(story) ? 'download' : 'lock'} size={20} />
+            <Icon name="download" size={20} />
           </div>
           <div class="grow" style={{ minWidth: '0px' }}>
-            <b>{job?.running ? t('dlRunning', { a: job.done, b: job.total }) : missing.length ? t('dlTitle') : t('dlAllDone', { n: chapters.length })}</b>
-            <small>
-              {job?.running
-                ? t('dlSpeed', { t: sp.threads, ms: sp.delay })
-                : missing.length
-                  ? t('dlAllSub', { n: missing.length.toLocaleString(lang.value) })
-                  : job && job.failed
-                    ? t('dlFailed', { n: job.failed })
-                    : ''}
-            </small>
-            {job?.running && (
-              <div class="progress" style={{ marginTop: '6px' }}>
-                <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
-              </div>
-            )}
+            <b>{t('dlRunning', { a: job.done, b: job.total })}</b>
+            <div class="progress" style={{ marginTop: '6px' }}>
+              <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
+            </div>
           </div>
-          {job?.running ? (
-            <button class="btn btn-sm btn-ghost" onClick={() => cancelDownload(story.id)}>
-              {t('dlCancel')}
-            </button>
-          ) : (
-            missing.length > 0 && (
-              <button class="btn btn-sm btn-primary" onClick={() => dl(missing)}>
-                {t('dlAll')}
-                {!canDownload(story) && <span class="badge gold">Plus</span>}
-              </button>
-            )
-          )}
-        </div>
-      )}
-      {web && (
-        <div class="dl-note">
-          <Icon name="globe" size={16} />
-          <span>{t('dlNote')}</span>
+          <button class="btn btn-sm btn-ghost" onClick={() => cancelDownload(story.id)}>
+            {t('dlCancel')}
+          </button>
         </div>
       )}
       <div class="search chl-search">
@@ -281,22 +239,6 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
                   {zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
-                {web && !isDownloaded(c) && (
-                  <button
-                    class="chx-dl"
-                    onClick={(e) => (e.stopPropagation(), void dlOne(c))}
-                    aria-label={t('dlOne')}
-                    title={t('dlOne')}
-                  >
-                    {isQueued(story.id, c.idx) ? <span class="spinner sm" /> : <Icon name="download" size={16} />}
-                    {!canDownload(story) && !isQueued(story.id, c.idx) && (
-                      <span class="chx-cost">
-                        <Icon name="gem" size={10} />
-                        {DL_CHAPTER_COST}
-                      </span>
-                    )}
-                  </button>
-                )}
                 <span class={`dot ${c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`} title={c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')} />
               </div>
             );
@@ -325,7 +267,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
   const doExport = async () => {
-    if (!names?.length || !(await unlockPro(t('dictExport')))) return;
+    if (!names?.length || !(await unlockExport(t('dictExport')))) return;
     const text = exportNames(names.map((n) => ({ han: n.han, vi: n.vi }) as NameCandidate));
     try {
       await saveFile(exportFileName(story), text, 'text/plain;charset=utf-8', t('dictExport'));
@@ -356,7 +298,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
             <button class="dict-export" onClick={doExport} aria-label={t('dictExport')} title={t('dictExport')}>
               <Icon name={isPro() ? 'download' : 'lock'} size={16} />
               TXT
-              {!isPro() && <span class="badge gold">Pro</span>}
+              <span class="badge gold">{exportsLeft().max - exportsLeft().used}/{exportsLeft().max}</span>
             </button>
           </div>
           <div class="dict-list">
@@ -416,7 +358,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
     if (have && !have[0]) return toast(t('exportNone'));
     // bản convert cần từ điển QT (tự tải từ Drive khi mở app lần đầu; chỉ báo nếu đang tải dở)
     if (story.lang === 'zh' && (mode === 'convert' || fill) && !(await dictStore.ready())) return toast(t('dictLoading'));
-    if (!(await unlockPro(t('exportEpub')))) return;
+    if (!(await unlockExport(t('exportEpub')))) return;
     setProg([0, 1]);
     try {
       const chapters = await collectExport(story, mode, fill, (d, tt) => setProg([d, tt]));

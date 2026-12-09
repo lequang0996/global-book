@@ -1,19 +1,36 @@
 /**
- * Sao lưu / khôi phục dữ liệu trên máy (gói Plus, Pro): truyện, chương, nội dung (nguyên văn, biên tập, bản dịch),
- * từ điển riêng của truyện, chỉnh sửa từ điển chung và tiến độ đọc. Không gồm tài nguyên dịch (tải lại từ kho),
- * API key Gemini, gói đăng ký và linh thạch. File .gbk = JSON nén gzip, lưu vào nơi người dùng chọn qua bảng Chia sẻ.
+ * Sao lưu / khôi phục dữ liệu trên máy (mọi gói): truyện, chương, nội dung (nguyên văn, biên tập, bản dịch),
+ * từ điển riêng của truyện, chỉnh sửa từ điển chung và tiến độ đọc. Không gồm tài nguyên dịch (tải lại từ kho).
+ *  - File .gbk (JSON nén gzip) lưu vào nơi người dùng chọn qua bảng Chia sẻ, khôi phục được trên điện thoại bất kỳ.
+ *    Không gồm API key, gói đăng ký và kim cương.
+ *  - Bản tự động (autoBackup) trong thư mục riêng của app, được Android Auto Backup đưa lên tài khoản Google của
+ *    người dùng: xoá app cài lại (cùng tài khoản) thì app tự khôi phục (autoRestore), gồm cả kim cương và API key.
  */
+import { Filesystem, Directory } from '@capacitor/filesystem';
 import { db } from './db';
 import { settings, patchSettings, type Settings } from './settings';
 import { saveFile, stamp } from './files';
+import { isNative } from './platform';
+import { bytesToBase64 } from './epubWrite';
 
-const STORES = ['stories', 'chapters', 'texts', 'names', 'overlay', 'kv'] as const;
+const STORES = ['stories', 'chapters', 'texts', 'names', 'overlay', 'kv', 'blobs'] as const;
 type StoreName = (typeof STORES)[number];
 const SETTING_KEYS: (keyof Settings)[] = [
-  'theme', 'readLang', 'fontSize', 'lineHeight', 'paper', 'autoEdit',
+  'theme', 'readLang', 'fontSize', 'lineHeight', 'paper',
   'ttsRate', 'ttsPitch', 'ttsVoice', 'ttsAutoNext', 'nerMinLen', 'nerMaxLen', 'nerMinFreq', 'nerTypes', 'sleepCustom',
 ];
+/** Thêm vào bản tự động (chỉ khôi phục trên cùng tài khoản Google). */
+const AUTO_KEYS: (keyof Settings)[] = [
+  'uiLang', 'introSeen', 'launches', 'geminiKeys', 'stones', 'stonesDay', 'stonesToday', 'checkinDay', 'checkinStreak',
+  'exportMonth', 'exportCount',
+];
 const skipKv = (k: string) => /^(ner\d*:|res:)/.test(k);
+/** Blob riêng của người dùng (xoá rác riêng); tài nguyên tải về (từ điển, model) không sao lưu. */
+const keepBlob = (k: string) => k === 'local:junk';
+const keep = (s: StoreName, r: unknown) => {
+  const k = String((r as { key: string }).key);
+  return s === 'kv' ? !skipKv(k) : s === 'blobs' ? keepBlob(k) : true;
+};
 
 interface BackupFile {
   app: 'global-book';
@@ -38,23 +55,80 @@ async function gunzip(buf: ArrayBuffer): Promise<string> {
   return new TextDecoder().decode(b);
 }
 
-export async function createBackup(dialogTitle: string): Promise<{ stories: number; chapters: number }> {
+async function collect(keys: (keyof Settings)[]): Promise<BackupFile> {
   const d = await db();
   const data = {} as Record<StoreName, unknown[]>;
-  for (const s of STORES) {
-    const all = (await d.getAll(s)) as unknown[];
-    data[s] = s === 'kv' ? all.filter((r) => !skipKv(String((r as { key: string }).key))) : all;
-  }
+  for (const s of STORES) data[s] = ((await d.getAll(s)) as unknown[]).filter((r) => keep(s, r));
   const st: Partial<Settings> = {};
-  for (const k of SETTING_KEYS) (st as Record<string, unknown>)[k] = settings.value[k];
-  const file: BackupFile = { app: 'global-book', v: 1, at: Date.now(), settings: st, data };
+  for (const k of keys) (st as Record<string, unknown>)[k] = settings.value[k];
+  return { app: 'global-book', v: 1, at: Date.now(), settings: st, data };
+}
+
+export async function createBackup(dialogTitle: string): Promise<{ stories: number; chapters: number }> {
+  const file = await collect(SETTING_KEYS);
   const bytes = await gzip(JSON.stringify(file));
   await saveFile(`GlobalBook_${stamp()}.gbk`, bytes, 'application/octet-stream', dialogTitle);
-  return { stories: data.stories.length, chapters: data.chapters.length };
+  return { stories: file.data.stories.length, chapters: file.data.chapters.length };
+}
+
+// ---- bản tự động cho Android Auto Backup (giới hạn 25 MB mỗi app) ----
+const AUTO_PATH = 'autobackup/globalbook.gbk';
+const AUTO_MAX = 20 * 1024 * 1024;
+let autoAt = 0;
+
+/** Bỏ bớt nội dung lấy lại được khi quá giới hạn: trước là nguyên văn (tải lại được), sau là bản biên tập (có trên Drive). */
+function shrink(file: BackupFile, kind: 'src' | 'edit') {
+  const drop = new Set<string>();
+  file.data.texts = file.data.texts.filter((r) => {
+    const k = String((r as { key: string }).key);
+    if (!k.endsWith(`|${kind}`)) return true;
+    drop.add(k.slice(0, -kind.length - 1));
+    return false;
+  });
+  const flag = kind === 'src' ? 'hasSource' : 'edited';
+  file.data.chapters = file.data.chapters.map((c) => {
+    const ch = c as { storyId: string; idx: number };
+    return drop.has(`${ch.storyId}|${ch.idx}`) ? { ...ch, [flag]: false } : ch;
+  });
+}
+
+/** Ghi bản sao lưu tự động (tối đa 1 lần / 10 phút, hoặc ngay khi force). */
+export async function autoBackup(force = false): Promise<void> {
+  if (!isNative || (!force && Date.now() - autoAt < 10 * 60_000)) return;
+  autoAt = Date.now();
+  try {
+    const file = await collect([...SETTING_KEYS, ...AUTO_KEYS]);
+    let bytes = await gzip(JSON.stringify(file));
+    for (const kind of ['src', 'edit'] as const) {
+      if (bytes.length <= AUTO_MAX) break;
+      shrink(file, kind);
+      bytes = await gzip(JSON.stringify(file));
+    }
+    if (bytes.length > AUTO_MAX) return;
+    await Filesystem.writeFile({ path: AUTO_PATH, data: bytesToBase64(bytes), directory: Directory.Data, recursive: true });
+  } catch {
+    /* thử lại lần sau */
+  }
+}
+
+/** Mở app lần đầu sau khi cài lại: chưa có truyện nào mà có bản tự động (Android vừa khôi phục) -> khôi phục. */
+export async function autoRestore(): Promise<boolean> {
+  if (!isNative) return false;
+  try {
+    const d = await db();
+    if ((await d.count('stories')) > 0 || settings.value.launches > 1) return false;
+    const r = await Filesystem.readFile({ path: AUTO_PATH, directory: Directory.Data });
+    const b64 = typeof r.data === 'string' ? r.data : await (r.data as Blob).text();
+    const bin = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    await restoreBackup(bin.buffer as ArrayBuffer, [...SETTING_KEYS, ...AUTO_KEYS]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Khôi phục: gộp vào dữ liệu hiện có (bản ghi trùng khoá được thay bằng bản trong file). */
-export async function restoreBackup(buf: ArrayBuffer): Promise<{ stories: number; chapters: number }> {
+export async function restoreBackup(buf: ArrayBuffer, keys: (keyof Settings)[] = SETTING_KEYS): Promise<{ stories: number; chapters: number }> {
   let file: BackupFile;
   try {
     file = JSON.parse(await gunzip(buf));
@@ -67,13 +141,13 @@ export async function restoreBackup(buf: ArrayBuffer): Promise<{ stories: number
     const rows = file.data[s] || [];
     const tx = d.transaction(s, 'readwrite');
     for (const r of rows) {
-      if (s === 'kv' && skipKv(String((r as { key: string }).key))) continue;
+      if (!keep(s, r)) continue;
       await tx.store.put(r as never);
     }
     await tx.done;
   }
   const st: Partial<Settings> = {};
-  for (const k of SETTING_KEYS) if (file.settings && k in file.settings) (st as Record<string, unknown>)[k] = (file.settings as Record<string, unknown>)[k];
+  for (const k of keys) if (file.settings && k in file.settings) (st as Record<string, unknown>)[k] = (file.settings as Record<string, unknown>)[k];
   patchSettings(st);
   return { stories: (file.data.stories || []).length, chapters: (file.data.chapters || []).length };
 }

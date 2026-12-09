@@ -1909,7 +1909,7 @@ input[type='range'] {
   text-transform: uppercase;
 }
 
-/* linh thạch */
+/* kim cương */
 .stone-hero {
   position: relative;
   overflow: hidden;
@@ -3518,7 +3518,7 @@ input[type='range'] {
   background: var(--surface-2);
 }
 
-/* hộp mở khoá Pro / linh thạch */
+/* hộp mở khoá Pro / kim cương */
 .unlock {
   display: grid;
   gap: 10px;

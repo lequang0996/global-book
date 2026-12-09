@@ -1,4 +1,4 @@
-/** Hộp mở khoá tính năng Pro: dùng gói Pro, hoặc trả linh thạch cho một lần dùng. */
+/** Hộp mở khoá tính năng Pro: dùng gói Pro, hoặc trả kim cương cho một lần dùng. */
 import { signal } from '@preact/signals';
 import { Modal, go, toast } from './kit';
 import { Icon } from './icons';
@@ -10,19 +10,39 @@ interface UnlockOpts {
   plan: 'plus' | 'pro';
   sub: string;
   cost: number;
-  stoneLabel?: string; // chữ trên nút trả linh thạch (mặc định theo gói)
+  stoneLabel?: string; // chữ trên nút trả kim cương (mặc định theo gói)
 }
 const state = signal<({ feature: string; resolve: (ok: boolean) => void } & UnlockOpts) | null>(null);
 
-/** true nếu được dùng tính năng (đủ gói, hoặc vừa trả linh thạch). */
+/** true nếu được dùng tính năng (đủ gói, hoặc vừa trả kim cương). */
 export function unlockFeature(feature: string, o: UnlockOpts): Promise<boolean> {
   if (o.plan === 'pro' ? isPro() : isPremium()) return Promise.resolve(true);
   return new Promise((resolve) => (state.value = { feature, ...o, resolve }));
 }
 
-/** Tính năng Pro: gói Pro, hoặc 500 linh thạch cho 1 lần dùng. */
-export function unlockPro(feature: string): Promise<boolean> {
-  return unlockFeature(feature, { plan: 'pro', sub: t('unlockSub', { n: UNLOCK_COST }), cost: UNLOCK_COST });
+/** Số lượt xuất (EPUB + danh sách tên, tính chung) mỗi tháng theo gói. */
+export const EXPORT_LIMIT = { free: 3, plus: 5, pro: 30 } as const;
+const month = () => new Date().toISOString().slice(0, 7);
+export function exportsLeft(): { used: number; max: number } {
+  const s = settings.value;
+  const max = EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
+  return { used: s.exportMonth === month() ? s.exportCount : 0, max };
+}
+
+/**
+ * Xuất EPUB / danh sách tên: Plus 5 lần, Pro 30 lần mỗi tháng (miễn phí); gói miễn phí 3 lần mỗi tháng,
+ * mỗi lần trả UNLOCK_COST kim cương. Hết lượt trong tháng -> báo và không xuất.
+ */
+export async function unlockExport(feature: string): Promise<boolean> {
+  const { used, max } = exportsLeft();
+  if (used >= max) {
+    toast(t('exportLimit', { n: max }), 3500);
+    if (!isPro()) go({ name: 'premium' });
+    return false;
+  }
+  const ok = isPremium() || (await unlockFeature(feature, { plan: 'plus', sub: t('exportSub', { n: UNLOCK_COST, left: max - used, max }), cost: UNLOCK_COST, stoneLabel: t('unlockStones', { n: UNLOCK_COST }) }));
+  if (ok) patchSettings({ exportMonth: month(), exportCount: used + 1 });
+  return ok;
 }
 
 /** Đổi giao diện sáng/tối: giao diện tối chỉ dành cho gói Plus/Pro. */

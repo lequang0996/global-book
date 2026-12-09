@@ -124,7 +124,7 @@ export function rewardsLeftToday(): number {
   return s.stonesDay === todayKey() ? Math.max(0, MAX_REWARDS_PER_DAY - s.stonesToday) : MAX_REWARDS_PER_DAY;
 }
 
-/** Xem quảng cáo tặng thưởng: +5 linh thạch, tối đa 10 lần/ngày. */
+/** Xem quảng cáo tặng thưởng: +5 kim cương, tối đa 10 lần/ngày. */
 export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 'cancelled'> {
   if (rewardsLeftToday() <= 0) return 'limit';
   if (!isNative || !adsReady.value) return 'unavailable';

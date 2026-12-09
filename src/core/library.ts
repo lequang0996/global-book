@@ -225,7 +225,8 @@ export async function setSource(story: Story, ch: Chapter, lines: string[]) {
   else remember(okey(story.id, ch.idx), lines);
 }
 
-export async function ensureSource(story: Story, ch: Chapter, save = false): Promise<string[]> {
+/** Lấy nguyên văn chương; chương online lấy về được lưu luôn trên máy (tải chương miễn phí), save=false chỉ giữ tạm. */
+export async function ensureSource(story: Story, ch: Chapter, save = true): Promise<string[]> {
   const have = await getText(story.id, ch.idx, 'src');
   if (have && have.length) return have;
   if (story.kind !== 'web' || !ch.url) return have || [];
