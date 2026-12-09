@@ -48,8 +48,8 @@ Global Book là tủ sách thông minh dành cho người mê đọc truyện: n
 • Giao diện tối ưu cho điện thoại, máy tính bảng và màn hình lớn.
 • Có hướng dẫn sử dụng chi tiết ngay trong ứng dụng.
 
-💎 LINH THẠCH VÀ GÓI PREMIUM
-• Xem quảng cáo tặng thưởng (tuỳ chọn) để nhận linh thạch, tối đa 10 lần mỗi ngày.
+💎 KIM CƯƠNG VÀ GÓI PREMIUM
+• Xem quảng cáo tặng thưởng (tuỳ chọn) để nhận kim cương, tối đa 10 lần mỗi ngày.
 • Premium Plus: bỏ toàn bộ quảng cáo, tải chương đọc offline mọi truyện, sao lưu và khôi phục dữ liệu.
 • Premium Pro: mọi quyền lợi Plus, tải chương nhanh gấp 4 lần, xuất truyện ra EPUB, xuất danh sách tên riêng.
 • Gói đăng ký theo tháng, tự gia hạn, huỷ bất cứ lúc nào trong Google Play.
