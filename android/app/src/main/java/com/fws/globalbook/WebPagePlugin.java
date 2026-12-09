@@ -33,9 +33,11 @@ import org.json.JSONObject;
 
 /**
  * Đọc trang web bằng một WebView thật (dùng cho trang có lớp kiểm tra Cloudflare, vd. 69shuba).
- * WebView chạy ẩn; trang tải xong và có phần tử {@code ready} (CSS) thì trả về HTML.
- * Nếu trang đang hiện bước kiểm tra (Cloudflare / Turnstile) quá vài giây, WebView được HIỆN toàn màn hình để
- * NGƯỜI DÙNG tự xác minh; app không tự nhấp hay giả lập gì. Xác minh xong (trang có {@code ready}) thì tự ẩn và trả HTML.
+ * WebView chạy ngầm (vẫn được vẽ thật nhưng gần như trong suốt và không nhận chạm), nên phần kiểm tra tự động của
+ * Cloudflare chạy như trình duyệt bình thường và tự qua mà người dùng không thấy gì. Trang tải xong và có phần tử
+ * {@code ready} (CSS) thì trả về HTML.
+ * Nếu bước kiểm tra vẫn chưa qua sau {@link #SILENT_MS} (nghĩa là site đòi người thật bấm), WebView được HIỆN toàn màn hình
+ * để NGƯỜI DÙNG tự xác minh; app không tự nhấp hay giả lập chạm gì. Xác minh xong (trang có {@code ready}) thì tự ẩn và trả HTML.
  * Bấm Đóng / Back: trả HTML hiện có với closed=true. Mỗi lần một trang; yêu cầu sau xếp hàng. Cookie giữ trong CookieManager.
  */
 @CapacitorPlugin(name = "WebPage")
@@ -47,6 +49,21 @@ public class WebPagePlugin extends Plugin {
         "iframe[src*=\"challenges.cloudflare.com\"],input[name=\"cf-turnstile-response\"]');" +
         "var done=document.readyState!=='loading'&&(R?!!document.querySelector(R):!cf);" +
         "return JSON.stringify({cf:cf,done:done,url:location.href,html:done?document.documentElement.outerHTML:''});})(%s)";
+
+    /** Thời gian chờ ngầm cho phần kiểm tra tự động của Cloudflare trước khi nhờ người dùng xác minh. */
+    private static final long SILENT_MS = 8000;
+
+    /** Lớp chứa WebView chạy ngầm: không nhận chạm để các nút phía dưới của app vẫn bấm được bình thường. */
+    private static class PassThrough extends FrameLayout {
+        PassThrough(android.content.Context c) {
+            super(c);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+            return false;
+        }
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Job> queue = new ArrayDeque<>();
@@ -104,23 +121,31 @@ public class WebPagePlugin extends Plugin {
     }
 
     /**
-     * Gắn WebView vào cửa sổ app với kích thước bằng màn hình nhưng dời ra ngoài màn hình: trang dàn trang đúng cỡ điện thoại
+     * Gắn WebView vào cửa sổ app với kích thước bằng màn hình, độ mờ ~0 và không nhận chạm: trang dàn trang đúng cỡ điện thoại
      * (khi cần hiện lên cho người dùng xác minh thì hiển thị đúng tỉ lệ), người dùng không thấy và không chạm nhầm vào.
      */
     private void park() {
         detach();
         if (parking == null) {
-            parking = new FrameLayout(getActivity());
-            // ẩn bằng INVISIBLE (trang vẫn tải, JS vẫn chạy, không vẽ lên GPU); dời ra xa -100000 px làm trình giả lập
-            // (BlueStacks) sập khi WebView vẽ
+            parking = new PassThrough(getActivity());
+            // KHÔNG dùng INVISIBLE (WebView không vẽ thì bước kiểm tra tự động của Cloudflare dễ bị kẹt) và KHÔNG dời ra xa
+            // -100000 px (làm trình giả lập BlueStacks sập khi WebView vẽ): để trên màn hình, độ mờ ~0, không nhận chạm.
             parking.setVisibility(View.INVISIBLE);
             parking.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             ViewGroup root = getActivity().findViewById(android.R.id.content);
             root.addView(parking, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
+        web.setAlpha(0.01f);
+        web.setFocusable(false);
+        web.setFocusableInTouchMode(false);
         parking.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         parking.setClickable(false);
         parking.setFocusable(false);
+    }
+
+    /** Bật vẽ cho WebView ngầm khi có việc đang chạy; tắt khi rảnh. */
+    private void parkingVisible(boolean on) {
+        if (parking != null) parking.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void detach() {
@@ -132,6 +157,9 @@ public class WebPagePlugin extends Plugin {
         detach();
         web.getSettings().setLoadsImagesAutomatically(true);
         web.getSettings().setBlockNetworkImage(false);
+        web.setAlpha(1f);
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
 
         LinearLayout bar = new LinearLayout(getActivity());
         bar.setOrientation(LinearLayout.HORIZONTAL);
@@ -209,6 +237,7 @@ public class WebPagePlugin extends Plugin {
         void start() {
             try {
                 WebView w = webView();
+                if (dialog == null) parkingVisible(true);
                 startedAt = System.currentTimeMillis();
                 String method = call.getString("method", "GET");
                 JSObject form = call.getObject("form");
@@ -248,8 +277,8 @@ public class WebPagePlugin extends Plugin {
                     long now = System.currentTimeMillis();
                     if (o.optBoolean("cf")) {
                         if (cfSince == 0) cfSince = now;
-                        // trang kiểm tra không tự qua sau 3 s -> cho người dùng tự xác minh
-                        if (!shown && now - cfSince > 3000) {
+                        // chờ ngầm để phần kiểm tra tự động của Cloudflare tự qua; vẫn chưa qua -> cần người thật bấm
+                        if (!shown && now - cfSince > SILENT_MS) {
                             if (!interactive) {
                                 challenge();
                                 return;
@@ -316,6 +345,7 @@ public class WebPagePlugin extends Plugin {
                 hide();
                 CookieManager.getInstance().flush();
                 if (current == Job.this) current = null;
+                if (current == null && queue.isEmpty()) parkingVisible(false);
                 next();
             });
         }
