@@ -61,6 +61,7 @@ export function PremiumPage() {
               <Perk icon="shield" text={t('plusF1')} />
               <Perk icon="moon" text={t('plusF5')} />
               <Perk icon="book" text={t('plusF4')} />
+              <Perk icon="cloud" text={t('plusF6')} />
               <Perk icon="star" text={t('plusF2')} />
             </ul>
             <button class="btn btn-soft btn-block" disabled={s.tier === 'plus' || !!busy} onClick={() => onBuy('plus')}>

@@ -330,6 +330,8 @@ export const vi = {
   sleepSet: 'Hẹn giờ',
   sleepCustomBad: 'Nhập từ 1 đến 1440 phút',
   plusF5: 'Giao diện tối',
+  plusF6: 'Sao lưu và khôi phục dữ liệu sang máy khác',
+  backupPremium: 'Sao lưu và khôi phục dữ liệu dành cho gói Plus và Pro.',
   darkPlusOnly: 'Giao diện tối dành cho gói Plus hoặc Pro.',
   dictLoading: 'Từ điển đang được tải về máy, thử lại sau ít phút.',
   plusF4: 'Xuất EPUB / danh sách tên: 5 lần mỗi tháng',

@@ -48,7 +48,15 @@ export function SettingsPage() {
 
   const [trOpen, setTrOpen] = useState(false);
   const [bkBusy, setBkBusy] = useState('');
+  // sao lưu / khôi phục bằng file: chỉ gói Plus/Pro (bản tự sao lưu để cài lại app vẫn chạy cho mọi gói)
+  const bkLocked = () => {
+    if (isPremium()) return false;
+    toast(t('backupPremium'));
+    go({ name: 'premium' });
+    return true;
+  };
   const onBackup = async () => {
+    if (bkLocked()) return;
     setBkBusy('backup');
     try {
       const r = await createBackup(t('backupCreate'));
@@ -60,6 +68,7 @@ export function SettingsPage() {
     }
   };
   const onRestore = async () => {
+    if (bkLocked()) return;
     const [f] = await pickFile('.gbk,application/octet-stream,application/gzip,application/json');
     if (!f) return;
     if (!(await confirmBox(t('restoreConfirm')))) return;
@@ -231,7 +240,7 @@ export function SettingsPage() {
             title={t('backupCreate')}
             desc={t('backupCreateSub')}
             onClick={onBackup}
-            right={bkBusy === 'backup' ? <div class="spinner" /> : undefined}
+            right={bkBusy === 'backup' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold">Plus</span> : undefined}
           />
           <Item
             icon="upload"
@@ -239,7 +248,7 @@ export function SettingsPage() {
             title={t('backupRestore')}
             desc={t('backupRestoreSub')}
             onClick={onRestore}
-            right={bkBusy === 'restore' ? <div class="spinner" /> : undefined}
+            right={bkBusy === 'restore' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold">Plus</span> : undefined}
           />
           <Item icon="trash" tone="rose" title={t('clearCache')} desc={t('clearCacheSub')} onClick={() => setTrOpen(true)} />
         </div>

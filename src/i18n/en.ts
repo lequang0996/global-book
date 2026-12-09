@@ -318,6 +318,8 @@ export const en: Record<keyof typeof vi, string> = {
   sleepSet: 'Set',
   sleepCustomBad: 'Enter 1 to 1440 minutes',
   plusF5: 'Dark theme',
+  plusF6: 'Back up and restore your data to another device',
+  backupPremium: 'Backup and restore are available on the Plus and Pro plans.',
   darkPlusOnly: 'Dark theme is available with Plus or Pro.',
   dictLoading: 'Dictionaries are still downloading. Try again in a few minutes.',
   plusF4: 'Export EPUB / name list: 5 times a month',

@@ -16,7 +16,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - **Không bao giờ** ghi link/ID thư mục Google Drive của chủ ứng dụng vào repo hay vào app. Chúng chỉ ở Script Properties
   của `server/apps-script/Code.gs`. App gọi proxy qua `src/core/remote.ts`; địa chỉ proxy được niêm phong lúc build
   (`scripts/seal.mjs` → `VITE_GB_SEALED`, giải ở `src/core/env.ts`).
-- Sao lưu / khôi phục (`src/core/backup.ts`) miễn phí mọi gói: file .gbk chuyển sang máy bất kỳ. Bản tự động `autobackup/globalbook.gbk` (thư mục riêng
+- Sao lưu / khôi phục bằng file .gbk (`src/core/backup.ts`, chuyển sang máy bất kỳ) chỉ gói Plus/Pro (`bkLocked` trong `Settings.tsx`). Bản tự động `autobackup/globalbook.gbk` (thư mục riêng
   của app, ≤ 20 MB) được Android Auto Backup (`backup_rules.xml`, `data_extraction_rules.xml`: chỉ thư mục đó) giữ trên tài khoản Google;
   cài lại app thì tự khôi phục khi chưa có truyện (gồm kim cương, API key).
 - Không commit keystore, mật khẩu, `.env*`, `keystore.properties`.
