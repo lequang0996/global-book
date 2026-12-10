@@ -208,6 +208,13 @@ const P: Record<string, JSX.Element> = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="8.5" cy="9.5" r="1.8" />
+      <path d="m4 18 5-5 3.5 3.5L15 14l5 4.5" />
+    </>
+  ),
   mail: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

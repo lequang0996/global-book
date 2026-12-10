@@ -10,6 +10,7 @@
  *   TRANSLATED_FOLDER  ID thư mục "Translated" chứa bản biên tập
  *   CONFIG_FOLDER      ID thư mục cấu hình (config.json, regex_rules.json, ...)
  *   VOICES_FOLDER      ID thư mục giọng đọc Piper (<giọng>.onnx + <giọng>.onnx.json)
+ *   FEEDBACK_EMAIL     (tuỳ chọn) email nhận góp ý; bỏ trống = email của tài khoản chạy script
  *
  * Triển khai: Deploy → New deployment → Web app → Execute as: Me, Who has access: Anyone.
  * Gemini KHÔNG đi qua đây: người dùng tự nhập API key trong ứng dụng.
@@ -198,6 +199,38 @@ var ACTIONS = {
     } finally {
       lock.releaseLock();
     }
+  },
+
+  /** Góp ý từ app -> email chủ ứng dụng. Tối đa 3000 từ, 3 ảnh; mỗi máy 5 lần/giờ. */
+  feedback: function (req) {
+    var text = String(req.text || '').trim();
+    if (!text) throw new Error('EMPTY');
+    if (text.length > 60000 || text.split(/\s+/).length > 3000) throw new Error('TOO_LONG');
+    var dev = String(req.dev || '').slice(0, 40) || 'unknown';
+    var cache = CacheService.getScriptCache();
+    var ck = 'fb:' + dev;
+    var n = Number(cache.get(ck) || 0);
+    if (n >= 5) throw new Error('RATE_LIMIT');
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('QUOTA');
+    var to = prop_('FEEDBACK_EMAIL') || Session.getEffectiveUser().getEmail();
+    var contact = String(req.contact || '').trim().slice(0, 120);
+    var meta = String(req.meta || '').slice(0, 400);
+    var atts = [];
+    var total = 0;
+    (Array.isArray(req.images) ? req.images.slice(0, 3) : []).forEach(function (im, i) {
+      var bytes = Utilities.base64Decode(String((im && im.data) || ''));
+      total += bytes.length;
+      if (bytes.length > 3 * 1024 * 1024 || total > 8 * 1024 * 1024) throw new Error('IMAGE_TOO_BIG');
+      var name = String((im && im.name) || ('anh-' + (i + 1) + '.jpg')).replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+      atts.push(Utilities.newBlob(bytes, 'image/jpeg', name));
+    });
+    var first = text.replace(/\s+/g, ' ').slice(0, 60);
+    var body = text + '\n\n---\nLiên hệ: ' + (contact || '(không để lại)') + '\nThiết bị: ' + meta + '\nMã máy: ' + dev;
+    var opt = { name: 'Global Book - Góp ý', attachments: atts };
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) opt.replyTo = contact;
+    MailApp.sendEmail(to, '[Global Book] Góp ý: ' + first, body, opt);
+    cache.put(ck, String(n + 1), 3600);
+    return { sent: true };
   },
 
 };
@@ -554,4 +587,9 @@ function selfTest() {
   var tmp = root.createFile('_gb_selftest.txt', 'ok ' + new Date().toISOString(), 'text/plain');
   tmp.setTrashed(true);
   Logger.log('Ghi vào Translated: OK');
+}
+
+/** Chạy một lần trong trình soạn Apps Script để cấp quyền gửi email cho Góp ý (không gửi gì). */
+function authorizeMail() {
+  Logger.log('Còn ' + MailApp.getRemainingDailyQuota() + ' email hôm nay; gửi đến: ' + (prop_('FEEDBACK_EMAIL') || Session.getEffectiveUser().getEmail()));
 }

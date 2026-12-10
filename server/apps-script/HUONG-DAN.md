@@ -18,11 +18,15 @@ chạy bằng tài khoản Google của bạn. Ứng dụng chỉ biết địa 
    | `CONFIG_FOLDER` | ID thư mục cấu hình |
    | `VOICES_FOLDER` | ID thư mục giọng đọc Piper (`ngochuyennew.onnx` + `.onnx.json`, `en_US-lessac-high.onnx` + `.onnx.json`); chia sẻ "Bất kỳ ai có đường liên kết" như các thư mục khác |
 
+   | `FEEDBACK_EMAIL` | (tuỳ chọn) email nhận góp ý từ app; bỏ trống thì gửi về email của tài khoản chạy script |
+
    ID thư mục là phần sau `/folders/` trong link Drive.
 4. Chọn hàm `selfTest` → **Run** → cấp quyền Drive. Nhật ký phải in ra số file từ điển/NER/cấu hình.
 5. **Deploy → New deployment** → loại **Web app** → *Execute as*: **Me** → *Who has access*: **Anyone** → **Deploy**.
    Sao chép **Web app URL** (dạng `https://script.google.com/macros/s/.../exec`).
 6. Khi sửa `Code.gs`: **Deploy → Manage deployments → Edit → Version: New version** để giữ nguyên URL.
+   Bản có Góp ý dùng thêm quyền gửi email (MailApp): sau khi dán `Code.gs` mới, chạy hàm `authorizeMail` một lần
+   để cấp quyền "Send email as you", rồi mới tạo version mới. Gmail thường giới hạn khoảng 100 email/ngày.
 
 ### Bản biên tập trên Drive
 Mỗi truyện là **một file EPUB** nằm thẳng trong Translated (`Tên Trung - Tên Việt.epub`, không có thư mục riêng) chứa mọi chương đã biên tập

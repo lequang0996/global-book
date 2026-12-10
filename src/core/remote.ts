@@ -51,6 +51,9 @@ export const remote = {
   /** sig: dấu vân tay nguyên văn (srcsig.ts) để kiểm tra cùng nội dung */
   putChapter: (folder: string, key: string, number: string, title: string, text: string, sig = '', source = '') =>
     call<{ name: string }>('putChapter', { folder, key, number, title, text, sig, source }),
+  /** Góp ý: Apps Script gửi email đến chủ ứng dụng (ảnh: base64 JPEG) */
+  feedback: (p: { text: string; contact: string; dev: string; meta: string; images: { name: string; data: string }[] }) =>
+    call<{ sent: boolean }>('feedback', p, 120000),
 };
 
 /** Đường dẫn tải trực tiếp file công khai trên Drive (dùng cho file từ điển/model lớn). */

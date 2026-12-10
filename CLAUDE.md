@@ -50,6 +50,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   toàn bộ truyện (1 chương/giây; trang có Cloudflare 3–5 giây ngẫu nhiên) rồi phân tích các chương đã có.
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`), không hiện thông báo.
+- Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
+  email liên hệ tuỳ chọn; gửi qua action `feedback` của Apps Script (MailApp) đến Script Property `FEEDBACK_EMAIL` hoặc tài khoản chạy script,
+  mỗi máy 5 lần/giờ. Không ghi email nhận góp ý vào repo/app. Bản web dev chỉ ghi vào `.devdrive/feedback/`. flow_check không bấm gửi.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +

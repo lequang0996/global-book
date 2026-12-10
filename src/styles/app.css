@@ -4047,3 +4047,59 @@ input[type='range'] {
     radial-gradient(60% 80% at 90% 0%, rgba(201, 146, 53, 0.3), transparent 70%),
     linear-gradient(transparent 55%, var(--bg));
 }
+
+/* góp ý */
+.fb-text {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+}
+.fb-count {
+  text-align: right;
+  margin-top: 4px;
+}
+.fb-count.over {
+  color: var(--danger, #c0392b);
+  font-weight: 700;
+}
+.fb-imgs {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.fb-img,
+.fb-add {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.fb-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fb-img button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.fb-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px dashed var(--line);
+  color: var(--ink-2);
+  background: var(--surface);
+}

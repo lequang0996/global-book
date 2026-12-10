@@ -196,6 +196,17 @@ async function main() {
     await ev(`${T}.goTab({name:'library'});return 1`);
   });
 
+  await step('Menu -> Góp ý (mở form, đếm từ; không gửi)', async () => {
+    await ev(`document.querySelector('.hd-menu-btn').click();return 1`);
+    await sleep(500);
+    if (!(await clickText('/^Góp ý$/'))) fail('menu không có Góp ý');
+    if (!(await waitFor(`return !!document.querySelector('.fb-text')`, 5000))) fail('form góp ý không mở');
+    const n = await ev(`const ta=document.querySelector('.fb-text');ta.value='một hai ba';ta.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,300));return document.querySelector('.fb-count').innerText`);
+    if (!/^3\//.test(n)) fail(`đếm từ sai: ${n}`);
+    await ev(`${T}.back();return 1`);
+    return n;
+  });
+
   await step('Các tab chính', async () => {
     for (const r of ['premium', 'stones', 'settings', 'online', 'library']) {
       await ev(`${T}.goTab({name:'${r}'});return 1`);

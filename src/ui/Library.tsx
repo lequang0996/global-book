@@ -1,21 +1,26 @@
-import { useEffect, useState } from 'preact/hooks';
-import { signal } from '@preact/signals';
-import { t } from '../i18n';
-import { Icon } from './icons';
-import { Cover, go, goHub, Sheet, toast, pickFile } from './kit';
-import { stories, importText, importEpub, importUrl } from '../core/library';
-import { settings } from '../core/settings';
-import { resStatus, dictReady } from '../core/resources';
-import { webBookKey } from '../core/web/sites';
-import { isNative } from '../core/platform';
-import { PLAY_LISTING_URL, DEVELOPER_URL } from '../core/env';
-import type { Story } from '../core/db';
+import { FeedbackSheet } from "./Feedback";
+import { useEffect, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
+import { t } from "../i18n";
+import { Icon } from "./icons";
+import { Cover, go, goHub, Sheet, toast, pickFile } from "./kit";
+import { stories, importText, importEpub, importUrl } from "../core/library";
+import { settings } from "../core/settings";
+import { resStatus, dictReady } from "../core/resources";
+import { webBookKey } from "../core/web/sites";
+import { isNative } from "../core/platform";
+import { PLAY_LISTING_URL, DEVELOPER_URL } from "../core/env";
+import type { Story } from "../core/db";
 
 export const addOpen = signal(false);
 
 export function greeting() {
   const h = new Date().getHours();
-  return h < 11 ? t('greetingMorning') : h < 18 ? t('greetingAfternoon') : t('greetingEvening');
+  return h < 11
+    ? t("greetingMorning")
+    : h < 18
+      ? t("greetingAfternoon")
+      : t("greetingEvening");
 }
 
 /** Thanh trên cùng dùng chung của Thư viện và Đọc online: icon nhà, lời chào, tên app, nút menu (Kim cương, Premium). */
@@ -25,76 +30,144 @@ export function HomeHeader() {
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
-    const t0 = setTimeout(() => document.addEventListener('click', close), 0);
-    return () => (clearTimeout(t0), document.removeEventListener('click', close));
+    const t0 = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => (
+      clearTimeout(t0),
+      document.removeEventListener("click", close)
+    );
   }, [open]);
-  const pick = (name: 'stones' | 'premium') => (setOpen(false), go({ name }));
+  const [fb, setFb] = useState(false);
+  const pick = (name: "stones" | "premium") => (setOpen(false), go({ name }));
   return (
-    <header class="ph lib-head">
-      <button class="lib-home" onClick={goHub} aria-label={t('hubTitle')}>
-        <Icon name="home" size={24} stroke={2} />
-      </button>
-      <div class="ph-t">
-        <small>{greeting()}</small>
-        <h1>{t('appName')}</h1>
-      </div>
-      <div class="hd-menu">
-        <button class={`lib-chip hd-menu-btn ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} aria-label={t('menu')} aria-expanded={open}>
-          <Icon name="menu" size={20} />
+    <>
+      <header class="ph lib-head">
+        <button class="lib-home" onClick={goHub} aria-label={t("hubTitle")}>
+          <Icon name="home" size={24} stroke={2} />
         </button>
-        {open && (
-          <div class="hd-drop" role="menu" onClick={(e) => e.stopPropagation()}>
-            <button role="menuitem" onClick={() => pick('stones')}>
-              <span class="hd-ic gold"><Icon name="gem" size={18} /></span>
-              <span class="grow">{t('navStones')}</span>
-              <b class="hd-val">{s.stones}</b>
-            </button>
-            <button role="menuitem" onClick={() => pick('premium')}>
-              <span class="hd-ic"><Icon name="crown" size={18} /></span>
-              <span class="grow">{t('navPremium')}</span>
-              {s.tier !== 'free' && <b class="hd-val">{s.tier === 'pro' ? 'Pro' : 'Plus'}</b>}
-            </button>
-            <i class="hd-sep" />
-            <button role="menuitem" onClick={() => (setOpen(false), go({ name: 'guide' }))}>
-              <span class="hd-ic"><Icon name="help" size={18} /></span>
-              <span class="grow">{t('navGuide')}</span>
-            </button>
-            <button role="menuitem" onClick={() => (setOpen(false), window.open(PLAY_LISTING_URL, '_system'))}>
-              <span class="hd-ic gold"><Icon name="star" size={18} /></span>
-              <span class="grow">{t('rateApp')}</span>
-            </button>
-            <button role="menuitem" onClick={() => (setOpen(false), window.open(DEVELOPER_URL, '_system'))}>
-              <span class="hd-ic"><Icon name="grid" size={18} /></span>
-              <span class="grow">{t('moreApps')}<small class="hd-sub">FWs Studio</small></span>
-            </button>
-          </div>
-        )}
-      </div>
-    </header>
+        <div class="ph-t">
+          <small>{greeting()}</small>
+          <h1>{t("appName")}</h1>
+        </div>
+        <div class="hd-menu">
+          <button
+            class={`lib-chip hd-menu-btn ${open ? "on" : ""}`}
+            onClick={() => setOpen(!open)}
+            aria-label={t("menu")}
+            aria-expanded={open}
+          >
+            <Icon name="menu" size={20} />
+          </button>
+          {open && (
+            <div
+              class="hd-drop"
+              role="menu"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button role="menuitem" onClick={() => pick("stones")}>
+                <span class="hd-ic gold">
+                  <Icon name="gem" size={18} />
+                </span>
+                <span class="grow">{t("navStones")}</span>
+                <b class="hd-val">{s.stones}</b>
+              </button>
+              <button role="menuitem" onClick={() => pick("premium")}>
+                <span class="hd-ic">
+                  <Icon name="crown" size={18} />
+                </span>
+                <span class="grow">{t("navPremium")}</span>
+                {s.tier !== "free" && (
+                  <b class="hd-val">{s.tier === "pro" ? "Pro" : "Plus"}</b>
+                )}
+              </button>
+              <i class="hd-sep" />
+              <button
+                role="menuitem"
+                onClick={() => (setOpen(false), go({ name: "guide" }))}
+              >
+                <span class="hd-ic">
+                  <Icon name="help" size={18} />
+                </span>
+                <span class="grow">{t("navGuide")}</span>
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => (setOpen(false), setFb(true))}
+              >
+                <span class="hd-ic">
+                  <Icon name="mail" size={18} />
+                </span>
+                <span class="grow">{t("feedback")}</span>
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => (
+                  setOpen(false),
+                  window.open(PLAY_LISTING_URL, "_system")
+                )}
+              >
+                <span class="hd-ic gold">
+                  <Icon name="star" size={18} />
+                </span>
+                <span class="grow">{t("rateApp")}</span>
+              </button>
+              <button
+                role="menuitem"
+                onClick={() => (
+                  setOpen(false),
+                  window.open(DEVELOPER_URL, "_system")
+                )}
+              >
+                <span class="hd-ic">
+                  <Icon name="grid" size={18} />
+                </span>
+                <span class="grow">
+                  {t("moreApps")}
+                  <small class="hd-sub">FWs Studio</small>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+      {fb && <FeedbackSheet onClose={() => setFb(false)} />}
+    </>
   );
 }
 
-export const storyTitle = (s: Story) => (s.lang === 'zh' ? s.viName || s.name : s.name);
+export const storyTitle = (s: Story) =>
+  s.lang === "zh" ? s.viName || s.name : s.name;
 
 /** Tài nguyên tải ngầm: chỉ hiện thanh tiến trình gọn khi đang tải lần đầu. */
 function ResourceBanner() {
   const st = resStatus.value;
-  if (st.state !== 'downloading') return null;
-  const pct = Math.round(((st.done + st.progress) / Math.max(1, st.total)) * 100);
+  if (st.state !== "downloading") return null;
+  const pct = Math.round(
+    ((st.done + st.progress) / Math.max(1, st.total)) * 100,
+  );
   return (
     <div class="res-strip" role="status">
       <div class="spinner" />
-      <span class="grow ellipsis small">{dictReady.value ? t('resUpdating') : t('resPreparing')} · {pct}%</span>
-      <div class="progress"><i style={{ width: `${pct}%` }} /></div>
+      <span class="grow ellipsis small">
+        {dictReady.value ? t("resUpdating") : t("resPreparing")} · {pct}%
+      </span>
+      <div class="progress">
+        <i style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }
 
 export function Library() {
   const list = stories.value;
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState("");
   const last = list[0];
-  const filtered = q.trim() ? list.filter((s) => (s.name + ' ' + s.viName).toLowerCase().includes(q.trim().toLowerCase())) : list;
+  const filtered = q.trim()
+    ? list.filter((s) =>
+        (s.name + " " + s.viName)
+          .toLowerCase()
+          .includes(q.trim().toLowerCase()),
+      )
+    : list;
   return (
     <div class="page bg-lib">
       <div class="page-inner">
@@ -102,9 +175,13 @@ export function Library() {
         {list.length > 0 && (
           <label class="lib-search">
             <Icon name="search" size={18} />
-            <input placeholder={t('searchStories')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+            <input
+              placeholder={t("searchStories")}
+              value={q}
+              onInput={(e) => setQ((e.target as HTMLInputElement).value)}
+            />
             {q && (
-              <button onClick={() => setQ('')} aria-label="×">
+              <button onClick={() => setQ("")} aria-label="×">
                 <Icon name="close" size={16} />
               </button>
             )}
@@ -115,17 +192,29 @@ export function Library() {
 
         {last && !q.trim() && (
           <>
-            <div class="section-title">{t('continueReading')}</div>
-            <div class="hero-card" onClick={() => go({ name: 'reader', id: last.id, idx: last.lastChapter })}>
+            <div class="section-title">{t("continueReading")}</div>
+            <div
+              class="hero-card"
+              onClick={() =>
+                go({ name: "reader", id: last.id, idx: last.lastChapter })
+              }
+            >
               <Cover title={storyTitle(last)} src={last.cover} width={74} />
-              <div class="grow" style={{ position: 'relative', zIndex: 1 }}>
-                <div class="kicker">{t('continueReading')}</div>
+              <div class="grow" style={{ position: "relative", zIndex: 1 }}>
+                <div class="kicker">{t("continueReading")}</div>
                 <h3>{storyTitle(last)}</h3>
                 <div class="small" style={{ opacity: 0.85 }}>
-                  {t('chapterOf', { a: last.lastChapter + 1, b: last.chapterCount })}
+                  {t("chapterOf", {
+                    a: last.lastChapter + 1,
+                    b: last.chapterCount,
+                  })}
                 </div>
-                <div class="progress" style={{ marginTop: '10px' }}>
-                  <i style={{ width: `${Math.round(((last.lastChapter + 1) / Math.max(1, last.chapterCount)) * 100)}%` }} />
+                <div class="progress" style={{ marginTop: "10px" }}>
+                  <i
+                    style={{
+                      width: `${Math.round(((last.lastChapter + 1) / Math.max(1, last.chapterCount)) * 100)}%`,
+                    }}
+                  />
                 </div>
               </div>
               <Icon name="play" size={26} />
@@ -134,38 +223,58 @@ export function Library() {
         )}
 
         <div class="section-title">
-          <span>{t('libraryTitle')}</span>
-          <span class="faint small">{q.trim() ? `${filtered.length}/${list.length}` : list.length || ''}</span>
+          <span>{t("libraryTitle")}</span>
+          <span class="faint small">
+            {q.trim() ? `${filtered.length}/${list.length}` : list.length || ""}
+          </span>
         </div>
         {list.length === 0 ? (
           <div class="empty">
             <div class="art">
               <Icon name="book" size={40} />
             </div>
-            <h3>{t('emptyLibrary')}</h3>
-            <p>{t('emptyLibrarySub')}</p>
-            <button class="btn btn-primary" onClick={() => (addOpen.value = true)}>
-              <Icon name="plus" /> {t('addStory')}
+            <h3>{t("emptyLibrary")}</h3>
+            <p>{t("emptyLibrarySub")}</p>
+            <button
+              class="btn btn-primary"
+              onClick={() => (addOpen.value = true)}
+            >
+              <Icon name="plus" /> {t("addStory")}
             </button>
           </div>
         ) : (
           <div class="shelf">
-            {!q.trim() && <button class="book add-tile" onClick={() => (addOpen.value = true)}>
-              <span class="add-cover">
-                <span class="add-plus">
-                  <Icon name="plus" size={26} stroke={2.2} />
+            {!q.trim() && (
+              <button
+                class="book add-tile"
+                onClick={() => (addOpen.value = true)}
+              >
+                <span class="add-cover">
+                  <span class="add-plus">
+                    <Icon name="plus" size={26} stroke={2.2} />
+                  </span>
+                  <b>{t("addStory")}</b>
+                  <small>{t("addStorySub")}</small>
                 </span>
-                <b>{t('addStory')}</b>
-                <small>{t('addStorySub')}</small>
-              </span>
-            </button>}
+              </button>
+            )}
             {filtered.map((st) => (
-              <button class="book" key={st.id} onClick={() => go({ name: 'story', id: st.id })}>
-                <Cover title={storyTitle(st)} src={st.cover} seal={st.lang === 'zh' ? '書' : '✦'} />
+              <button
+                class="book"
+                key={st.id}
+                onClick={() => go({ name: "story", id: st.id })}
+              >
+                <Cover
+                  title={storyTitle(st)}
+                  src={st.cover}
+                  seal={st.lang === "zh" ? "書" : "✦"}
+                />
                 <div class="name">{storyTitle(st)}</div>
                 <div class="sub">
-                  {t('chapters', { n: st.chapterCount })}
-                  {st.editedCount ? ` · ${t('editedCount', { n: st.editedCount })}` : ''}
+                  {t("chapters", { n: st.chapterCount })}
+                  {st.editedCount
+                    ? ` · ${t("editedCount", { n: st.editedCount })}`
+                    : ""}
                 </div>
               </button>
             ))}
@@ -177,75 +286,80 @@ export function Library() {
 }
 
 export function AddSheet() {
-  const [mode, setMode] = useState<'menu' | 'link'>('menu');
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState('');
+  const [mode, setMode] = useState<"menu" | "link">("menu");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState("");
   const close = () => !busy && (addOpen.value = false);
 
   const onFile = async () => {
-    const files = await pickFile('.epub,.txt,text/plain,application/epub+zip', true);
+    const files = await pickFile(
+      ".epub,.txt,text/plain,application/epub+zip",
+      true,
+    );
     if (!files.length) return;
     let lastStory: Story | null = null;
     for (const f of files) {
-      setBusy(t('importing'));
+      setBusy(t("importing"));
       try {
         const buf = await f.arrayBuffer();
-        lastStory = /\.epub$/i.test(f.name) ? await importEpub(f.name, buf) : await importText(f.name, buf);
-        toast(t('imported', { name: storyTitle(lastStory) }));
+        lastStory = /\.epub$/i.test(f.name)
+          ? await importEpub(f.name, buf)
+          : await importText(f.name, buf);
+        toast(t("imported", { name: storyTitle(lastStory) }));
       } catch (e) {
-        toast(t('importFailed', { e: (e as Error).message }));
+        toast(t("importFailed", { e: (e as Error).message }));
       }
     }
-    setBusy('');
+    setBusy("");
     addOpen.value = false;
-    if (lastStory) go({ name: 'story', id: lastStory.id });
+    if (lastStory) go({ name: "story", id: lastStory.id });
   };
 
   const onLink = async () => {
     const u = url.trim();
     if (!webBookKey(u)) {
-      toast(t('unsupportedUrl'));
+      toast(t("unsupportedUrl"));
       return;
     }
-    setBusy(t('fetchingToc'));
+    setBusy(t("fetchingToc"));
     try {
       const s = await importUrl(u);
-      toast(t('imported', { name: storyTitle(s) }));
+      toast(t("imported", { name: storyTitle(s) }));
       addOpen.value = false;
-      go({ name: 'story', id: s.id });
+      go({ name: "story", id: s.id });
     } catch (e) {
-      toast(t('importFailed', { e: (e as Error).message }));
+      toast(t("importFailed", { e: (e as Error).message }));
     } finally {
-      setBusy('');
+      setBusy("");
     }
   };
 
   return (
-    <Sheet onClose={close} title={t('addStory')}>
+    <Sheet onClose={close} title={t("addStory")}>
       {busy ? (
-        <div class="row" style={{ padding: '28px 4px' }}>
+        <div class="row" style={{ padding: "28px 4px" }}>
           <div class="spinner" />
           <b>{busy}</b>
         </div>
-      ) : mode === 'menu' ? (
+      ) : mode === "menu" ? (
         <div class="list">
           <button class="item" onClick={onFile}>
             <span class="ic">
               <Icon name="file" size={20} />
             </span>
             <span class="grow">
-              <div class="t">{t('importFile')}</div>
-              <div class="d">{t('importFileSub')}</div>
+              <div class="t">{t("importFile")}</div>
+              <div class="d">{t("importFileSub")}</div>
             </span>
             <Icon name="chevronRight" size={18} class="faint" />
           </button>
-          <button class="item" onClick={() => setMode('link')}>
+          <button class="item" onClick={() => setMode("link")}>
             <span class="ic gold">
               <Icon name="globe" size={20} />
             </span>
             <span class="grow">
-              <div class="t">{t('readOnline')}</div>
-              <div class="d">{t('readOnlineSub')}</div>
+              <div class="t">{t("readOnline")}</div>
+              <div class="d">{t("readOnlineSub")}</div>
             </span>
             <Icon name="chevronRight" size={18} class="faint" />
           </button>
@@ -253,24 +367,28 @@ export function AddSheet() {
       ) : (
         <div class="stack">
           <div class="field">
-            <label>{t('pasteLink')}</label>
+            <label>{t("pasteLink")}</label>
             <input
               class="input"
               inputMode="url"
               autoFocus
-              placeholder={t('linkPlaceholder')}
+              placeholder={t("linkPlaceholder")}
               value={url}
               onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
-              onKeyDown={(e) => e.key === 'Enter' && onLink()}
+              onKeyDown={(e) => e.key === "Enter" && onLink()}
             />
           </div>
-          {!isNative && <div class="small faint">{t('webOnlyNotice')}</div>}
+          {!isNative && <div class="small faint">{t("webOnlyNotice")}</div>}
           <div class="row">
-            <button class="btn btn-ghost" onClick={() => setMode('menu')}>
-              {t('back')}
+            <button class="btn btn-ghost" onClick={() => setMode("menu")}>
+              {t("back")}
             </button>
-            <button class="btn btn-primary grow" onClick={onLink} disabled={!url.trim()}>
-              <Icon name="download" size={18} /> {t('fetch')}
+            <button
+              class="btn btn-primary grow"
+              onClick={onLink}
+              disabled={!url.trim()}
+            >
+              <Icon name="download" size={18} /> {t("fetch")}
             </button>
           </div>
         </div>

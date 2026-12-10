@@ -129,6 +129,14 @@ export function gbDevProxy(env) {
       return c ? { name: c.name, text: await fileText(c.id) } : null;
     },
     // giống Code.gs: mỗi truyện một file EPUB, chương .txt cũ được chuyển vào rồi xoá
+    // Góp ý: bản dev chỉ ghi vào .devdrive/feedback/, không gửi email
+    feedback: async ({ text, contact, meta, images }) => {
+      const dir = join(LOCAL, 'feedback', String(Date.now()));
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'feedback.txt'), `${text}\n\n---\nLiên hệ: ${contact || ''}\n${meta || ''}\n`);
+      (images || []).forEach((im, i) => writeFileSync(join(dir, `${i + 1}.jpg`), Buffer.from(im.data || '', 'base64')));
+      return { sent: true };
+    },
     putChapter: async ({ folder, number, text, sig }) => {
       const dir = join(LOCAL, 'Translated', safe(folder)); // bố cục cũ: thư mục riêng -> gộp vào rồi xoá
       mkdirSync(join(LOCAL, 'Translated'), { recursive: true });
