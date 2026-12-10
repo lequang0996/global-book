@@ -44,7 +44,7 @@ export const vi = {
   fetch: 'Lấy truyện',
   importing: 'Đang nhập truyện…',
   fetchingToc: 'Đang lấy mục lục…',
-  unsupportedUrl: 'Link chưa được hỗ trợ (hiện có sto9.com, 69shuba.com).',
+  unsupportedUrl: 'Link chưa được hỗ trợ (hiện có sto9.com, 69shuba.com, twkan.com).',
   importFailed: 'Không nhập được: {e}',
   imported: 'Đã thêm “{name}”',
   searchStories: 'Tìm truyện…',
@@ -265,7 +265,7 @@ export const vi = {
   // hướng dẫn
   guideTitle: 'Hướng dẫn sử dụng',
   guide1t: 'Thêm truyện',
-  guide1d: 'Bấm “+” để nhập file EPUB/TXT, hoặc dán link truyện (sto9, 69shuba) để đọc online. Ứng dụng tự nhận diện truyện Trung/Việt và tách chương.',
+  guide1d: 'Bấm “+” để nhập file EPUB/TXT, hoặc dán link truyện (sto9, 69shuba, twkan) để đọc online. Ứng dụng tự nhận diện truyện Trung/Việt và tách chương.',
   guide2t: 'Từ điển & convert',
   guide2d: 'Lần đầu mở app sẽ tự tải từ điển (Names, VietPhrase, Phiên âm, Rule). Tab Convert dịch thô tức thì; chạm vào một chữ để tra và sửa nghĩa.',
   guide3t: 'Biên tập bằng AI',

@@ -64,9 +64,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
   App tự lấy dữ liệu từ trang (cách làm giống plugin vBook, nhưng viết trong app): mỗi trang một SiteAdapter trong `src/core/web/`
-  (hiện có `sto9Site.ts`, `shuba69Site.ts`; phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);
+  (hiện có `sto9Site.ts`, `shuba69Site.ts`, `twkanSite.ts`; phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);
   link trang chưa có adapter thì báo chưa hỗ trợ. Adapter lo cả duyệt lẫn truyện trong thư viện (book/toc/chapter), `library.ts` gọi qua `siteFor(url)`.
-  Trang có Cloudflare (69shuba) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
+  Trang có Cloudflare (69shuba, twkan) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
   thì hiện toàn màn hình để NGƯỜI DÙNG tự xác minh — khi đọc không tự hiện: trình đọc báo và có nút "Xác minh" (`interactive`),
   duyệt trang nguồn thì hiện;
   việc chạy nền (tải, biên tập, phân tích tên) gặp xác minh thì dừng (`ChallengeError`), tạm nghỉ 10 phút với trang đó. Không tự nhấp, không giả lập, không lách lớp kiểm tra.

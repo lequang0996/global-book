@@ -1,11 +1,12 @@
 /**
  * Bộ lấy dữ liệu cho từng trang nguồn đọc online. Luồng giống nhau cho mọi trang (danh sách -> chi tiết -> mục lục -> chương),
  * nhưng HTML mỗi trang khác nhau nên mỗi trang (tên miền) có một bộ đọc riêng, giống plugin vBook.
- * Thêm trang mới: viết một SiteAdapter (vd. sto9Site.ts, shuba69Site.ts) rồi thêm vào ADAPTERS.
+ * Thêm trang mới: viết một SiteAdapter (vd. sto9Site.ts, shuba69Site.ts, twkanSite.ts) rồi thêm vào ADAPTERS.
  */
 import type { BookInfo, TocItem } from '../sto9';
 import { sto9Site } from './sto9Site';
 import { shuba69Site } from './shuba69Site';
+import { twkanSite } from './twkanSite';
 
 export interface SiteTab {
   title: string;
@@ -51,7 +52,7 @@ export interface SiteAdapter {
   chapter(url: string, title: string, strip: (l: string) => boolean, interactive?: boolean): Promise<string[]>;
 }
 
-const ADAPTERS: SiteAdapter[] = [sto9Site, shuba69Site];
+const ADAPTERS: SiteAdapter[] = [sto9Site, shuba69Site, twkanSite];
 
 /** Bộ lấy dữ liệu cho link (trang chủ hay trang truyện) này, nếu app hỗ trợ trang đó. */
 export const siteFor = (url: string) => ADAPTERS.find((a) => a.match(url.trim()));
