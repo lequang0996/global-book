@@ -14,6 +14,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,6 +27,7 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayInputStream;
 import java.net.URLEncoder;
 import java.util.ArrayDeque;
 import java.util.Iterator;
@@ -56,6 +58,18 @@ public class WebPagePlugin extends Plugin {
 
     /** Thời gian chờ ngầm cho phần kiểm tra tự động của Cloudflare trước khi nhờ người dùng xác minh. */
     private static final long SILENT_MS = 8000;
+    /** Việc chạy nền chờ lâu hơn: lớp kiểm tra tự động của Cloudflare đôi khi cần hơn 8 giây mới tự qua. */
+    private static final long SILENT_BG_MS = 15000;
+
+    /** Tên miền chính của trang đang tải (vd. twkan.com); chỉ tải tài nguyên của trang này và của Cloudflare. */
+    private volatile String siteDomain = "";
+
+    /** Hai nhãn cuối của tên máy (m.twkan.com -> twkan.com). */
+    private static String baseDomain(String host) {
+        if (host == null) return "";
+        String[] p = host.toLowerCase().split("\\.");
+        return p.length <= 2 ? host.toLowerCase() : p[p.length - 2] + "." + p[p.length - 1];
+    }
 
     /** Lớp chứa WebView chạy ngầm: không nhận chạm để các nút phía dưới của app vẫn bấm được bình thường. */
     private static class PassThrough extends FrameLayout {
@@ -99,6 +113,16 @@ public class WebPagePlugin extends Plugin {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getContext().getResources().getDisplayMetrics());
     }
 
+    @Override
+    public void load() {
+        // ảnh bìa của trang có Cloudflare (vd. twkan) cũng nằm sau lớp kiểm tra: WebView chính của app (gốc https://localhost)
+        // cần gửi kèm cookie xác minh của trang đó (CookieManager dùng chung) thì ảnh mới tải được
+        main.post(() -> {
+            WebView app = getBridge().getWebView();
+            if (app != null) CookieManager.getInstance().setAcceptThirdPartyCookies(app, true);
+        });
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private WebView webView() {
         if (web != null) return web;
@@ -118,6 +142,18 @@ public class WebPagePlugin extends Plugin {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return false;
+            }
+
+            /** Bỏ tài nguyên bên thứ ba (quảng cáo, nút chia sẻ, thống kê…): trang tải nhanh hơn, ít yêu cầu hơn,
+             *  và không dựng quảng cáo động (trên BlueStacks từng làm crash driver đồ hoạ). Trang chính và Cloudflare vẫn tải. */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String host = request.getUrl().getHost();
+                String site = siteDomain;
+                if (request.isForMainFrame() || host == null || site.isEmpty()) return null;
+                String h = host.toLowerCase();
+                if (h.equals(site) || h.endsWith("." + site) || h.endsWith("cloudflare.com")) return null;
+                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
             }
         });
         park();
@@ -241,6 +277,7 @@ public class WebPagePlugin extends Plugin {
         void start() {
             try {
                 WebView w = webView();
+                siteDomain = baseDomain(android.net.Uri.parse(url).getHost());
                 if (dialog == null) parkingVisible(true);
                 startedAt = System.currentTimeMillis();
                 String method = call.getString("method", "GET");
@@ -291,7 +328,7 @@ public class WebPagePlugin extends Plugin {
                     if (o.optBoolean("cf")) {
                         if (cfSince == 0) cfSince = now;
                         // chờ ngầm để phần kiểm tra tự động của Cloudflare tự qua; vẫn chưa qua -> cần người thật bấm
-                        if (!shown && now - cfSince > SILENT_MS) {
+                        if (!shown && now - cfSince > (interactive ? SILENT_MS : SILENT_BG_MS)) {
                             if (!interactive) {
                                 challenge();
                                 return;

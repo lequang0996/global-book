@@ -21,7 +21,6 @@ export const REWARD_STONES = 5;
 
 let bannerShown = false;
 let appOpenLoaded = false;
-let lastAppOpen = 0;
 let suppressAppOpenUntil = 0;
 
 function setBannerVar(h: number) {
@@ -94,13 +93,13 @@ async function loadAppOpen() {
 export async function showAppOpen() {
   if (!adsReady.value || isPremium()) return;
   const now = Date.now();
-  if (now < suppressAppOpenUntil || now - lastAppOpen < 4 * 3600_000) return;
+  if (now < suppressAppOpenUntil || now - (settings.value.lastAppOpen || 0) < 4 * 3600_000) return;
   if (!appOpenLoaded) {
     void loadAppOpen();
     return;
   }
   try {
-    lastAppOpen = now;
+    patchSettings({ lastAppOpen: now });
     await AdMob.showAppOpen();
   } catch {
     appOpenLoaded = false;

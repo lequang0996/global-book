@@ -19,6 +19,8 @@ export interface Settings {
   ttsAutoNext: boolean;
   introSeen: boolean;
   launches: number;
+  /** lần cuối hiện quảng cáo mở app (ms): giới hạn 1 lần/4 giờ phải nhớ qua các lần mở app */
+  lastAppOpen: number;
   tier: Tier;
   tierCheckedAt: number;
   stones: number;
@@ -49,6 +51,7 @@ export const DEFAULTS: Settings = {
   ttsAutoNext: true,
   introSeen: false,
   launches: 0,
+  lastAppOpen: 0,
   tier: 'free',
   tierCheckedAt: 0,
   stones: 0,

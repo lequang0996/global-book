@@ -28,7 +28,7 @@ export function introText(doc: Document): string {
     const full = (box.textContent || '')
       .split('\n')
       .map((l) => l.trim())
-      .filter((l) => l && !/^(小说|小說)?关键词|^關鍵詞/.test(l)) // dòng từ khoá SEO của trang
+      .filter((l) => l && !/^(小说|小說)?(关键词|關鍵詞)/.test(l)) // dòng từ khoá SEO của trang
       .join('\n');
     if (full) return full;
   }
