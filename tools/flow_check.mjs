@@ -33,6 +33,12 @@ function adb(...a) {
   }
 }
 const alive = () => !!adb('shell', 'pidof', PKG);
+/** Lý do app chết, đọc từ logcat (ActivityManager / lowmemorykiller). */
+function deathReason() {
+  const lines = adb('logcat', '-d', '-v', 'brief', '-t', '3000').split('\n');
+  const hit = lines.filter((l) => l.includes(PKG) && /Killing|has died|lowmemorykiller|Force stopping|crash/i.test(l) && !/am force-stop|Force stopping .* from pid/i.test(l));
+  return hit.length ? hit[hit.length - 1].replace(/^\S+\s*/, '').slice(0, 220) : '';
+}
 
 // ---------------------------------------------------------------- CDP
 let ws = null;
@@ -80,7 +86,7 @@ function send(method, params = {}) {
     const id = ++seq;
     pending.set(id, res);
     ws.send(JSON.stringify({ id, method, params }));
-    setTimeout(() => pending.has(id) && (pending.delete(id), rej(new Error('CDP timeout ' + method))), 120000);
+    setTimeout(() => pending.has(id) && (pending.delete(id), rej(new Error('CDP timeout ' + method))), alive() ? 90000 : 5000);
   });
 }
 
@@ -122,7 +128,12 @@ async function step(name, fn, { soft = false } = {}) {
     res = { s: soft ? 'warn' : 'fail', d: String(e.message || e).slice(0, 300) };
   }
   if (!alive()) {
-    res = { s: 'fail', d: 'app không còn chạy sau bước này' + (res.d ? ` (${res.d})` : '') };
+    const why = deathReason();
+    // bị hệ thống giết vì một tiến trình khác chết = máy ảo; không rõ lý do = lỗi của app
+    res = { s: why && /dying proc|low memory|lmk/i.test(why) ? 'warn' : 'fail', d: 'app không còn chạy sau bước này' + (why ? ` (${why})` : '') + (res.d ? ` (${res.d})` : '') };
+    adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+    await connect();
+    await waitFor(`return !!${T}`, 30000);
   } else if (!ws || ws.readyState !== 1) {
     await connect();
   }

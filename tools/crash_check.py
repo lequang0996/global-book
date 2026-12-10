@@ -400,6 +400,10 @@ def cmd_device(args: argparse.Namespace) -> int:
         print(text[:4000])
     elif log:
         ok("logcat: app không crash / ANR")
+    kills = [l.split(": ", 1)[-1][:200] for l in lines if PKG in l and ("Killing" in l or "has died" in l)
+             and "force-stop" not in l and "stop " + PKG not in l]
+    if kills:
+        warn(f"app bị hệ thống dừng {len(kills)} lần: " + " / ".join(dict.fromkeys(kills))[:600])
     if lost:
         warn("máy ảo mất kết nối giữa chừng (logcat không có crash của app)")
     summary("crash_check device (APK release R8 trên máy ảo)", extra)
