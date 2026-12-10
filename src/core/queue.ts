@@ -7,7 +7,7 @@ import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
 import { ChallengeError, bgPaused } from './web/webpage';
 import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
-import { settings, readingLang, isPro } from './settings';
+import { settings, translating, trKind, isPro } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
@@ -16,7 +16,7 @@ import { autoNames } from './ner/analyze';
 export interface Job {
   storyId: string;
   idx: number;
-  kind: 'edit' | 'tr:en';
+  kind: 'edit' | `tr:${string}`;
   /** Biên tập lại dù đã có bản biên tập (bỏ qua bản trên máy và trên Drive). */
   force?: boolean;
 }
@@ -129,7 +129,7 @@ async function work() {
         if (n) log(`NER +${n}`);
       }
       if (job.kind === 'edit') await editChapter(story, ch, my, log, onP, !!job.force);
-      else await translateChapter(story, ch, 'en', my, log, onP);
+      else await translateChapter(story, ch, job.kind.slice(3), my, log, onP);
       doneJob.value = job;
       doneTick.value++;
       // chương đã xong: bỏ các mục trùng còn chờ (không bắt buộc) để giao diện không còn báo "đang biên tập"
@@ -174,8 +174,8 @@ export async function autoQueue(story: Story, idx: number) {
   if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
-  if (readingLang() !== 'en') void syncUploads(story, chs, log); // chương đã biên tập trên máy mà Drive chưa có
-  const kind: Job['kind'] = readingLang() === 'en' ? 'tr:en' : 'edit';
+  if (!translating()) void syncUploads(story, chs, log); // chương đã biên tập trên máy mà Drive chưa có
+  const kind: Job['kind'] = translating() ? trKind() : 'edit';
   const at = Math.max(0, chs.findIndex((c) => c.idx === idx));
   const ordered = [...chs.slice(at), ...chs.slice(0, at)];
   const jobs: Job[] = [];

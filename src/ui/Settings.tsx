@@ -2,7 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Flag, Logo } from './icons';
 import { go, route, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
-import { settings, patchSettings, isPremium } from '../core/settings';
+import { settings, patchSettings, isPremium, readingLang } from '../core/settings';
+import { READ_LANGS } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
 import { createBackup, restoreBackup, translationsByStory, deleteTranslations } from '../core/backup';
 import { stories, refreshStories } from '../core/library';
@@ -29,7 +30,7 @@ export function SettingsPage() {
     toast(t('geminiKeyAdded', { n: add.length }));
   };
   const [vlist, setVlist] = useState<{ name: string; lang: string; i: number }[]>([]);
-  const ttsLang = (s.readLang === 'auto' ? s.uiLang : s.readLang) === 'en' ? 'en' : 'vi';
+  const ttsLang = readingLang();
   // mở từ tab Biên tập khi chưa có API key: cuộn tới ô nhập key
   const r = route();
   useEffect(() => {
@@ -135,13 +136,11 @@ export function SettingsPage() {
         <div class="card set-card">
           <div class="field">
             <label>{t('readLang')}</label>
-            <Seg
-              value={s.readLang === 'auto' ? (s.uiLang === 'en' ? 'en' : 'vi') : s.readLang}
+            <Select
+              title={t('readLang')}
+              value={readingLang()}
               onChange={(v) => patchSettings({ readLang: v })}
-              options={[
-                { v: 'vi', label: t('langVi') },
-                { v: 'en', label: t('langEn') },
-              ]}
+              options={READ_LANGS.map((l) => ({ v: l.code, label: l.native, sub: l.code === 'vi' ? t('readLangViSub') : t('readLangTrSub') }))}
             />
             <span class="tiny faint">{t('readLangHint')}</span>
           </div>
@@ -226,7 +225,7 @@ export function SettingsPage() {
             <span class="grow">{t('ttsAutoNext')}</span>
             <Switch on={s.ttsAutoNext} onChange={(v) => patchSettings({ ttsAutoNext: v })} />
           </div>
-          <button class="btn btn-soft" onClick={() => preview(ttsLang === 'en' ? 'Hello, this is the Global Book reading voice.' : 'Xin chào, đây là giọng đọc của Global Book.', ttsLang)}>
+          <button class="btn btn-soft" onClick={() => preview(ttsLang === 'vi' ? 'Xin chào, đây là giọng đọc của Global Book.' : 'Hello, this is the Global Book reading voice.', ttsLang)}>
             <Icon name="speaker" size={18} /> {t('ttsTest')}
           </button>
         </div>

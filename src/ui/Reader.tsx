@@ -11,7 +11,8 @@ import { getStory, listChapters, getText, putNames, type Chapter, type Story } f
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
 import { autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
-import { settings, patchSettings, readingLang, isPremium } from '../core/settings';
+import { settings, patchSettings, readingLang, translating, trKind, isPremium } from '../core/settings';
+import { langInfo } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady, resStatus } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
@@ -51,7 +52,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
     const [sid, sidx, stab] = k.split('|');
     if (sid === id && Number(sidx) === idx && stab) return gateTab(stab as Tab);
-    return gateTab(readingLang() === 'en' ? 'tr' : 'edit');
+    return gateTab(translating() ? 'tr' : 'edit');
   });
   // tab Biên tập / Bản dịch cần API key Gemini: chưa có thì ở lại Convert
   const setTab = (v: Tab | ((c: Tab) => Tab)) => setTabRaw((c) => gateTab(typeof v === 'function' ? v(c) : v));
@@ -107,8 +108,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     try {
       c.edit = await getText(story.id, ch.idx, 'edit');
       if (c.edit?.length && ch.number) c.edit = checkHeading(c.edit, c.edit[0], ch); // bản cũ có thể còn dòng tiêu đề lặp
-      c.tr = await getText(story.id, ch.idx, 'tr:en');
-      const want: Tab = readingLang() === 'en' ? 'tr' : c.edit ? 'edit' : 'convert';
+      c.tr = translating() ? await getText(story.id, ch.idx, trKind()) : null;
+      const want: Tab = translating() ? 'tr' : c.edit ? 'edit' : 'convert';
       const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
       const listeningHere = k.startsWith(`${story.id}|${ch.idx}|`);
       // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
@@ -204,9 +205,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     if (d && d.storyId === id && d.idx === idx) {
       void (async () => {
         const edit = await getText(id, idx, 'edit');
-        const tr = await getText(id, idx, 'tr:en');
+        const tr = translating() ? await getText(id, idx, trKind()) : null;
         setContent((c) => ({ ...c, edit, tr }));
-        if (d.kind === 'edit' && tab === 'convert' && readingLang() !== 'en' && !tts.ttsSeg.value?.key.startsWith(`${id}|${idx}|`)) setTab('edit');
+        if (d.kind === 'edit' && tab === 'convert' && !translating() && !tts.ttsSeg.value?.key.startsWith(`${id}|${idx}|`)) setTab('edit');
         const list = await listChapters(id);
         setChs(list);
       })();
@@ -305,7 +306,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   };
 
   const startTts = (fromLine: number) => {
-    const ttsLang = tab === 'tr' ? 'en' : tab === 'raw' && story?.lang === 'zh' ? 'vi' : 'vi';
+    const ttsLang = tab === 'tr' ? readingLang() : 'vi';
     const keyIdx = () => Number((tts.ttsSeg.value?.key || ttsKey).split('|')[1]);
     tts.speak(ttsKey, lines, fromLine, ttsLang, {
       title: chTitle || storyTitle(story!),
@@ -318,7 +319,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   if (story?.lang === 'zh') tabs.push({ v: 'raw', label: t('tabRaw') });
   tabs.push({ v: 'convert', label: t('tabConvert') });
   tabs.push({ v: 'edit', label: t('tabEdit') });
-  if (readingLang() === 'en') tabs.push({ v: 'tr', label: t('tabTranslate') });
+  if (translating()) tabs.push({ v: 'tr', label: langInfo(readingLang()).native });
 
   if (!story) return <div class="reader" />;
   const title = storyTitle(story);
@@ -362,7 +363,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
   };
 
-  const requestJob = (kind: 'edit' | 'tr:en', force = false) => {
+  const requestJob = (kind: 'edit' | `tr:${string}`, force = false) => {
     if (gateWhy(kind === 'edit' ? 'edit' : 'tr')) return gateGo(kind === 'edit' ? 'edit' : 'tr');
     lastError.value = '';
     enqueue([{ storyId: id, idx, kind, ...(force ? { force } : {}) }], true);
@@ -401,12 +402,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       return (
         <div class="empty">
           <div class="art">{busy ? <ProgressRing p={jobHere?.progress || 0.02} size={48} /> : <Icon name="sparkles" size={38} />}</div>
-          <h3>{busy ? (isTr ? t('translating') : t('editing')) : isTr ? t('notTranslated') : t('notEdited')}</h3>
+          <h3>{busy ? (isTr ? t('translating', { lang: langInfo(readingLang()).native }) : t('editing')) : isTr ? t('notTranslated', { lang: langInfo(readingLang()).native }) : t('notEdited')}</h3>
           {!busy && <p>{t('notEditedSub')}</p>}
           {busy && jobHere && <p>{Math.round(jobHere.progress * 100)}%</p>}
           {!busy && lastError.value && (!lastErrorAt.value || lastErrorAt.value === `${id}|${idx}`) && <p class="small" style={{ color: 'var(--danger)' }}>{lastError.value}</p>}
           {!busy && (
-            <button class="btn btn-primary" onClick={() => requestJob(isTr ? 'tr:en' : 'edit')}>
+            <button class="btn btn-primary" onClick={() => requestJob(isTr ? trKind() : 'edit')}>
               <Icon name="sparkles" size={18} /> {isTr ? t('translateNow') : t('editNow')}
             </button>
           )}
@@ -804,7 +805,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         <ConfigSheet
           pane={cfgPane}
           onClose={() => setSheet('')}
-          ttsLang={tab === 'tr' ? 'en' : 'vi'}
+          ttsLang={tab === 'tr' ? readingLang() : 'vi'}
         />
       )}
       {sheet === 'ner' && ch && (
@@ -883,7 +884,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
 
 /** Nội dung một chương theo tab đang đọc (dùng cho TTS đọc tiếp, không cần giao diện). */
 async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[]> {
-  if (tab === 'tr') return (await getText(story.id, c.idx, 'tr:en')) || (await getText(story.id, c.idx, 'edit')) || [];
+  if (tab === 'tr') return (await getText(story.id, c.idx, trKind())) || (await getText(story.id, c.idx, 'edit')) || [];
   if (tab === 'raw') return [sourceHeading(story, c), ...(await ensureSource(story, c))];
   if (tab === 'edit') {
     const e = await getText(story.id, c.idx, 'edit');
@@ -918,7 +919,7 @@ const WAVE = (() => {
   return `M${pts.join('L')}Z`;
 })();
 
-function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose: () => void; ttsLang: 'vi' | 'en'; pane?: CfgPane }) {
+function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose: () => void; ttsLang: string; pane?: CfgPane }) {
   const s = settings.value;
   const [pane, setPane] = useState<CfgPane>(initial);
   const [custom, setCustom] = useState(s.sleepCustom ? String(s.sleepCustom) : '');

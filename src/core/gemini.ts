@@ -37,6 +37,8 @@ export interface CancelToken {
 
 /** Thứ tự model cố định: hết quota mọi key của model trước mới chuyển sang model sau. */
 export const MODEL_ORDER = ['gemini-3.6-flash', 'gemini-3-flash-preview', 'gemini-4-hydrogen', 'gemini-3.8-flash'];
+/** Dịch từ bản biên tập tiếng Việt sang ngôn ngữ khác: chỉ 2 model Flash Lite, theo thứ tự. */
+export const TRANSLATE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
 const blocked = new Map<string, number>(); // `${model}|${keyIdx}` -> hết hạn chặn
 const deadKeys = new Set<number>();
@@ -148,8 +150,9 @@ function waitCancellable(ms: number, cancel?: CancelToken) {
 export async function generate(
   system: string,
   text: string,
-  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget } = {},
+  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget; models?: string[] } = {},
 ): Promise<string> {
+  const ORDER = opts.models || MODEL_ORDER;
   const keys = settings.value.geminiKeys.filter((k) => k.trim());
   if (!keys.length) throw new GeminiError('NO_KEY', 'nokey');
   const sig = keys.join('\n');
@@ -165,7 +168,7 @@ export async function generate(
   const refused = new Set<string>(); // model từ chối nội dung này (bộ lọc an toàn): không thử lại model đó
   // mọi cặp model|key đang bị chặn tạm (giới hạn theo phút, model quá tải): chờ rồi thử lại, tối đa 3 vòng
   for (let round = 0; round < 3; round++) {
-  for (const model of MODEL_ORDER) {
+  for (const model of ORDER) {
     if (refused.has(model)) continue;
     let tried = 0; // số key đã thử với model này (không tính lần thử lại)
     while (tried < keys.length) {
@@ -212,7 +215,7 @@ export async function generate(
           // model này từ chối nội dung chương: sang model khác, không tốn lượt thử lại
           refused.add(model);
           opts.log?.(`[${model}] bộ lọc an toàn từ chối → model tiếp theo`);
-          if (MODEL_ORDER.every((m) => refused.has(m))) throw ge;
+          if (ORDER.every((m) => refused.has(m))) throw ge;
           break;
         }
         if (budget.used >= RETRY_DELAYS.length) throw ge;
@@ -226,9 +229,9 @@ export async function generate(
     // cặp sớm nhất được mở lại trong vòng 2 phút -> chờ rồi thử lại; không thì báo hết hạn mức
     const now = Date.now();
     let soonest = Infinity;
-    for (const model of MODEL_ORDER.filter((m) => !refused.has(m)))
+    for (const model of ORDER.filter((m) => !refused.has(m)))
       for (let i = 0; i < keys.length; i++) if (!deadKeys.has(i)) soonest = Math.min(soonest, Math.max(now, blocked.get(`${model}|${i}`) || 0));
-    if (soonest - now > 120_000 || MODEL_ORDER.every((m) => refused.has(m))) break;
+    if (soonest - now > 120_000 || ORDER.every((m) => refused.has(m))) break;
     opts.log?.(`chờ ${Math.ceil((soonest - now) / 1000)}s rồi thử lại`);
     await waitCancellable(soonest - now, opts.cancel);
   }
@@ -296,7 +299,7 @@ export function splitEvenByWords(ids: number[], lines: string[], max: number): n
 export async function processLines(
   system: string,
   lines: string[],
-  opts: { cancel?: CancelToken; log?: (m: string) => void; onProgress?: (done: number, total: number) => void } = {},
+  opts: { cancel?: CancelToken; log?: (m: string) => void; onProgress?: (done: number, total: number) => void; models?: string[] } = {},
 ): Promise<string[]> {
   const result = [...lines];
   const idx = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
@@ -311,6 +314,7 @@ export async function processLines(
     const out = await generate(system, src.join('\n'), {
       cancel: opts.cancel,
       log: opts.log,
+      models: opts.models,
       retry,
       validate: (o) => {
         const got = splitOut(o);
@@ -350,12 +354,16 @@ Trả về JSON đúng dạng: {"lines": ["câu đã sửa 1", ...], "terms": [{
 - "terms" liệt kê từng cụm chữ Hán đã dịch (không liệt kê tiếng Anh).
 Chỉ trả về JSON.`;
 
-export function translatePrompt(target: 'en', glossary: string): string {
-  return `You are a professional literary translator. Translate the Vietnamese web-novel text into natural, fluent English.
+export function translatePrompt(lang: { name: string; native: string; pinyin: boolean }, glossary: string): string {
+  const names = lang.pinyin
+    ? '- Character, place and sect names: use the glossary (Hanyu Pinyin without tone marks). Names not in the glossary: convert Sino-Vietnamese names to Pinyin without tone marks when you can, otherwise keep them.'
+    : `- Character, place and sect names: write them the way ${lang.name} translations of Chinese novels normally do (native script or standard transliteration), consistently.`;
+  return `You are a professional literary translator. Translate the Vietnamese web-novel text into natural, fluent ${lang.name} (${lang.native}).
+TARGET LANGUAGE: ${lang.name} (${lang.native}). Every output line must be written in ${lang.name}, not in English${lang.name === 'English' ? '' : ' (unless the target is English)'} and not in Vietnamese.
 Rules:
 - Exactly one output line for each input line, same order. Never merge or split lines. No notes or comments.
-- Keep the author's tone. Dialogue stays in double quotes.
-- Character, place and sect names: use the glossary (Hanyu Pinyin without tone marks). Names not in the glossary: convert Sino-Vietnamese names to Pinyin without tone marks when you can, otherwise keep them.
-- The first line is a chapter heading "Chương X: Title" -> write "Chapter X: Title".
-${glossary ? `Glossary (Vietnamese = English):\n${glossary}` : ''}`.trim() + (target === 'en' ? '' : '');
+- Keep the author's tone. Dialogue stays in quotes.
+${names}
+- The first line is a chapter heading "Chương X: <title>": write the ${lang.name} word for "Chapter", the same number X, a colon, then the title TRANSLATED into ${lang.name} (never leave the title in Vietnamese).
+${glossary ? `Glossary (Vietnamese = Pinyin):\n${glossary}` : ''}`.trim();
 }

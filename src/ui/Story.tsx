@@ -11,7 +11,7 @@ import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIn
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick, canEditStory, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
-import { readingLang, isPro, settings } from '../core/settings';
+import { translating, trKind, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace } from '../core/download';
@@ -76,7 +76,7 @@ export function StoryPage({ id }: { id: string }) {
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
-    const kind = readingLang() === 'en' ? 'tr:en' : 'edit';
+    const kind = translating() ? trKind() : 'edit';
     enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind })));
   };
   const onDelete = async () => {

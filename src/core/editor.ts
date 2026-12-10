@@ -13,7 +13,8 @@ import { appConfig, appendLocal, type ReplaceEntry } from './config';
 import { getText, putText, putChapters, listNames, type Chapter, type Story } from './db';
 import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
-import { generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
+import { langInfo } from './langs';
+import { TRANSLATE_MODELS, generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
 import { sourceSig, sigSimilarity, SAME_CHAPTER } from './srcsig';
 import { siteFor } from './web/sites';
@@ -260,7 +261,7 @@ export async function fixLeftovers(lines: string[], cancel: CancelToken, log: Lo
 export async function translateChapter(
   story: Story,
   ch: Chapter,
-  lang: 'en',
+  lang: string,
   cancel: CancelToken,
   log: Log,
   onProgress?: (p: number) => void,
@@ -270,18 +271,20 @@ export async function translateChapter(
   if (have && have.length) return have;
   const vi = (await findEdited(story, ch, log)) || (await editChapter(story, ch, cancel, log, (p) => onProgress?.(p * 0.5)));
   const names = await listNames(story.id);
+  const info = langInfo(lang);
   const glossary = names
-    .filter((n) => n.vi && n.pinyin)
+    .filter((n) => n.vi && n.pinyin && info.pinyin)
     .slice(0, 300)
     .map((n) => `${n.vi} = ${n.pinyin}`)
     .join('\n');
-  log(`Gemini → ${lang.toUpperCase()}`);
-  const out = await processLines(translatePrompt(lang, glossary), vi, {
+  log(`Gemini → ${info.name}`);
+  const out = await processLines(translatePrompt(info, glossary), vi, {
+    models: TRANSLATE_MODELS,
     cancel,
     log,
     onProgress: (d, t) => onProgress?.(0.5 + 0.5 * (d / t)),
   });
-  out[0] = out[0].replace(/^Chương\s*(\d+)\s*[:：]?\s*/i, 'Chapter $1: ').replace(/:\s*$/, '');
+  if (lang === 'en') out[0] = out[0].replace(/^Chương\s*(\d+)\s*[:：]?\s*/i, 'Chapter $1: ').replace(/:\s*$/, '');
   await putText(story.id, ch.idx, kind, out);
   onProgress?.(1);
   return out;

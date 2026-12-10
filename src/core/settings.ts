@@ -8,7 +8,7 @@ export type Tier = 'free' | 'plus' | 'pro';
 export interface Settings {
   uiLang: UiLang | null; // null = chưa chọn -> hiện popup chọn ngôn ngữ
   theme: Theme;
-  readLang: 'auto' | UiLang; // ngôn ngữ đọc; auto = theo ngôn ngữ giao diện
+  readLang: string; // ngôn ngữ đọc (mã trong READ_LANGS); 'auto' = theo ngôn ngữ giao diện
   fontSize: number;
   lineHeight: number;
   paper: boolean; // nền giấy ngà ở chế độ sáng
@@ -107,11 +107,14 @@ export function patchSettings(p: Partial<Settings>) {
 }
 
 /** Ngôn ngữ dùng để đọc truyện (ngôn ngữ đích của bản dịch). */
-export function readingLang(): UiLang {
+export function readingLang(): string {
   const s = settings.value;
-  if (s.readLang !== 'auto') return s.readLang;
+  if (s.readLang && s.readLang !== 'auto') return s.readLang;
   return s.uiLang || 'vi';
 }
+/** Đọc bằng ngôn ngữ khác tiếng Việt -> tab Bản dịch, loại văn bản `tr:<mã>`. */
+export const translating = () => readingLang() !== 'vi';
+export const trKind = () => `tr:${readingLang()}` as const;
 
 export const isPremium = () => settings.value.tier !== 'free';
 export const isPro = () => settings.value.tier === 'pro';

@@ -159,7 +159,7 @@ export async function translationsByStory(): Promise<Map<string, number[]>> {
   let cur = await d.transaction('texts').store.openKeyCursor();
   while (cur) {
     const k = String(cur.key);
-    if (k.endsWith('|tr:en')) {
+    if (/\|tr:[^|]+$/.test(k)) {
       const [sid, idx] = k.split('|');
       const arr = out.get(sid) || [];
       arr.push(Number(idx));
@@ -174,11 +174,19 @@ export async function translationsByStory(): Promise<Map<string, number[]>> {
 export async function deleteTranslations(storyId: string, idxs?: number[]) {
   const d = await db();
   const tx = d.transaction('texts', 'readwrite');
-  if (idxs) for (const i of idxs) await tx.store.delete(`${storyId}|${i}|tr:en`);
+  if (idxs) {
+    for (const i of idxs) {
+      let c = await tx.store.openCursor(IDBKeyRange.bound(`${storyId}|${i}|tr:`, `${storyId}|${i}|tr:\uffff`));
+      while (c) {
+        await c.delete();
+        c = await c.continue();
+      }
+    }
+  }
   else {
     let cur = await tx.store.openCursor(IDBKeyRange.bound(`${storyId}|`, `${storyId}|￿`));
     while (cur) {
-      if (String(cur.key).endsWith('|tr:en')) await cur.delete();
+      if (/\|tr:[^|]+$/.test(String(cur.key))) await cur.delete();
       cur = await cur.continue();
     }
   }

@@ -9,6 +9,7 @@ import { signal } from '@preact/signals';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { settings } from './settings';
+import { langInfo } from './langs';
 import { isNative } from './platform';
 
 export interface Seg {
@@ -169,11 +170,12 @@ async function jump(fn?: () => Promise<TtsChapter | null>) {
 }
 
 /** Bắt đầu đọc `lines` từ dòng startLine. opts.next cung cấp chương sau để tự đọc tiếp (kể cả khi ở nền). */
-export function speak(k: string, lines: string[], startLine: number, language: 'vi' | 'en', o: SpeakOpts) {
+/** language: mã ngôn ngữ đọc (vi, en, es…) */
+export function speak(k: string, lines: string[], startLine: number, language: string, o: SpeakOpts) {
   token++;
   void TextToSpeech.stop().catch(() => {});
   key = k;
-  lang = language === 'en' ? 'en-US' : 'vi-VN';
+  lang = langInfo(language).tts;
   segs = splitSegments(lines);
   pos = Math.max(0, segs.findIndex((s) => s.line >= startLine));
   opts = o;
@@ -233,12 +235,12 @@ export function setSleep(v: number | 'chapter' | null) {
   sleepTimer.value = typeof v === 'number' ? Date.now() + v * 60_000 : v;
 }
 
-export async function preview(text: string, language: 'vi' | 'en') {
+export async function preview(text: string, language: string) {
   stop();
   const st = settings.value;
   await TextToSpeech.speak({
     text,
-    lang: language === 'en' ? 'en-US' : 'vi-VN',
+    lang: langInfo(language).tts,
     rate: st.ttsRate,
     pitch: st.ttsPitch,
     ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
