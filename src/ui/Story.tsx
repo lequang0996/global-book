@@ -13,6 +13,7 @@ import { enqueue, doneTick, canEditStory, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings } from '../core/settings';
 import { langInfo } from '../core/langs';
+import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace } from '../core/download';
@@ -102,10 +103,10 @@ export function StoryPage({ id }: { id: string }) {
               <Cover title={title} src={story.cover} width={118} seal={story.lang === 'zh' ? '書' : '✦'} />
               <div class="grow">
                 <h1>{title}</h1>
-                {story.lang === 'zh' && story.viName && <div class="muted">{t('originalName')}: {story.name}</div>}
+                {(story.lang === 'zh' || title !== story.name) && <div class="muted">{t('originalName')}: {story.name}</div>}
                 {story.author && (
                   <div class="small faint" style={{ marginTop: '4px' }}>
-                    {t('author')}: {story.viAuthor || story.author}
+                    {t('author')}: {tx(story.author, story.viAuthor || story.author)}
                   </div>
                 )}
                 <div class="row wrap" style={{ marginTop: '8px', gap: '6px' }}>
@@ -114,7 +115,7 @@ export function StoryPage({ id }: { id: string }) {
                 </div>
               </div>
             </div>
-            {(story.viIntro || story.intro) && <Intro text={(story.lang === 'zh' && story.viIntro) || story.intro || ''} />}
+            {(story.viIntro || story.intro) && <Intro text={tx(story.intro, (story.lang === 'zh' && story.viIntro) || story.intro || '')} />}
             <button class="btn btn-primary btn-block" onClick={() => go({ name: 'reader', id: story.id, idx: story.lastChapter })}>
               <Icon name="book" size={19} /> {story.lastChapter > 0 ? t('continueReading') : t('startReading')}
             </button>
@@ -256,13 +257,14 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
             const trHead = trHeads.get(c.idx);
             // tiêu đề đã dịch: bỏ phần "Chapter 12:" (số đã có ở cột bên trái)
             const trTitle = trHead ? trHead.replace(/^[^:：]{1,24}[:：]\s*/, '').trim() || trHead : '';
-            const title = trTitle || (zh ? c.viTitle || c.title : c.title) || (c.number ? formatHeading(c.number, '') : `#${c.idx + 1}`);
+            const viT = zh ? c.viTitle || c.title : c.title;
+            const title = trTitle || (viT ? tx(c.title, viT) : '') || (c.number ? formatHeading(c.number, '') : `#${c.idx + 1}`);
             return (
               <div role="button" tabIndex={0} key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
                 <span class="chx-n">{num || <Icon name="book" size={14} />}</span>
                 <span class="chx-t">
                   <b>{title}</b>
-                  {trTitle ? <small>{zh ? c.viTitle || c.title : c.title}</small> : zh && c.viTitle && <small>{c.title}</small>}
+                  {title !== viT && viT ? <small>{viT}</small> : zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
                 <span

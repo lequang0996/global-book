@@ -13,6 +13,10 @@ import { isNative } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
 import { viCached, viMany, zhQuery } from '../core/web/vi';
+import { tx } from '../core/metaTr';
+
+/** Chữ của trang nguồn: bản QT tiếng Việt, hoặc bản dịch sang ngôn ngữ đọc (Gemini) khi đọc ngôn ngữ khác. */
+const dv = (zh: string) => tx(zh, viCached(zh));
 import { findWebStory, importUrl } from '../core/library';
 
 interface Feed {
@@ -105,7 +109,7 @@ function SourcesPage() {
           {list.map((s) => (
             <button class="book" key={s.id} onClick={() => go({ name: 'online', source: s.id })}>
               <SourceIcon src={s} />
-              <div class="name">{viCached(s.name)}</div>
+              <div class="name">{dv(s.name)}</div>
               <div class="sub ellipsis">{s.id}</div>
             </button>
           ))}
@@ -243,7 +247,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
     <div class="page">
       <div class="page-inner">
         <PageHeader
-          title={viCached(src.name)}
+          title={dv(src.name)}
           kicker={src.id}
           showBack
           right={
@@ -282,7 +286,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
               <div class="seg online-tabs">
                 {tabs.home.map((tb, i) => (
                   <button key={tb.input} class={st.tab === i ? 'on' : ''} onClick={() => patch({ tab: i })}>
-                    {viCached(tb.title)}
+                    {dv(tb.title)}
                   </button>
                 ))}
               </div>
@@ -290,7 +294,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
             {tabs && tabs.genre.length > 0 && (
               <div style={{ margin: '10px 0 4px' }}>
                 <button class={`chip ${st.tab >= tabs.home.length ? 'accent' : ''}`} onClick={() => patch({ genres: !st.genres })}>
-                  <Icon name="filter" size={15} /> {st.tab >= tabs.home.length && tab ? viCached(tab.title) : t('onlineGenres')}
+                  <Icon name="filter" size={15} /> {st.tab >= tabs.home.length && tab ? dv(tab.title) : t('onlineGenres')}
                   <Icon name={st.genres ? 'chevronUp' : 'chevronDown'} size={15} />
                 </button>
                 {st.genres && (
@@ -299,7 +303,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
                       const n = tabs.home.length + i;
                       return (
                         <button key={g.input} class={`chip-btn ${st.tab === n ? 'on' : ''}`} onClick={() => patch({ tab: n, genres: false })}>
-                          {viCached(g.title)}
+                          {dv(g.title)}
                         </button>
                       );
                     })}
@@ -320,9 +324,9 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
           <div class="shelf">
             {feed.items.map((it) => (
               <button class="book" key={it.link} onClick={() => setOpen(it)}>
-                <Cover title={viCached(it.name)} src={it.cover} seal="書" />
-                <div class="name">{viCached(it.name)}</div>
-                {it.author && <div class="sub ellipsis">{viCached(it.author)}</div>}
+                <Cover title={dv(it.name)} src={it.cover} seal="書" />
+                <div class="name">{dv(it.name)}</div>
+                {it.author && <div class="sub ellipsis">{dv(it.author)}</div>}
               </button>
             ))}
           </div>
@@ -422,7 +426,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
     }
   };
 
-  const name = d?.viName || viCached(item.name);
+  const name = tx(item.name, d?.viName || viCached(item.name));
   return (
     <Sheet onClose={() => !busy && onClose()} title={name}>
       <div class="row" style={{ alignItems: 'flex-start', gap: '14px' }}>
@@ -438,7 +442,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
         </div>
       </div>
       {err && <div class="small" style={{ color: 'var(--danger)', marginTop: '12px' }}>{t('onlineError', { e: err })}</div>}
-      {d?.viIntro && <div class="small online-intro">{d.viIntro}</div>}
+      {d?.viIntro && <div class="small online-intro">{tx(d.intro, d.viIntro)}</div>}
       <button class="btn btn-primary btn-block" style={{ marginTop: '16px' }} disabled={busy || (!d && !inLib)} onClick={() => void add()}>
         {busy ? <div class="spinner" /> : <Icon name={inLib ? 'library' : 'plus'} size={18} />} {inLib ? t('onlineInLibrary') : t('onlineAddLib')}
       </button>

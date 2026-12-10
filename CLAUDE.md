@@ -30,6 +30,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Gemini gọi kiểu luồng (SSE, `callStream`) để vòng tròn hiện % theo số dòng đã nhận (không được thì gọi kiểu thường); model quá tải (503)
   tạm tránh 15 giây, mọi model quá tải thì báo `geminiBusy` (không phải hết quota, không đánh dấu chương lỗi). Bản dịch khi chương đã có
   bản biên tập thì không phân tích tên lại.
+  Đọc ngôn ngữ khác tiếng Việt thì phần hiển thị (tên truyện, tác giả, giới thiệu, tên chương ở thư viện/trang truyện/mục lục/trình đọc,
+  chữ của trang Đọc online) cũng được Gemini dịch theo lô (`tx` trong `src/core/metaTr.ts`, `TRANSLATE_MODELS`, lưu kv `mtr:<mã>` trên máy);
+  chưa có key / chưa dịch xong thì hiện bản tiếng Việt. Danh sách xoá bản dịch ghi rõ ngôn ngữ của từng bản.
 - Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
   Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated, lưu thành MỘT file EPUB mỗi truyện nằm thẳng trong Translated
   (`Tên Trung - Tên Việt - <nguồn>.epub`, vd. `… - sto9.epub`, `… - 69shuba.epub`: mỗi nguồn một file, máy đọc nguồn nào lấy file nguồn đó;

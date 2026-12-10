@@ -3,9 +3,9 @@ import { t } from '../i18n';
 import { Icon, Flag, Logo } from './icons';
 import { go, route, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
 import { settings, patchSettings, isPremium, readingLang } from '../core/settings';
-import { READ_LANGS } from '../core/langs';
+import { READ_LANGS, langInfo } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
-import { createBackup, restoreBackup, translationsByStory, deleteTranslations } from '../core/backup';
+import { createBackup, restoreBackup, translationsByStory, deleteTranslations, type SavedTr } from '../core/backup';
 import { stories, refreshStories } from '../core/library';
 import { listChapters, type Chapter } from '../core/db';
 import { storyTitle } from './Library';
@@ -272,7 +272,7 @@ export function SettingsPage() {
 
 /** Bản dịch tiếng Anh đã lưu: xoá cả truyện hoặc từng chương. */
 function TranslationsSheet({ onClose }: { onClose: () => void }) {
-  const [map, setMap] = useState<Map<string, number[]> | null>(null);
+  const [map, setMap] = useState<Map<string, SavedTr[]> | null>(null);
   const [open, setOpen] = useState('');
   const [chs, setChs] = useState<Chapter[]>([]);
   const load = async () => setMap(await translationsByStory());
@@ -290,8 +290,8 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
     await load();
     toast(t('cleared'));
   };
-  const delCh = async (id: string, idx: number) => {
-    await deleteTranslations(id, [idx]);
+  const delCh = async (id: string, it: SavedTr) => {
+    await deleteTranslations(id, [it]);
     await load();
   };
   const list = map ? stories.value.filter((st) => map.has(st.id)) : [];
@@ -306,16 +306,18 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <div class="tr-list">
           {list.map((st) => {
-            const idxs = map.get(st.id)!;
+            const items = map.get(st.id)!;
             const name = storyTitle(st);
+            // số bản dịch theo ngôn ngữ: "English 7 · 日本語 6"
+            const byLang = [...new Set(items.map((x) => x.lang))].map((l) => `${langInfo(l).native} ${items.filter((x) => x.lang === l).length}`).join(' · ');
             return (
               <div class={`tr-story ${open === st.id ? 'open' : ''}`} key={st.id}>
                 <div class="tr-head">
                   <button class="grow tr-name" onClick={() => void expand(st.id)}>
                     <b>{name}</b>
-                    <small>{t('trChapters', { n: idxs.length })}</small>
+                    <small>{byLang}</small>
                   </button>
-                  <button class="btn btn-sm btn-danger" onClick={() => void delStory(st.id, name, idxs.length)}>
+                  <button class="btn btn-sm btn-danger" onClick={() => void delStory(st.id, name, items.length)}>
                     <Icon name="trash" size={15} /> {t('trDeleteAll')}
                   </button>
                   <button class="icon-btn plain" onClick={() => void expand(st.id)} aria-label={t('trShowChapters')}>
@@ -324,12 +326,13 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
                 </div>
                 {open === st.id && (
                   <div class="tr-chs">
-                    {idxs.map((i) => {
-                      const c = chs.find((x) => x.idx === i);
+                    {items.map((it) => {
+                      const c = chs.find((x) => x.idx === it.idx);
                       return (
-                        <div class="tr-ch" key={i}>
-                          <span class="grow ellipsis">{c ? (st.lang === 'zh' ? c.viTitle || c.title : c.title) : `#${i + 1}`}</span>
-                          <button class="icon-btn plain" onClick={() => void delCh(st.id, i)} aria-label={t('delete')}>
+                        <div class="tr-ch" key={`${it.idx}|${it.lang}`}>
+                          <span class="grow ellipsis">{c ? (st.lang === 'zh' ? c.viTitle || c.title : c.title) : `#${it.idx + 1}`}</span>
+                          <span class="tr-lang">{langInfo(it.lang).native}</span>
+                          <button class="icon-btn plain" onClick={() => void delCh(st.id, it)} aria-label={t('delete')}>
                             <Icon name="trash" size={16} />
                           </button>
                         </div>

@@ -152,39 +152,36 @@ export async function restoreBackup(buf: ArrayBuffer, keys: (keyof Settings)[] =
   return { stories: (file.data.stories || []).length, chapters: (file.data.chapters || []).length };
 }
 
-/** Bản dịch tiếng Anh đã lưu, theo truyện: số chương có bản dịch. */
-export async function translationsByStory(): Promise<Map<string, number[]>> {
+export interface SavedTr {
+  idx: number;
+  /** mã ngôn ngữ (en, ja…) */
+  lang: string;
+}
+/** Bản dịch đã lưu (mọi ngôn ngữ), theo truyện: chương + ngôn ngữ. */
+export async function translationsByStory(): Promise<Map<string, SavedTr[]>> {
   const d = await db();
-  const out = new Map<string, number[]>();
+  const out = new Map<string, SavedTr[]>();
   let cur = await d.transaction('texts').store.openKeyCursor();
   while (cur) {
-    const k = String(cur.key);
-    if (/\|tr:[^|]+$/.test(k)) {
-      const [sid, idx] = k.split('|');
-      const arr = out.get(sid) || [];
-      arr.push(Number(idx));
-      out.set(sid, arr);
+    const m = /^(.+)\|(\d+)\|tr:([^|]+)$/.exec(String(cur.key));
+    if (m) {
+      const arr = out.get(m[1]) || [];
+      arr.push({ idx: Number(m[2]), lang: m[3] });
+      out.set(m[1], arr);
     }
     cur = await cur.continue();
   }
-  for (const a of out.values()) a.sort((x, y) => x - y);
+  for (const a of out.values()) a.sort((x, y) => x.idx - y.idx || x.lang.localeCompare(y.lang));
   return out;
 }
 
-export async function deleteTranslations(storyId: string, idxs?: number[]) {
+/** Xoá bản dịch của truyện: items = các chương + ngôn ngữ cụ thể; bỏ trống = mọi bản dịch của truyện. */
+export async function deleteTranslations(storyId: string, items?: SavedTr[]) {
   const d = await db();
   const tx = d.transaction('texts', 'readwrite');
-  if (idxs) {
-    for (const i of idxs) {
-      let c = await tx.store.openCursor(IDBKeyRange.bound(`${storyId}|${i}|tr:`, `${storyId}|${i}|tr:\uffff`));
-      while (c) {
-        await c.delete();
-        c = await c.continue();
-      }
-    }
-  }
+  if (items) for (const it of items) await tx.store.delete(`${storyId}|${it.idx}|tr:${it.lang}`);
   else {
-    let cur = await tx.store.openCursor(IDBKeyRange.bound(`${storyId}|`, `${storyId}|￿`));
+    let cur = await tx.store.openCursor(IDBKeyRange.bound(`${storyId}|`, `${storyId}|\uffff`));
     while (cur) {
       if (/\|tr:[^|]+$/.test(String(cur.key))) await cur.delete();
       cur = await cur.continue();

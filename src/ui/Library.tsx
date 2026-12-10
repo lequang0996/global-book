@@ -1,3 +1,4 @@
+import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
@@ -134,8 +135,7 @@ export function HomeHeader() {
   );
 }
 
-export const storyTitle = (s: Story) =>
-  s.lang === "zh" ? s.viName || s.name : s.name;
+export const storyTitle = (s: Story) => tx(s.name, s.lang === 'zh' ? s.viName || s.name : s.name);
 
 /** Tài nguyên tải ngầm: chỉ hiện thanh tiến trình gọn khi đang tải lần đầu. */
 function ResourceBanner() {

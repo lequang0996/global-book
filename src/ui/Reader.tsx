@@ -13,6 +13,7 @@ import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvaila
 import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
 import { settings, patchSettings, readingLang, translating, trKind, isPremium } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
+import { tx } from '../core/metaTr';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady, resStatus } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
@@ -323,7 +324,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
 
   if (!story) return <div class="reader" />;
   const title = storyTitle(story);
-  const chTitle = ch ? (story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
+  const chTitle = ch ? tx(ch.title, story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
 
   /** Xoá đoạn bôi đen: thêm mẫu xoá rác RIÊNG của máy này (không gửi lên Drive), áp dụng ngay cho chương đang đọc. */
   const removeJunk = async (x: { line: number; text: string; src: string }) => {
@@ -503,7 +504,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const shownPos = slide ?? pos;
   const shownCh = chs[shownPos];
   const chHead = (!loading && tab !== 'raw' && lines[0]) || chTitle;
-  const shownTitle = slide === null ? chHead : shownCh ? (story.lang === 'zh' ? shownCh.viTitle || shownCh.title : shownCh.title) : chTitle;
+  const shownTitle = slide === null ? chHead : shownCh ? tx(shownCh.title, story.lang === 'zh' ? shownCh.viTitle || shownCh.title : shownCh.title) : chTitle;
   const tabLabel = tabs.find((x) => x.v === tab)?.label || '';
   const linePct = ttsOnHere && seg && lines.length > 1 ? tts.progress() : 0;
 
