@@ -11,7 +11,7 @@ import { getStory, listChapters, getText, putNames, type Chapter, type Story } f
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
 import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
-import { settings, patchSettings, readingLang, translating, trKind, isPremium } from '../core/settings';
+import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { setTheme, themeLabel } from './Unlock';
@@ -623,13 +623,17 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                       {x.v === tab && <Icon name="check" size={16} stroke={2.4} />}
                     </button>
                   ))}
-                  <i class="rd-menu-sep" />
-                  <button class="rd-menu-lang" onClick={() => (setTabMenu(false), setSheet('lang'))}>
-                    <span>
-                      <Icon name="globe" size={16} /> {t('readLang')}
-                    </span>
-                    <small>{langInfo(readingLang()).native}</small>
-                  </button>
+                  {canChooseReadLang() && (
+                    <>
+                      <i class="rd-menu-sep" />
+                      <button class="rd-menu-lang" onClick={() => (setTabMenu(false), setSheet('lang'))}>
+                        <span>
+                          <Icon name="globe" size={16} /> {t('readLang')}
+                        </span>
+                        <small>{langInfo(readingLang()).native}</small>
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

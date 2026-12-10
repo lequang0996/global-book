@@ -109,11 +109,15 @@ export function patchSettings(p: Partial<Settings>) {
 /** Ngôn ngữ dùng để đọc truyện (ngôn ngữ đích của bản dịch). */
 export function readingLang(): string {
   const s = settings.value;
+  // giao diện tiếng Việt: luôn đọc tiếng Việt (ẩn mọi tính năng dịch sang ngôn ngữ khác)
+  if (s.uiLang === 'vi') return 'vi';
   if (s.readLang && s.readLang !== 'auto') return s.readLang;
   return s.uiLang || 'vi';
 }
 /** Đọc bằng ngôn ngữ khác tiếng Việt -> tab Bản dịch, loại văn bản `tr:<mã>`. */
 export const translating = () => readingLang() !== 'vi';
+/** Có cho chọn ngôn ngữ đọc không (chỉ khi giao diện không phải tiếng Việt). */
+export const canChooseReadLang = () => settings.value.uiLang !== 'vi';
 export const trKind = () => `tr:${readingLang()}` as const;
 
 export const isPremium = () => settings.value.tier !== 'free';

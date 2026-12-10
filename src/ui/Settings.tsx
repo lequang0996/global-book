@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from '../i18n';
 import { Icon, Flag, Logo } from './icons';
 import { go, route, Item, Seg, Switch, toast, PageHeader, Select, Sheet, confirmBox, pickFile } from './kit';
-import { settings, patchSettings, isPremium, readingLang } from '../core/settings';
+import { settings, patchSettings, isPremium, readingLang, canChooseReadLang } from '../core/settings';
 import { READ_LANGS, langInfo } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
 import { createBackup, restoreBackup, translationsByStory, deleteTranslations, type SavedTr } from '../core/backup';
@@ -134,6 +134,7 @@ export function SettingsPage() {
 
         <div class="set-label">{t('secReading')}</div>
         <div class="card set-card">
+          {canChooseReadLang() && (
           <div class="field">
             <label>{t('readLang')}</label>
             <Select
@@ -144,6 +145,7 @@ export function SettingsPage() {
             />
             <span class="tiny faint">{t('readLangHint')}</span>
           </div>
+          )}
           <div class="field">
             <label>
               {t('fontSize')} · {s.fontSize}px

@@ -24,7 +24,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - CI chỉ trả 2 artifact: `globalbook-release-aab` (AdMob thật) và `globalbook-release-apk` (AdMob test).
 - Mọi chương sau convert/biên tập phải có tiêu đề dạng `Chương X: Tên` (`normalizeHeading`/`ensureHeading` trong `src/core/text.ts`).
 - Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).
-- Ngôn ngữ đọc (Cài đặt, và trong trình đọc: nút chọn bản → "Ngôn ngữ đọc"; `READ_LANGS` trong `src/core/langs.ts`; mặc định theo ngôn ngữ giao diện): tiếng Việt = bản biên tập; ngôn ngữ khác
+- Ngôn ngữ đọc (Cài đặt, và trong trình đọc: nút chọn bản → "Ngôn ngữ đọc"; `READ_LANGS` trong `src/core/langs.ts`; mặc định theo ngôn ngữ giao diện;
+  giao diện tiếng Việt thì luôn đọc tiếng Việt và ẩn mọi phần chọn ngôn ngữ đọc/bản dịch, `canChooseReadLang`): tiếng Việt = bản biên tập; ngôn ngữ khác
   (English, Español, 日本語…) = Gemini dịch từ bản biên tập tiếng Việt (`translateChapter`, loại văn bản `tr:<mã>`), chỉ dùng `TRANSLATE_MODELS`
   (gemini-3.5-flash-lite → gemini-3.1-flash-lite); khi đọc ngôn ngữ khác tiếng Việt thì MỌI lệnh Gemini (kể cả bước biên tập tiếng Việt
   trước khi dịch, phần hiển thị, tìm kiếm) chỉ dùng `TRANSLATE_MODELS` (`generate` tự chọn theo `translating()`); đọc tiếng Việt thì biên tập theo `MODEL_ORDER`.
