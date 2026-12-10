@@ -21,6 +21,9 @@ export interface Settings {
   launches: number;
   /** lần cuối hiện quảng cáo mở app (ms): giới hạn 1 lần/giờ phải nhớ qua các lần mở app */
   lastAppOpen: number;
+  /** quảng cáo xen kẽ: số chương đã chuyển từ lần hiện trước, lần cuối hiện (ms) */
+  interChapters: number;
+  lastInter: number;
   tier: Tier;
   tierCheckedAt: number;
   stones: number;
@@ -52,6 +55,8 @@ export const DEFAULTS: Settings = {
   introSeen: false,
   launches: 0,
   lastAppOpen: 0,
+  interChapters: 0,
+  lastInter: 0,
   tier: 'free',
   tierCheckedAt: 0,
   stones: 0,

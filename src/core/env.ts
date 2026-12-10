@@ -36,6 +36,7 @@ const TEST_IDS = {
   banner: 'ca-app-pub-3940256099942544/9214589741',
   appOpen: 'ca-app-pub-3940256099942544/9257395921',
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
+  interstitial: 'ca-app-pub-3940256099942544/1033173712',
 };
 
 export const AD_IDS = ADS_TEST
@@ -44,6 +45,7 @@ export const AD_IDS = ADS_TEST
       banner: import.meta.env.VITE_ADMOB_BANNER || TEST_IDS.banner,
       appOpen: import.meta.env.VITE_ADMOB_APP_OPEN || TEST_IDS.appOpen,
       rewarded: import.meta.env.VITE_ADMOB_REWARDED || TEST_IDS.rewarded,
+      interstitial: import.meta.env.VITE_ADMOB_INTERSTITIAL || TEST_IDS.interstitial,
     };
 
 export const APP_VERSION = import.meta.env.VITE_APP_VERSION || '1.0.0';

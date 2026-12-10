@@ -5,7 +5,7 @@
  */
 import { signal } from '@preact/signals';
 import {
-  AdMob, BannerAdPluginEvents, BannerAdPosition, BannerAdSize, AppOpenAdPluginEvents, AdmobConsentStatus,
+  AdMob, BannerAdPluginEvents, InterstitialAdPluginEvents, BannerAdPosition, BannerAdSize, AppOpenAdPluginEvents, AdmobConsentStatus,
   type AdMobBannerSize,
 } from '@capacitor-community/admob';
 import { App } from '@capacitor/app';
@@ -15,6 +15,9 @@ import { settings, patchSettings, isPremium } from './settings';
 
 /** Khoảng cách giữa hai lần tải quảng cáo (ms). */
 const AD_GAP = 2500;
+/** Quảng cáo xen kẽ: mỗi 50 lần chuyển chương trong trình đọc, cách quảng cáo toàn màn hình trước ít nhất 4 phút. */
+const INTER_EVERY = 50;
+const FULLSCREEN_GAP = 4 * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const bannerHeight = signal(0);
@@ -50,6 +53,11 @@ export async function initAds(): Promise<void> {
       setTimeout(() => void loadAppOpen(), AD_GAP);
     });
     await AdMob.addListener(AppOpenAdPluginEvents.FailedToLoad, () => (appOpenLoaded = false));
+    await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
+      interLoaded = false;
+      setTimeout(() => void loadInterstitial(), AD_GAP);
+    });
+    await AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, () => (interLoaded = false));
     // Quảng cáo tải lần lượt, không bao giờ cùng lúc: mỗi quảng cáo là một WebView vẽ chung luồng GPU với giao diện app,
     // nhiều cái cùng vẽ (thêm video của quảng cáo tặng thưởng) làm driver đồ hoạ của trình giả lập (BlueStacks) sập.
     // Quảng cáo tặng thưởng chỉ tải khi người dùng bấm xem (watchRewarded).
@@ -62,6 +70,7 @@ export async function initAds(): Promise<void> {
       await sleep(AD_GAP);
       await showBanner();
       setTimeout(() => void loadAppOpen(), AD_GAP * 3);
+      setTimeout(() => void loadInterstitial(), AD_GAP * 6);
     }
     App.addListener('resume', () => void showAppOpen());
   } catch {
@@ -102,7 +111,50 @@ async function loadAppOpen() {
 
 function appOpenDue(): boolean {
   const now = Date.now();
-  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 3600_000;
+  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 3600_000 && now - (settings.value.lastInter || 0) >= FULLSCREEN_GAP;
+}
+
+let interLoaded = false;
+async function loadInterstitial() {
+  if (!adsReady.value || isPremium() || interLoaded) return;
+  try {
+    await AdMob.prepareInterstitial({ adId: AD_IDS.interstitial, isTesting: ADS_TEST });
+    interLoaded = true;
+  } catch {
+    interLoaded = false;
+  }
+}
+
+/**
+ * Gọi khi người dùng chuyển chương trong trình đọc (nút chương trước/sau, thanh trượt, mục lục; không tính TTS tự sang chương).
+ * Đủ 50 lần thì hiện quảng cáo xen kẽ trước khi mở chương mới, nếu: không đang nghe (TTS), không trong lần mở app đầu tiên,
+ * cách quảng cáo xen kẽ / mở app trước ít nhất 4 phút, không ngay sau quảng cáo tặng thưởng. Chưa hiện được thì giữ số đếm.
+ */
+export async function onChapterChange(listening: boolean): Promise<void> {
+  if (!isNative || isPremium()) return;
+  const s = settings.value;
+  const n = (s.interChapters || 0) + 1;
+  const now = Date.now();
+  const ok =
+    n >= INTER_EVERY &&
+    adsReady.value &&
+    interLoaded &&
+    !listening &&
+    s.launches >= 2 &&
+    now >= suppressAppOpenUntil &&
+    now - (s.lastInter || 0) >= FULLSCREEN_GAP &&
+    now - (s.lastAppOpen || 0) >= FULLSCREEN_GAP;
+  if (!ok) {
+    patchSettings({ interChapters: n });
+    if (n >= INTER_EVERY && !interLoaded) void loadInterstitial();
+    return;
+  }
+  patchSettings({ interChapters: 0, lastInter: now });
+  try {
+    await AdMob.showInterstitial();
+  } catch {
+    interLoaded = false;
+  }
 }
 
 /** Hiện quảng cáo mở app: tối đa 1 lần / giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
@@ -175,5 +227,6 @@ export async function applyTier() {
   else if (adsReady.value) {
     await showBanner();
     setTimeout(() => void loadAppOpen(), AD_GAP * 3);
+    setTimeout(() => void loadInterstitial(), AD_GAP * 6);
   }
 }

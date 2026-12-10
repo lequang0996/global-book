@@ -1,3 +1,4 @@
+import { onChapterChange } from '../core/ads';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
@@ -282,7 +283,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const pos = chs.findIndex((c) => c.idx === idx);
     const next = chs[pos + d];
     if (!next) return;
-    if (tts.ttsState.value === 'playing') {
+    const listening = tts.ttsState.value === 'playing';
+    void onChapterChange(listening);
+    if (listening) {
       tts.stop();
       pendingAutoPlay = true;
     }
@@ -618,7 +621,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 onChange={(e) => {
                   const v = +(e.target as HTMLInputElement).value;
                   setSlide(null);
-                  if (chs[v] && v !== pos) go({ name: 'reader', id, idx: chs[v].idx }, true);
+                  if (chs[v] && v !== pos) {
+                    void onChapterChange(tts.ttsState.value === 'playing');
+                    go({ name: 'reader', id, idx: chs[v].idx }, true);
+                  }
                 }}
               />
               <button onClick={() => goChapter(1)} disabled={pos >= chs.length - 1}>
@@ -788,6 +794,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             current={idx}
             onOpen={(i) => {
               setSheet('');
+              if (i !== idx) void onChapterChange(tts.ttsState.value === 'playing');
               go({ name: 'reader', id, idx: i }, true);
             }}
           />

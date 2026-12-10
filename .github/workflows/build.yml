@@ -124,6 +124,7 @@ jobs:
           VITE_ADMOB_BANNER: ${{ secrets.ADMOB_BANNER }}
           VITE_ADMOB_APP_OPEN: ${{ secrets.ADMOB_APP_OPEN }}
           VITE_ADMOB_REWARDED: ${{ secrets.ADMOB_REWARDED }}
+          VITE_ADMOB_INTERSTITIAL: ${{ secrets.ADMOB_INTERSTITIAL }}
           VITE_APP_VERSION: ${{ env.VERSION_NAME }}
         run: npx vite build
 

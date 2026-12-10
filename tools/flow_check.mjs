@@ -243,6 +243,26 @@ async function main() {
       await ev(`${T}.back();return 1`);
     }, { soft: true });
 
+    await step('Quảng cáo xen kẽ (chuyển chương thứ 50)', async () => {
+      // đặt số đếm 49 rồi bấm "Chương sau": lần thứ 50 phải hiện quảng cáo xen kẽ (test)
+      await ev(`${T}.patchSettings({interChapters:49,lastInter:0,lastAppOpen:0,launches:5});${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
+      await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
+      await sleep(4000); // quảng cáo xen kẽ được tải sẵn sau banner
+      await ev(`document.querySelector('.reader-body')?.scrollTo?.(0,1e9);window.scrollTo(0,1e9);return 1`);
+      await sleep(800);
+      if (!(await clickText('/Chương sau/'))) return warn('không thấy nút Chương sau');
+      await sleep(8000);
+      const top = adb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter((l) => /topResumedActivity|mResumedActivity/.test(l)).join(' ');
+      const count = await ev(`return ${T}.settings().interChapters`).catch(() => null);
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+      await sleep(2000);
+      if (!alive()) adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+      await connect();
+      await ev(`${T}.go({name:'library'});return 1`).catch(() => 0);
+      if (/AdActivity/.test(top)) return 'quảng cáo đã hiện';
+      return count === 0 ? 'đã gọi hiện quảng cáo (máy ảo không có quảng cáo test)' : warn(`không hiện quảng cáo (số đếm ${count})`);
+    }, { soft: true });
+
     await step('Xuất EPUB', async () => {
       await ev(`${T}.patchSettings({stones:5000});${T}.go({name:'story',id:'${fileId}'});return 1`);
       await sleep(1500);
