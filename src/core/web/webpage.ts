@@ -37,6 +37,8 @@ export interface PageOpts {
   charset?: string;
   /** false: việc chạy nền (tải chương, biên tập, phân tích tên) -> không hiện trang xác minh, gặp thì báo lỗi */
   interactive?: boolean;
+  /** tên miền bên thứ ba được phép tải (mặc định WebView ẩn chặn hết tài nguyên ngoài trang, gồm quảng cáo) */
+  allow?: string[];
 }
 
 /** Trang đòi xác minh mà đang chạy nền (hoặc người dùng vừa bấm Đóng): tạm dừng việc nền với trang đó. */

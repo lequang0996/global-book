@@ -22,6 +22,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -65,6 +66,8 @@ public class WebPagePlugin extends Plugin {
 
     /** Tên miền chính của trang đang tải (vd. twkan.com); chỉ tải tài nguyên của trang này và của Cloudflare. */
     private volatile String siteDomain = "";
+    /** Tên miền bên thứ ba được phép tải thêm cho việc hiện tại (vd. CDN chứa jQuery mà bước xác minh của trang cần). */
+    private volatile String[] allowHosts = new String[0];
 
     /** Hai nhãn cuối của tên máy (m.twkan.com -> twkan.com). */
     private static String baseDomain(String host) {
@@ -136,9 +139,9 @@ public class WebPagePlugin extends Plugin {
                 return false;
             }
 
-            /** Bỏ khung (iframe), ảnh, video của bên thứ ba — chỗ quảng cáo hiện ra: trang nhẹ hơn và không dựng quảng cáo
-             *  động (trên BlueStacks từng làm crash driver đồ hoạ). Script/CSS/font/XHR của CDN vẫn tải (vd. jQuery của 69shuba
-             *  ở cdn.cdnshu.com cần cho bước xác minh Turnstile ở trang tìm kiếm). Trang chính và Cloudflare luôn tải. */
+            /** Bỏ mọi tài nguyên bên thứ ba (quảng cáo, thống kê…): trang nhẹ hơn, không chạy script quảng cáo và không dựng quảng cáo
+             *  động trong WebView ẩn (trên BlueStacks từng làm crash driver đồ hoạ). Trang chính, Cloudflare và các tên miền adapter
+             *  cho phép (allow, vd. CDN jQuery của 69shuba cần cho bước xác minh ở trang tìm kiếm) vẫn tải. */
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String host = request.getUrl().getHost();
@@ -146,11 +149,8 @@ public class WebPagePlugin extends Plugin {
                 if (request.isForMainFrame() || host == null || site.isEmpty()) return null;
                 String h = host.toLowerCase();
                 if (h.equals(site) || h.endsWith("." + site) || h.endsWith("cloudflare.com")) return null;
-                String accept = "";
-                for (java.util.Map.Entry<String, String> e : request.getRequestHeaders().entrySet())
-                    if ("accept".equalsIgnoreCase(e.getKey())) accept = String.valueOf(e.getValue()).toLowerCase();
-                boolean heavy = accept.contains("text/html") || accept.startsWith("image/") || accept.startsWith("video/") || accept.startsWith("audio/");
-                return heavy ? new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0])) : null;
+                for (String a : allowHosts) if (h.equals(a) || h.endsWith("." + a)) return null;
+                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
             }
         });
         park();
@@ -271,12 +271,38 @@ public class WebPagePlugin extends Plugin {
             this.interactive = call.getBoolean("interactive", true);
         }
 
+        /** Giới hạn cứng phía Java, không phụ thuộc vào callback của evaluateJavascript (callback không về thì hàng đợi kẹt mãi). */
+        long hardLimit() {
+            return interactive ? timeout + 15000 : quiet + SILENT_BG_MS + 10000;
+        }
+
+        void watchdog() {
+            if (finished) return;
+            if (shown) { // đang hiện cho người dùng xác minh: chờ tới hết thời gian chờ của việc hiện
+                if (System.currentTimeMillis() - startedAt < timeout + 15000) {
+                    main.postDelayed(this::watchdog, 5000);
+                    return;
+                }
+            }
+            android.util.Log.w("WebPage", "watchdog: no answer from page, giving up " + url);
+            try {
+                if (web != null) web.stopLoading();
+            } catch (Exception ignored) {
+            }
+            fail("TIMEOUT");
+        }
+
         void start() {
             try {
                 WebView w = webView();
                 siteDomain = baseDomain(android.net.Uri.parse(url).getHost());
                 if (dialog == null) parkingVisible(true);
                 startedAt = System.currentTimeMillis();
+                JSArray allow = call.getArray("allow");
+                java.util.List<String> hosts = new java.util.ArrayList<>();
+                if (allow != null) for (int i = 0; i < allow.length(); i++) hosts.add(allow.optString(i, "").toLowerCase());
+                allowHosts = hosts.toArray(new String[0]);
+                main.postDelayed(this::watchdog, hardLimit());
                 String method = call.getString("method", "GET");
                 JSObject form = call.getObject("form");
                 if ("POST".equalsIgnoreCase(method)) {
@@ -292,17 +318,25 @@ public class WebPagePlugin extends Plugin {
                     }
                     final byte[] post = body.toString().getBytes("ISO-8859-1");
                     // đánh dấu trang cũ trước khi điều hướng: poll chỉ nhận trang mới (tránh trả HTML của trang trước)
-                    w.evaluateJavascript(OLD_MARK, v -> {
-                        if (finished) return;
+                    final boolean[] went = {false};
+                    Runnable go = () -> {
+                        if (finished || went[0]) return;
+                        went[0] = true;
                         w.postUrl(url, post);
                         main.postDelayed(this::poll, 400);
-                    });
+                    };
+                    w.evaluateJavascript(OLD_MARK, v -> go.run());
+                    main.postDelayed(go, 2000);
                 } else {
-                    w.evaluateJavascript(OLD_MARK, v -> {
-                        if (finished) return;
+                    final boolean[] went = {false};
+                    Runnable go = () -> {
+                        if (finished || went[0]) return;
+                        went[0] = true;
                         w.loadUrl(url);
                         main.postDelayed(this::poll, 400);
-                    });
+                    };
+                    w.evaluateJavascript(OLD_MARK, v -> go.run());
+                    main.postDelayed(go, 2000);
                 }
             } catch (Exception e) {
                 fail("WebView: " + e.getMessage());
@@ -338,7 +372,12 @@ public class WebPagePlugin extends Plugin {
                         snapshot(false);
                         return;
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    // kết quả không đọc được: vẫn tôn trọng thời gian chờ, không lặp mãi
+                    if (!shown && System.currentTimeMillis() - startedAt > quiet) {
+                        snapshot(false);
+                        return;
+                    }
                 }
                 main.postDelayed(this::poll, 500);
             });

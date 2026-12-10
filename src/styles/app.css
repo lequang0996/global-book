@@ -3832,6 +3832,12 @@ input[type='range'] {
   /* đổ bóng làm driver NVIDIA của BlueStacks sập (nvoglv64.dll) khi cuộn/chuyển trang — đã thử: tắt đổ bóng thì hết */
   box-shadow: none !important;
 }
+/* bóng đổ dạng filter (drop-shadow cũng là làm mờ) — cùng loại với box-shadow từng làm driver của BlueStacks sập */
+:root[data-native] .tab.on .icon,
+:root[data-native] .pl-wave,
+:root[data-native] .sel-pop {
+  filter: none !important;
+}
 :root[data-native] .story-bg {
   -webkit-mask-image: none;
   mask-image: none;

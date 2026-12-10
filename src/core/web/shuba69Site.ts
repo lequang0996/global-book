@@ -76,6 +76,8 @@ export const shuba69Site: SiteAdapter = {
       form: { searchkey: q, searchtype: 'all' },
       charset: 'GBK',
       ready: `.newnav, ${READY_BOOK}`,
+      // trang tìm kiếm có bước xác minh Turnstile; xác minh xong trang gửi kết quả bằng jQuery tải từ CDN này
+      allow: ['cdnshu.com'],
     });
     // khớp đúng tên có thể chuyển thẳng tới trang truyện
     const id = BOOK_RE.exec(r.url)?.[1];
