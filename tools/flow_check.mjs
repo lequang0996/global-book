@@ -231,21 +231,33 @@ async function main() {
     }, { soft: true });
   }
 
+  // Nguồn online: duyệt; nguồn đầu tiên trả được danh sách thì thêm truyện vào thư viện và đọc chương 1.
+  // Trang đòi xác minh thì WebView hiện toàn màn hình: đóng bằng nút back (xác minh là việc của người dùng).
   let webId = null;
-  await step('Nguồn sto9: duyệt, thêm truyện, đọc chương 1', async () => {
-    const src = await ev(`const s=await ${T}.addSource('https://sto9.com/');return s.id`);
-    await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
-    const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
-    if (!n) return warn('trang sto9 không trả danh sách truyện');
-    await ev(`document.querySelectorAll('.book')[0].click();return 1`);
-    if (!(await waitFor(`return [...document.querySelectorAll('button')].some(b=>/Thêm vào thư viện|Đã có trong thư viện/.test(b.textContent)&&!b.disabled)`, 60000))) return warn('không mở được thông tin truyện');
-    await clickText('/Thêm vào thư viện/');
-    webId = await waitFor(`const s=${T}.stories().find(s=>s.kind!=='file');return s?s.id:null`, 90000, 2000);
-    if (!webId) return warn('không thêm được truyện vào thư viện');
-    await ev(`${T}.go({name:'reader',id:'${webId}',idx:0});return 1`);
-    if (!(await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>3`, 90000, 2000))) return warn('chương 1 không tải được');
-    await ev(`${T}.back();return 1`);
-  }, { soft: true });
+  for (const [name, url, cf] of [['sto9', 'https://sto9.com/', false], ['69shuba', 'https://www.69shuba.com/', true], ['twkan', 'https://twkan.com/', true]]) {
+    await step(`Nguồn ${name}${cf ? ' (WebView ẩn, Cloudflare)' : ''}`, async () => {
+      const src = await ev(`const s=await ${T}.addSource('${url}');return s.id`);
+      await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
+      const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
+      if (!n) {
+        if (cf) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+        await sleep(2000);
+        if (!(await connect())) fail('mất kết nối WebView');
+        await ev(`${T}.goTab({name:'library'});return 1`);
+        return warn('không có danh sách (trang chặn máy ảo hoặc Cloudflare đòi xác minh)');
+      }
+      if (webId) return `${n} truyện`;
+      await ev(`document.querySelectorAll('.book')[0].click();return 1`);
+      if (!(await waitFor(`return [...document.querySelectorAll('button')].some(b=>/Thêm vào thư viện/.test(b.textContent)&&!b.disabled)`, 60000))) return warn(`${n} truyện, nhưng không mở được thông tin truyện`);
+      await clickText('/Thêm vào thư viện/');
+      webId = await waitFor(`const s=${T}.stories().find(s=>s.kind!=='file');return s?s.id:null`, 90000, 2000);
+      if (!webId) return warn(`${n} truyện, nhưng không thêm được truyện vào thư viện`);
+      await ev(`${T}.go({name:'reader',id:'${webId}',idx:0});return 1`);
+      if (!(await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>3`, 90000, 2000))) return warn(`${n} truyện, đã thêm vào thư viện, nhưng chương 1 không tải được`);
+      await ev(`${T}.back();return 1`);
+      return `${n} truyện, đã thêm 1 truyện và đọc chương 1`;
+    }, { soft: true });
+  }
 
   if (webId) {
     await step('Tải 3 chương + chuyển nền giữa chừng', async () => {
@@ -259,20 +271,6 @@ async function main() {
       const done = await waitFor(`return !${T}.dlJobs()['${webId}']`, 90000, 2000);
       if (!done) return warn(`tải ${n} chương chưa xong sau 90 giây`);
       return `${n} chương`;
-    }, { soft: true });
-  }
-
-  for (const [name, url] of [['69shuba', 'https://www.69shuba.com/'], ['twkan', 'https://twkan.com/']]) {
-    await step(`Nguồn ${name} (WebView ẩn, Cloudflare)`, async () => {
-      const src = await ev(`const s=await ${T}.addSource('${url}');return s.id`);
-      await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
-      const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
-      // trang đòi xác minh thì WebView hiện toàn màn hình: đóng bằng nút back (người dùng mới tự xác minh)
-      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-      await sleep(2000);
-      if (!(await connect())) fail('mất kết nối WebView');
-      await ev(`${T}.goTab({name:'library'});return 1`);
-      return n ? `${n} truyện` : warn('không có danh sách (Cloudflare đòi xác minh hoặc trang chặn máy ảo)');
     }, { soft: true });
   }
 
