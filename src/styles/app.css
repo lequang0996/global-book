@@ -3067,14 +3067,19 @@ input[type='range'] {
   position: relative;
   flex: none;
 }
-.hd-menu-btn {
-  width: 40px;
+.lib-chip.hd-menu-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
   padding: 0;
   justify-content: center;
+  /* cùng kiểu icon nhà: nền xanh, gạch trắng */
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
 }
-.hd-menu-btn.on {
-  background: var(--accent-soft);
-  color: var(--accent);
+.lib-chip.hd-menu-btn.on {
+  filter: brightness(1.15);
 }
 .hd-drop {
   position: absolute;
