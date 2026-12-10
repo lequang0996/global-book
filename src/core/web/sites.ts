@@ -36,6 +36,9 @@ export interface SiteAdapter {
   /** tên hiện trên huy hiệu truyện */
   label: string;
   match(url: string): boolean;
+  /** khoảng chờ giữa hai chương khi tải cả truyện [min, max] ms, chọn ngẫu nhiên mỗi lần; mặc định 1 chương/giây.
+   *  Trang có Cloudflare đặt chậm hơn (tải dồn dập thì bị bắt xác minh). */
+  dlDelay?: [number, number];
   // duyệt
   tabs(): Promise<SiteTab[]>;
   genres(): Promise<SiteTab[]>;

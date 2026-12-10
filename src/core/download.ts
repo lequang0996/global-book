@@ -6,6 +6,7 @@ import { signal } from '@preact/signals';
 import { type Chapter, type Story } from './db';
 import { ensureSource } from './library';
 import { ChallengeError } from './web/webpage';
+import { siteFor } from './web/sites';
 
 export interface DlJob {
   total: number;
@@ -22,9 +23,19 @@ export const dlDone = signal<Record<string, Set<number>>>({});
 const cancelled = new Set<string>();
 const pending = new Map<string, Chapter[]>();
 const active = new Set<string>();
-const DELAY = 1000; // 1 chương / giây
+const DELAY = 1000; // 1 chương / giây (trang không có Cloudflare)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Khoảng chờ trước chương tiếp theo: theo trang nguồn (Cloudflare: ngẫu nhiên 3–5 s), mặc định 1 s. */
+export function chapterDelay(story: Story): number {
+  const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
+  return d ? Math.round(d[0] + Math.random() * (d[1] - d[0])) : DELAY;
+}
+/** Nhịp tải để hiện cho người dùng ("1" hoặc "3–5" giây). */
+export function chapterPace(story: Story): string {
+  const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
+  return d ? `${d[0] / 1000}–${d[1] / 1000}` : '1';
+}
 
 function setJob(id: string, j: DlJob | null) {
   const next = { ...dlJobs.value };
@@ -108,7 +119,7 @@ async function runInner(story: Story) {
     else failed.push(ch);
     const j = dlJobs.value[id];
     if (j) setJob(id, { ...j, done: j.done + 1 });
-    await sleep(DELAY);
+    await sleep(chapterDelay(story));
   }
   // thử lại một lượt các chương lỗi; vẫn lỗi thì bỏ qua
   let still = 0;
@@ -119,7 +130,7 @@ async function runInner(story: Story) {
     }
     if (await fetchOne(story, ch)) markDone(id, ch.idx);
     else still++;
-    await sleep(DELAY);
+    await sleep(chapterDelay(story));
   }
   const j = dlJobs.value[id];
   setJob(id, j ? { ...j, failed: still, running: false } : null);

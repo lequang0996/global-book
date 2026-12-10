@@ -57,6 +57,7 @@ export const shuba69Site: SiteAdapter = {
   id: '69shuba',
   label: '69shuba',
   match: (url) => HOST_RE.test(url),
+  dlDelay: [3000, 5000], // Cloudflare: 1 chương mỗi 3–5 giây (ngẫu nhiên), tải 1 chương/giây bị bắt xác minh sau ~20 chương
   async tabs() {
     return RANKS;
   },
@@ -75,7 +76,8 @@ export const shuba69Site: SiteAdapter = {
       method: 'POST',
       form: { searchkey: q, searchtype: 'all' },
       charset: 'GBK',
-      ready: `.newnav, ${READY_BOOK}`,
+      // .error-text: trang tìm kiếm không có kết quả (không có .newnav) — thiếu nó app chờ hết giờ rồi hiện WebView lên
+      ready: `.newnav, ${READY_BOOK}, .mybox .error-text`,
       // trang tìm kiếm có bước xác minh Turnstile; xác minh xong trang gửi kết quả bằng jQuery tải từ CDN này
       allow: ['cdnshu.com'],
     });

@@ -28,7 +28,7 @@ function heading(story: Story, ch: Chapter): string {
 /** Lấy bản biên tập có sẵn (máy -> Drive). Không gọi Gemini. */
 export async function findEdited(story: Story, ch: Chapter, log: Log = () => {}): Promise<string[] | null> {
   const local = await getText(story.id, ch.idx, 'edit');
-  if (local && local.length) return local;
+  if (local && local.length) return ch.number ? checkHeading(local, local[0], ch) : local; // bản cũ trên máy có thể còn dòng tiêu đề lặp
   if (!remote.available() || !driveNo(ch) || !syncsDrive(story)) return null;
   try {
     const r = await remote.getChapter(folderOf(story), storyKey(story), driveNo(ch), sourceOf(story));
@@ -45,7 +45,9 @@ export async function findEdited(story: Story, ch: Chapter, log: Log = () => {})
         }
       }
       log(`☁ ${r.name}`);
-      const lines = r.text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+      // bản trên Drive làm từ trước có thể còn dòng tiêu đề lặp: kiểm tiêu đề như bản vừa biên tập
+      const raw = r.text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+      const lines = raw.length ? checkHeading(raw, raw[0], ch) : raw;
       await saveEdited(story, ch, lines, false);
       return lines;
     }
@@ -205,8 +207,10 @@ export function checkHeading(edited: string[], convertHead: string, ch: Chapter)
   else if (String(h.num) === String(chapterNumberInt(ch.number) ?? ch.number)) out[0] = normalizeHeading(out[0]);
   else out[0] = convertHead; // sai số chương
   // nguồn lặp lại tiêu đề ở đầu nội dung ("Chương 539" rồi "Chương thứ 539"): bỏ dòng lặp
+  // (so tên không phân biệt hoa thường: fixCase có thể viết thường dòng lặp "Chương 1: đứa trẻ…")
   const h2 = out.length > 1 ? parseHeading(out[1]) : null;
-  if (h2 && String(h2.num) === String(parseHeading(out[0])?.num) && (!h2.title || out[0].endsWith(h2.title))) out.splice(1, 1);
+  if (h2 && String(h2.num) === String(parseHeading(out[0])?.num) && (!h2.title || out[0].toLowerCase().endsWith(h2.title.toLowerCase())))
+    out.splice(1, 1);
   return out;
 }
 

@@ -14,7 +14,7 @@ import { formatHeading } from '../core/text';
 import { readingLang, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
-import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters } from '../core/download';
+import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace } from '../core/download';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -65,7 +65,7 @@ export function StoryPage({ id }: { id: string }) {
     if (story.kind === 'web') {
       const missing = chs.filter((c) => !isDownloaded(c));
       if (missing.length) {
-        if (await confirmBox(t('nerAllNote', { n: missing.length }), { okText: t('dlAll') })) downloadChapters(story, missing);
+        if (await confirmBox(t('nerAllNote', { n: missing.length, s: chapterPace(story) }), { okText: t('dlAll') })) downloadChapters(story, missing);
       }
     }
     setSheet('ner');

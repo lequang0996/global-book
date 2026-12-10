@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
 import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select } from './kit';
@@ -104,6 +105,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const c: Content = {};
     try {
       c.edit = await getText(story.id, ch.idx, 'edit');
+      if (c.edit?.length && ch.number) c.edit = checkHeading(c.edit, c.edit[0], ch); // bản cũ có thể còn dòng tiêu đề lặp
       c.tr = await getText(story.id, ch.idx, 'tr:en');
       const want: Tab = readingLang() === 'en' ? 'tr' : c.edit ? 'edit' : 'convert';
       const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';

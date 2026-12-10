@@ -46,7 +46,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; mỗi chương có bản trên
   Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện: báo chỉ chạy trên chương đã tải, bắt đầu tải
-  toàn bộ truyện (1 chương/giây) rồi phân tích các chương đã có.
+  toàn bộ truyện (1 chương/giây; trang có Cloudflare 3–5 giây ngẫu nhiên) rồi phân tích các chương đã có.
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`), không hiện thông báo.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
@@ -59,7 +59,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
   gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
-- Tải chương (`src/core/download.ts`): miễn phí với mọi gói, 1 chương/giây, chương lỗi thử lại một lượt rồi bỏ qua. Không có thẻ "Tải tất cả" hay nút tải
+- Tải chương (`src/core/download.ts`): miễn phí với mọi gói, 1 chương/giây (trang có Cloudflare: ngẫu nhiên 3–5 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có thẻ "Tải tất cả" hay nút tải
   từng chương trong mục lục; chương đọc (hoặc biên tập) được lưu luôn trên máy (`ensureSource` mặc định `save=true`), tải cả truyện qua nút Phân tích tên.
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).

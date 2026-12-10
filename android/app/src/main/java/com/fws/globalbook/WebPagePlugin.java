@@ -53,7 +53,8 @@ public class WebPagePlugin extends Plugin {
         "var cf=gate||" +
         "!!document.querySelector('#challenge-form,#challenge-running,#cf-challenge-running,.cf-turnstile,#cfts," +
         "iframe[src*=\"challenges.cloudflare.com\"],input[name=\"cf-turnstile-response\"]');" +
-        "var done=document.readyState!=='loading'&&!gate&&(R?!!document.querySelector(R):!cf);" +
+        // trang còn khung xác minh (Turnstile) thì chưa xong, kể cả khi có phần tử khớp ready
+        "var done=document.readyState!=='loading'&&!cf&&(R?!!document.querySelector(R):true);" +
         "return JSON.stringify({cf:cf,done:done,url:location.href,html:done?document.documentElement.outerHTML:''});})(%s)";
 
     /** Gắn lên tài liệu đang hiện trước khi nạp trang mới; tài liệu mới có window mới nên không còn dấu này. */
@@ -173,6 +174,9 @@ public class WebPagePlugin extends Plugin {
             root.addView(parking, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         web.setAlpha(0.01f);
+        // WebView ẩn gần như vô hình: vẽ bằng phần mềm, không đụng GPU (trình giả lập BlueStacks sập trong driver đồ hoạ khi
+        // WebView ẩn vẽ lúc cửa sổ app đổi trạng thái — xuống nền, về màn hình chính). Hiện lên để xác minh thì dùng lại GPU.
+        web.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         web.setFocusable(false);
         web.setFocusableInTouchMode(false);
         parking.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -180,9 +184,28 @@ public class WebPagePlugin extends Plugin {
         parking.setFocusable(false);
     }
 
-    /** Bật vẽ cho WebView ngầm khi có việc đang chạy; tắt khi rảnh. */
+    /** Bật vẽ cho WebView ngầm khi có việc đang chạy (và app đang hiện); tắt khi rảnh. */
     private void parkingVisible(boolean on) {
-        if (parking != null) parking.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        if (parking != null) parking.setVisibility(on && !paused ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    /** App xuống nền: WebView ẩn ngừng vẽ (trang vẫn tải, JS vẫn chạy) để không vẽ lên cửa sổ đang bị huỷ. */
+    private volatile boolean paused = false;
+
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        paused = true;
+        main.post(() -> {
+            if (parking != null) parking.setVisibility(View.INVISIBLE);
+        });
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        paused = false;
+        main.post(() -> parkingVisible(current != null));
     }
 
     private void detach() {
@@ -195,6 +218,7 @@ public class WebPagePlugin extends Plugin {
         web.getSettings().setLoadsImagesAutomatically(true);
         web.getSettings().setBlockNetworkImage(false);
         web.setAlpha(1f);
+        web.setLayerType(View.LAYER_TYPE_NONE, null);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
 

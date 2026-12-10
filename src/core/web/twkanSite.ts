@@ -73,6 +73,7 @@ export const twkanSite: SiteAdapter = {
   id: 'twkan',
   label: 'twkan',
   match: (url) => HOST_RE.test(url),
+  dlDelay: [3000, 5000], // Cloudflare: 1 chương mỗi 3–5 giây (ngẫu nhiên), tải 1 chương/giây bị bắt xác minh sau ~20 chương
   async tabs() {
     return RANKS;
   },
