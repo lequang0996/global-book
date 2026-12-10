@@ -201,6 +201,41 @@ public class WebPagePlugin extends Plugin {
         });
     }
 
+    /**
+     * Activity bị huỷ (bấm Back thoát app): huỷ hẳn WebView ẩn. Nếu để nó còn bám vào cửa sổ đã huỷ, trình giả lập BlueStacks
+     * sập trong driver đồ hoạ ngay khi thoát app. Các việc đang chờ trả lỗi; lần mở sau tạo WebView mới.
+     */
+    @Override
+    protected void handleOnDestroy() {
+        paused = true;
+        Job cur = current;
+        current = null;
+        java.util.List<Job> left = new java.util.ArrayList<>(queue);
+        queue.clear();
+        if (cur != null) cur.fail("DESTROYED");
+        for (Job j : left) j.fail("DESTROYED");
+        try {
+            if (dialog != null) {
+                dialog.setOnCancelListener(null);
+                if (dialog.isShowing()) dialog.dismiss();
+            }
+        } catch (Exception ignored) {
+        }
+        dialog = null;
+        if (web != null) {
+            try {
+                web.stopLoading();
+                detach();
+                web.destroy();
+            } catch (Exception ignored) {
+            }
+            web = null;
+        }
+        if (parking != null && parking.getParent() instanceof ViewGroup) ((ViewGroup) parking.getParent()).removeView(parking);
+        parking = null;
+        super.handleOnDestroy();
+    }
+
     @Override
     protected void handleOnResume() {
         super.handleOnResume();
