@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       GB_PROXY_URL: ${{ secrets.GB_PROXY_URL }}
       GB_PROXY_TOKEN: ${{ secrets.GB_PROXY_TOKEN }}
@@ -112,6 +112,8 @@ jobs:
             -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true
           mkdir -p ../out/apk
           cp app/build/outputs/apk/release/*.apk ../out/apk/globalbook-$VERSION_NAME-test-ads.apk
+          mkdir -p ../out/mapping
+          cp app/build/outputs/mapping/release/mapping.txt ../out/mapping/mapping-apk.txt
           echo "Chứng chỉ ký APK:"
           keytool -printcert -jarfile ../out/apk/*.apk | grep -E "Owner|SHA256" || true
 
@@ -137,6 +139,11 @@ jobs:
             -PadmobAppId="$ADMOB_APP_ID"
           mkdir -p ../out/aab
           cp app/build/outputs/bundle/release/*.aab ../out/aab/globalbook-$VERSION_NAME.aab
+          cp app/build/outputs/mapping/release/mapping.txt ../out/mapping/mapping-aab.txt
+
+      # R8 giữ đủ plugin/lớp của app, APK mang ID quảng cáo TEST còn AAB mang ID thật, thư viện native căn 16 KB
+      - name: crash_check static (R8, plugins, test vs real ad ids)
+        run: python3 tools/crash_check.py static
 
       - uses: actions/upload-artifact@v5
         with:
@@ -149,6 +156,35 @@ jobs:
           name: globalbook-release-apk
           path: out/apk/*.apk
           if-no-files-found: error
+
+      # crash_check trên máy ảo Android thật: APK release R8, mở lạnh x3, chuyển nền/trở lại x3, monkey 400 thao tác;
+      # crash/ANR của app làm build thất bại, stack trace (đã retrace) in trong tóm tắt của lần chạy.
+      # Chạy sau khi tải artifact lên, nên máy ảo lỗi cũng không làm mất APK/AAB. Phân vùng máy ảo cần ~7 GB.
+      - name: Free disk space for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          rm -rf android/build android/app/build/intermediates ~/.gradle/caches/transforms-* || true
+          df -h /
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: crash_check device (release APK on an emulator)
+        timeout-minutes: 30
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          emulator-boot-timeout: 900
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/crash_check.py device --apk out/apk/globalbook-${{ env.VERSION_NAME }}-test-ads.apk
 
       - name: Clean up
         if: always()

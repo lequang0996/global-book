@@ -11,6 +11,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - `npm run icons`: tạo icon launcher, splash, `store/icon-512.png`, feature graphic (sharp)
 - `npm run screenshots`: chụp ảnh store (cần dev server đang chạy + Chrome; dùng playwright-core)
 - Không có Android SDK trên máy dev: APK/AAB chỉ build trên GitHub Actions (`.github/workflows/build.yml`)
+- `python tools/crash_check.py static|device|retrace`: CI chạy sau khi build (kiểm tra R8/plugin/ID quảng cáo test-thật, rồi mở APK trên máy ảo Android: mở lạnh, chuyển nền, monkey; crash/ANR làm build thất bại, stack trace trong tóm tắt của lần chạy)
 
 ## Quy tắc bắt buộc
 - **Không bao giờ** ghi link/ID thư mục Google Drive của chủ ứng dụng vào repo hay vào app. Chúng chỉ ở Script Properties
