@@ -2959,8 +2959,20 @@ input[type='range'] {
   font-family: var(--font-display);
   font-size: 22px;
 }
+/* icon ngôi nhà tự vẽ thay logo ở đầu Thư viện */
+.lib-home {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: #fff;
+}
 @media (min-width: 900px) {
-  .lib-head .logo {
+  .lib-head .logo,
+  .lib-head .lib-home {
     display: none;
   }
 }

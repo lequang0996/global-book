@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
-import { Icon, Logo } from './icons';
+import { Icon } from './icons';
 import { Cover, go, Sheet, toast, pickFile } from './kit';
 import { stories, importText, importEpub, importUrl } from '../core/library';
 import { settings } from '../core/settings';
@@ -43,7 +43,9 @@ export function Library() {
     <div class="page bg-lib">
       <div class="page-inner">
         <header class="ph lib-head">
-          <Logo size={42} />
+          <span class="lib-home" aria-hidden="true">
+            <Icon name="home" size={24} stroke={2} />
+          </span>
           <div class="ph-t">
             <small>{greeting()}</small>
             <h1>{t('appName')}</h1>

@@ -19,6 +19,13 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  home: (
+    <>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9v10a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9" />
+      <path d="M9.8 20.5v-5.3a1 1 0 0 1 1-1h2.4a1 1 0 0 1 1 1v5.3" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
