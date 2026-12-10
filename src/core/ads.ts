@@ -102,10 +102,10 @@ async function loadAppOpen() {
 
 function appOpenDue(): boolean {
   const now = Date.now();
-  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 4 * 3600_000;
+  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 3600_000;
 }
 
-/** Hiện quảng cáo mở app: tối đa 1 lần / 4 giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
+/** Hiện quảng cáo mở app: tối đa 1 lần / giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
 export async function showAppOpen(): Promise<boolean> {
   if (!adsReady.value || isPremium() || !appOpenDue()) return false;
   if (!appOpenLoaded) {
