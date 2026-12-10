@@ -3863,6 +3863,11 @@ input[type='range'] {
 :root[data-native] *::after {
   text-shadow: none !important;
 }
+/* nền doodle + gradient: trên web kéo rộng 20vmax mỗi phía (không lộ mép khi cuộn/xoay); trên app một lớp cố định lớn
+   gấp đôi màn hình bắt luồng GPU của WebView cấp phát và vẽ một texture khổng lồ lúc mở app (ANR trên máy ảo CI) */
+:root[data-native] body::before {
+  inset: 0;
+}
 :root[data-native] .story-bg {
   -webkit-mask-image: none;
   mask-image: none;

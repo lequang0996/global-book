@@ -159,8 +159,17 @@ async function main() {
       await sleep(1500);
       for (let k = 0; k < 6 && (await clickText('/^Bỏ qua$/')); k++) await sleep(800);
     }
-    const lang = await ev(`return ${T}.settings().uiLang`);
-    if (lang !== 'vi') fail(`uiLang = ${lang}`);
+    let note;
+    if ((await ev(`return ${T}.settings().uiLang`)) !== 'vi') {
+      // các lần mở lạnh trước đó đã lưu ngôn ngữ đoán theo máy, popup không hiện lại: chọn tiếng Việt như trong Cài đặt
+      await ev(`${T}.patchSettings({uiLang:'vi'});return 1`);
+      note = 'popup đã qua ở lần mở trước, đặt tiếng Việt';
+    }
+    await sleep(800);
+    for (let k = 0; k < 6 && (await clickText('/^Bỏ qua$/')); k++) await sleep(800);
+    if ((await ev(`return ${T}.settings().uiLang`)) !== 'vi') fail('không đặt được tiếng Việt');
+    if (!(await waitFor(`return /Thư viện/.test(document.body.innerText)`, 5000))) fail('giao diện không chuyển sang tiếng Việt');
+    return note;
   });
 
   await step('Các tab chính', async () => {
