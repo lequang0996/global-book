@@ -186,6 +186,7 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   flag: <path d="M5 21V4m0 0h11l-2 4 2 4H5" />,
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   more: (
     <>
       <circle cx="5" cy="12" r="1.3" fill="currentColor" />

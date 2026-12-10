@@ -55,11 +55,9 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
 
   const tabs = [
     { name: 'library' as const, icon: 'library' as const, label: t('navLibrary') },
-    { name: 'premium' as const, icon: 'crown' as const, label: t('navPremium') },
-    { name: 'stones' as const, icon: 'gem' as const, label: t('navStones') },
     { name: 'settings' as const, icon: 'settings' as const, label: t('navSettings') },
   ];
-  const activeTab = r.name === 'story' ? 'library' : r.name === 'resources' || r.name === 'guide' ? 'settings' : r.name;
+  const activeTab = r.name === 'story' || r.name === 'stones' || r.name === 'premium' ? 'library' : r.name === 'resources' || r.name === 'guide' ? 'settings' : r.name;
 
   return (
     <div class="shell">
@@ -90,7 +88,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
       <main class="main">{page}</main>
       {!isReader && (
         <nav class="tabbar" aria-label="Main">
-          {tabs.slice(0, 2).map((tb) => (
+          {tabs.slice(0, 1).map((tb) => (
             <button key={tb.name} class={`tab ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>
               <Icon name={tb.icon} />
               {tb.label}
@@ -99,7 +97,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
           <button class="tab-add" onClick={() => goTab({ name: 'online' })} aria-label={t('navOnline')}>
             <Icon name="compass" size={26} stroke={2} />
           </button>
-          {tabs.slice(2).map((tb) => (
+          {tabs.slice(1).map((tb) => (
             <button key={tb.name} class={`tab ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>
               <Icon name={tb.icon} />
               {tb.label}

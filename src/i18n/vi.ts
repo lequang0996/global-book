@@ -6,6 +6,7 @@ export const vi = {
   chooseLanguageSub: 'Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.',
   langVi: 'Tiếng Việt',
   langEn: 'English',
+  menu: 'Menu',
   continue: 'Tiếp tục',
   // điều hướng
   navLibrary: 'Thư viện',

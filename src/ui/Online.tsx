@@ -8,7 +8,7 @@ import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import { Icon } from './icons';
 import { Cover, PageHeader, Sheet, back, confirmBox, go, route, toast } from './kit';
-import { storyTitle } from './Library';
+import { HomeHeader, storyTitle } from './Library';
 import { isNative } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
@@ -86,7 +86,7 @@ function SourcesPage() {
   return (
     <div class="page">
       <div class="page-inner">
-        <PageHeader title={t('navOnline')} />
+        <HomeHeader />
         {!isNative && <div class="small faint" style={{ margin: '-6px 0 12px' }}>{t('webOnlyNotice')}</div>}
         <div class="section-title">
           <span>{t('onlineSources')}</span>

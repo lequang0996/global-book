@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import { Icon } from './icons';
@@ -8,6 +8,7 @@ import { settings } from '../core/settings';
 import { resStatus, dictReady } from '../core/resources';
 import { webBookKey } from '../core/web/sites';
 import { isNative } from '../core/platform';
+import { PLAY_LISTING_URL, DEVELOPER_URL } from '../core/env';
 import type { Story } from '../core/db';
 
 export const addOpen = signal(false);
@@ -15,6 +16,62 @@ export const addOpen = signal(false);
 function greeting() {
   const h = new Date().getHours();
   return h < 11 ? t('greetingMorning') : h < 18 ? t('greetingAfternoon') : t('greetingEvening');
+}
+
+/** Thanh trên cùng dùng chung của Thư viện và Đọc online: icon nhà, lời chào, tên app, nút menu (Kim cương, Premium). */
+export function HomeHeader() {
+  const [open, setOpen] = useState(false);
+  const s = settings.value;
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const t0 = setTimeout(() => document.addEventListener('click', close), 0);
+    return () => (clearTimeout(t0), document.removeEventListener('click', close));
+  }, [open]);
+  const pick = (name: 'stones' | 'premium') => (setOpen(false), go({ name }));
+  return (
+    <header class="ph lib-head">
+      <span class="lib-home" aria-hidden="true">
+        <Icon name="home" size={24} stroke={2} />
+      </span>
+      <div class="ph-t">
+        <small>{greeting()}</small>
+        <h1>{t('appName')}</h1>
+      </div>
+      <div class="hd-menu">
+        <button class={`lib-chip hd-menu-btn ${open ? 'on' : ''}`} onClick={() => setOpen(!open)} aria-label={t('menu')} aria-expanded={open}>
+          <Icon name="menu" size={20} />
+        </button>
+        {open && (
+          <div class="hd-drop" role="menu" onClick={(e) => e.stopPropagation()}>
+            <button role="menuitem" onClick={() => pick('stones')}>
+              <span class="hd-ic gold"><Icon name="gem" size={18} /></span>
+              <span class="grow">{t('navStones')}</span>
+              <b class="hd-val">{s.stones}</b>
+            </button>
+            <button role="menuitem" onClick={() => pick('premium')}>
+              <span class="hd-ic"><Icon name="crown" size={18} /></span>
+              <span class="grow">{t('navPremium')}</span>
+              {s.tier !== 'free' && <b class="hd-val">{s.tier === 'pro' ? 'Pro' : 'Plus'}</b>}
+            </button>
+            <i class="hd-sep" />
+            <button role="menuitem" onClick={() => (setOpen(false), go({ name: 'guide' }))}>
+              <span class="hd-ic"><Icon name="help" size={18} /></span>
+              <span class="grow">{t('navGuide')}</span>
+            </button>
+            <button role="menuitem" onClick={() => (setOpen(false), window.open(PLAY_LISTING_URL, '_system'))}>
+              <span class="hd-ic gold"><Icon name="star" size={18} /></span>
+              <span class="grow">{t('rateApp')}</span>
+            </button>
+            <button role="menuitem" onClick={() => (setOpen(false), window.open(DEVELOPER_URL, '_system'))}>
+              <span class="hd-ic"><Icon name="grid" size={18} /></span>
+              <span class="grow">{t('moreApps')}<small class="hd-sub">FWs Studio</small></span>
+            </button>
+          </div>
+        )}
+      </div>
+    </header>
+  );
 }
 
 export const storyTitle = (s: Story) => (s.lang === 'zh' ? s.viName || s.name : s.name);
@@ -38,26 +95,10 @@ export function Library() {
   const [q, setQ] = useState('');
   const last = list[0];
   const filtered = q.trim() ? list.filter((s) => (s.name + ' ' + s.viName).toLowerCase().includes(q.trim().toLowerCase())) : list;
-  const s = settings.value;
   return (
     <div class="page bg-lib">
       <div class="page-inner">
-        <header class="ph lib-head">
-          <span class="lib-home" aria-hidden="true">
-            <Icon name="home" size={24} stroke={2} />
-          </span>
-          <div class="ph-t">
-            <small>{greeting()}</small>
-            <h1>{t('appName')}</h1>
-          </div>
-          <button class="lib-chip gold" onClick={() => go({ name: 'stones' })} aria-label={t('stonesTitle')}>
-            <Icon name="gem" size={15} /> {s.stones}
-          </button>
-          <button class={`lib-chip ${s.tier !== 'free' ? 'pro' : ''}`} onClick={() => go({ name: 'premium' })} aria-label={t('navPremium')}>
-            <Icon name="crown" size={15} />
-            {s.tier === 'free' ? '' : s.tier === 'pro' ? 'Pro' : 'Plus'}
-          </button>
-        </header>
+        <HomeHeader />
         {list.length > 0 && (
           <label class="lib-search">
             <Icon name="search" size={18} />

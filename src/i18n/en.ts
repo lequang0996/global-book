@@ -7,6 +7,7 @@ export const en: Record<keyof typeof vi, string> = {
   chooseLanguageSub: 'You can change it any time in Settings.',
   langVi: 'Tiếng Việt',
   langEn: 'English',
+  menu: 'Menu',
   continue: 'Continue',
   navLibrary: 'Library',
   navAdd: 'Add book',
