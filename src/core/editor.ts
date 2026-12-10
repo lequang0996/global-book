@@ -14,7 +14,7 @@ import { getText, putText, putChapters, listNames, type Chapter, type Story } fr
 import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
-import { TRANSLATE_MODELS, generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
+import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote, storyFolder, storyKey } from './remote';
 import { sourceSig, sigSimilarity, SAME_CHAPTER } from './srcsig';
 import { siteFor } from './web/sites';
@@ -280,6 +280,7 @@ export async function translateChapter(
   log(`Gemini → ${info.name}`);
   const out = await processLines(translatePrompt(info, glossary), vi, {
     models: TRANSLATE_MODELS,
+    check: lang === 'vi' ? undefined : untranslated,
     cancel,
     log,
     onProgress: (d, t) => onProgress?.(0.5 + 0.5 * (d / t)),

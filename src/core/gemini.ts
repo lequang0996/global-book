@@ -299,7 +299,14 @@ export function splitEvenByWords(ids: number[], lines: string[], max: number): n
 export async function processLines(
   system: string,
   lines: string[],
-  opts: { cancel?: CancelToken; log?: (m: string) => void; onProgress?: (done: number, total: number) => void; models?: string[] } = {},
+  opts: {
+    cancel?: CancelToken;
+    log?: (m: string) => void;
+    onProgress?: (done: number, total: number) => void;
+    models?: string[];
+    /** kiểm tra thêm đầu ra (vd. bản dịch còn tiếng Việt) -> chuỗi lỗi để thử lại */
+    check?: (src: string[], got: string[]) => string | null;
+  } = {},
 ): Promise<string[]> {
   const result = [...lines];
   const idx = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
@@ -318,7 +325,8 @@ export async function processLines(
       retry,
       validate: (o) => {
         const got = splitOut(o);
-        return got.length === src.length ? null : `Line mismatch (${got.length}/${src.length})`;
+        if (got.length !== src.length) return `Line mismatch (${got.length}/${src.length})`;
+        return opts.check?.(src, got) ?? null;
       },
     });
     splitOut(out).forEach((t, j) => (result[ids[j]] = t));
@@ -353,6 +361,15 @@ Trả về JSON đúng dạng: {"lines": ["câu đã sửa 1", ...], "terms": [{
 - "lines" có đúng số phần tử và thứ tự như đầu vào.
 - "terms" liệt kê từng cụm chữ Hán đã dịch (không liệt kê tiếng Anh).
 Chỉ trả về JSON.`;
+
+const VI_ONLY = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+/** Bản dịch sang ngôn ngữ khác mà còn nhiều dòng tiếng Việt (model trả lại nguyên văn) -> lỗi để thử lại. */
+export function untranslated(src: string[], got: string[]): string | null {
+  const lines = got.map((g, i) => [g.trim(), (src[i] || '').trim()] as const).filter(([, s]) => s.length > 1);
+  if (!lines.length) return null;
+  const bad = lines.filter(([g, s]) => g === s || VI_ONLY.test(g)).length;
+  return bad / lines.length > 0.2 ? `Untranslated output (${bad}/${lines.length} lines still Vietnamese)` : null;
+}
 
 export function translatePrompt(lang: { name: string; native: string; pinyin: boolean }, glossary: string): string {
   const names = lang.pinyin
