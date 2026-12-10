@@ -10,9 +10,9 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
-import { autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
+import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
 import { settings, patchSettings, readingLang, translating, trKind, isPremium } from '../core/settings';
-import { langInfo } from '../core/langs';
+import { langInfo, READ_LANGS } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
 import { dictReady, lacReady, resStatus } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
@@ -60,7 +60,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [err, setErr] = useState('');
   const [needVerify, setNeedVerify] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk' | 'lang'>('');
   const [find, setFind] = useState<string | null>(null);
   const [findAt, setFindAt] = useState(0);
   const [findN, setFindN] = useState(0);
@@ -442,6 +442,18 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const ttsState = tts.ttsState.value;
   const ttsOnHere = ttsState !== 'stopped' && seg?.key?.startsWith(`${id}|${idx}|`);
   const pos = chs.findIndex((c) => c.idx === idx);
+  /** Đổi ngôn ngữ đọc ngay trong trình đọc (cùng cài đặt với Cài đặt → Ngôn ngữ đọc). */
+  const chooseLang = (code: string) => {
+    setSheet('');
+    if (code === readingLang()) return;
+    tts.stop();
+    if (story) dropStory(story.id); // bỏ các chương đang chờ dịch sang ngôn ngữ cũ
+    patchSettings({ readLang: code });
+    const v: Tab = code === 'vi' ? 'edit' : 'tr';
+    if (gateTab(v) !== v) gateGo(v);
+    setTab(v);
+    void loadChapter();
+  };
   const openCfg = (p: CfgPane) => (setCfgPane(p), setSheet('config'));
   /** Bắt đầu nghe: tiếp tục từ câu đã tắt lần trước ở chương này, nếu không thì từ dòng đang thấy. */
   const listenHere = () => {
@@ -599,6 +611,13 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                       {x.v === tab && <Icon name="check" size={16} stroke={2.4} />}
                     </button>
                   ))}
+                  <i class="rd-menu-sep" />
+                  <button class="rd-menu-lang" onClick={() => (setTabMenu(false), setSheet('lang'))}>
+                    <span>
+                      <Icon name="globe" size={16} /> {t('readLang')}
+                    </span>
+                    <small>{langInfo(readingLang()).native}</small>
+                  </button>
                 </div>
               )}
             </div>
@@ -783,6 +802,21 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                   <Icon name="trash" size={18} />
                 </button>
               </div>
+            ))}
+          </div>
+        </Sheet>
+      )}
+      {sheet === 'lang' && (
+        <Sheet title={t('readLang')} onClose={() => setSheet('')}>
+          <p class="tiny faint" style={{ margin: '0 0 8px' }}>
+            {t('readLangHint')}
+          </p>
+          <div class="lang-list">
+            {READ_LANGS.map((l) => (
+              <button key={l.code} class={l.code === readingLang() ? 'on' : ''} onClick={() => chooseLang(l.code)}>
+                <span>{l.native}</span>
+                {l.code === readingLang() && <Icon name="check" size={16} stroke={2.4} />}
+              </button>
             ))}
           </div>
         </Sheet>

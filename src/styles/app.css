@@ -1360,6 +1360,41 @@ input[type='range'] {
 .rd-menu button:hover {
   background: var(--surface-2);
 }
+.rd-menu-sep {
+  display: block;
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--line);
+}
+.rd-menu button.rd-menu-lang span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rd-menu button.rd-menu-lang small {
+  color: var(--accent);
+  font-weight: 700;
+  margin-left: 12px;
+}
+.lang-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lang-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  text-align: left;
+}
+.lang-list button.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
 .rd-menu button.on {
   color: var(--accent);
   font-weight: 600;
