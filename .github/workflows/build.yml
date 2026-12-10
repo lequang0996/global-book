@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       GB_PROXY_URL: ${{ secrets.GB_PROXY_URL }}
       GB_PROXY_TOKEN: ${{ secrets.GB_PROXY_TOKEN }}
@@ -157,7 +157,8 @@ jobs:
           path: out/apk/*.apk
           if-no-files-found: error
 
-      # crash_check trên máy ảo Android thật: APK release R8, mở lạnh x3, chuyển nền/trở lại x3, monkey 400 thao tác;
+      # crash_check trên máy ảo Android thật: APK release R8, mở lạnh x3, chuyển nền/trở lại x3, các luồng chính
+      # (tools/flow_check.mjs: đọc, nghe, xuất EPUB, nguồn online, tải chương, quảng cáo), monkey 400 thao tác;
       # crash/ANR của app làm build thất bại, stack trace (đã retrace) in trong tóm tắt của lần chạy.
       # Chạy sau khi tải artifact lên, nên máy ảo lỗi cũng không làm mất APK/AAB. Phân vùng máy ảo cần ~7 GB.
       - name: Free disk space for the emulator
@@ -171,7 +172,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: crash_check device (release APK on an emulator)
-        timeout-minutes: 30
+        timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

@@ -1,0 +1,34 @@
+/** Móc kiểm tra tự động (chỉ bản APK quảng cáo test): tools/flow_check.mjs gọi qua window.__gbTest để chuẩn bị dữ liệu và điều hướng. */
+import { go, goTab, back, stack } from './ui/kit';
+import { settings, patchSettings } from './core/settings';
+import { stories, refreshStories, importText, importUrl } from './core/library';
+import { addSource, webSources } from './core/web/sources';
+import { listChapters } from './core/db';
+import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/download';
+import { resStatus } from './core/resources';
+
+export function installTestHook() {
+  (window as any).__gbTest = {
+    go, goTab, back,
+    route: () => stack.value[stack.value.length - 1],
+    settings: () => settings.value,
+    patchSettings,
+    stories: () => stories.value,
+    refreshStories,
+    importText: (name: string, text: string) => importText(name, new TextEncoder().encode(text).buffer as ArrayBuffer),
+    importUrl,
+    addSource,
+    sources: () => webSources.value,
+    chapters: listChapters,
+    download: async (id: string, n: number) => {
+      const st = stories.value.find((s) => s.id === id);
+      if (!st) throw new Error('no story');
+      const chs = (await listChapters(id)).filter((c) => !isDownloaded(c)).slice(0, n);
+      downloadChapters(st, chs);
+      return chs.length;
+    },
+    cancelDownload,
+    dlJobs: () => dlJobs.value,
+    res: () => resStatus.value,
+  };
+}

@@ -11,7 +11,8 @@ static : APK (quảng cáo test) và AAB (quảng cáo thật) có đủ; R8 th�
          (Capacitor tìm plugin theo tên: bị đổi tên/xoá = "plugin not implemented" lúc chạy); giao diện web
          (assets/public/index.html) được đóng gói; APK mang ID AdMob TEST còn AAB thì KHÔNG (manifest + mã web);
          thư viện native căn 16 KB (yêu cầu của Play).
-device : cần `adb` và một máy/máy ảo. Cài APK, mở lạnh 3 lần, chuyển nền/trở lại 3 lần, monkey bấm ngẫu nhiên,
+device : cần `adb` và một máy/máy ảo. Cài APK, mở lạnh 3 lần, chuyển nền/trở lại 3 lần, chạy các luồng chính
+         (tools/flow_check.mjs, cần node; bỏ qua bằng --no-flow), monkey bấm ngẫu nhiên,
          rồi quét logcat tìm FATAL EXCEPTION / ANR / crash native của app. Crash được retrace bằng mapping.txt.
          Mọi thứ ghi vào android/app/build/crash_check/. Mã thoát 1 = có vấn đề.
 retrace: R8 retrace (cmdline-tools của Android SDK) với mapping.txt của bản release.
@@ -315,6 +316,32 @@ def cmd_device(args: argparse.Namespace) -> int:
         elif alive():
             ok("chuyển nền/trở lại x3")
 
+    # 2b) các luồng chính (tools/flow_check.mjs): ngôn ngữ, tab, từ điển, nhập TXT, trình đọc, TTS, xuất EPUB,
+    #     nguồn online (sto9, 69shuba, twkan), tải chương + chuyển nền, quảng cáo tặng thưởng, mở lại app
+    if not problems and not lost and args.flow:
+        node = shutil.which("node")
+        if not node:
+            warn("không có node: bỏ qua flow_check")
+        else:
+            flow_out = os.path.join(OUT_DIR, "flow.json")
+            serial = adb("get-serialno", timeout=10).stdout.strip()
+            try:
+                subprocess.run([node, os.path.join(ROOT, "tools", "flow_check.mjs"), "--out", flow_out, "--serial", serial],
+                               timeout=args.flow_timeout, cwd=ROOT)
+            except subprocess.TimeoutExpired:
+                warn(f"flow_check quá {args.flow_timeout}s, đã dừng")
+            if os.path.exists(flow_out):
+                fl = json.load(open(flow_out, encoding="utf-8"))
+                for st in fl["steps"]:
+                    msg = f"luồng: {st['name']}" + (f" ({st['d']})" if st.get("d") else "")
+                    {"ok": ok, "warn": warn}.get(st["s"], fail)(msg)
+                if fl.get("jsErrors"):
+                    warn(f"luồng: {len(fl['jsErrors'])} lỗi JS chưa bắt: " + " / ".join(fl["jsErrors"][:5])[:600])
+            else:
+                fail("flow_check không ghi được kết quả")
+        if alive() and not running():
+            fail("app không còn chạy sau các luồng chính")
+
     # 3) monkey
     monkey_anr = False
     if not problems and not lost and args.events > 0:
@@ -397,6 +424,8 @@ def main() -> int:
     d.add_argument("--cold-starts", type=int, default=3)
     d.add_argument("--wait", type=int, default=15, help="số giây chờ sau mỗi lần mở lạnh")
     d.add_argument("--events", type=int, default=400, help="số thao tác monkey (0 = bỏ qua)")
+    d.add_argument("--no-flow", dest="flow", action="store_false", help="bỏ qua các luồng chính (flow_check.mjs)")
+    d.add_argument("--flow-timeout", type=int, default=1500, help="giới hạn thời gian của flow_check (giây)")
     r = sub.add_parser("retrace")
     r.add_argument("file")
     r.add_argument("--mapping")

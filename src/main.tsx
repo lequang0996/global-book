@@ -81,4 +81,10 @@ async function boot() {
   if (settings.value.uiLang) void startServices();
 }
 
+// Bản APK thử (quảng cáo test) có móc cho kiểm tra tự động trên CI (tools/flow_check.mjs điều khiển app qua WebView);
+// bản AAB lên Play (quảng cáo thật) không có.
+if (isNative && import.meta.env.VITE_ADS_TEST !== '0') {
+  void import('./testHook').then((m) => m.installTestHook());
+}
+
 void boot();

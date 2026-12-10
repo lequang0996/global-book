@@ -1,0 +1,313 @@
+#!/usr/bin/env node
+/**
+ * flow_check: chạy các luồng chính của app trên máy/máy ảo Android (bản APK quảng cáo test, có gỡ lỗi WebView).
+ * Điều khiển giao diện qua DevTools của WebView (adb forward) và móc window.__gbTest (src/testHook.ts).
+ *
+ *   node tools/flow_check.mjs [--out android/app/build/crash_check/flow.json] [--serial emulator-5554]
+ *
+ * Mỗi bước ghi ok / warn / fail vào flow.json (crash_check.py device đọc và đưa vào tóm tắt).
+ * fail = lỗi của app (màn hình không hiện, app chết, lỗi JS chưa bắt); warn = phụ thuộc mạng/trang nguồn/máy ảo
+ * (trang có Cloudflare đòi xác minh, máy ảo không có giọng TTS, không có quảng cáo test...).
+ */
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+const OUT = opt('--out', 'android/app/build/crash_check/flow.json');
+const SERIAL = opt('--serial', '');
+const PKG = 'com.fws.globalbook';
+const PORT = 9333;
+
+const steps = [];
+const jsErrors = [];
+const log = (s) => console.log(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function adb(...a) {
+  try {
+    return execFileSync('adb', [...(SERIAL ? ['-s', SERIAL] : []), ...a], { encoding: 'utf8', timeout: 60000 }).trim();
+  } catch (e) {
+    return String(e.stdout || '').trim();
+  }
+}
+const alive = () => !!adb('shell', 'pidof', PKG);
+
+// ---------------------------------------------------------------- CDP
+let ws = null;
+let seq = 0;
+const pending = new Map();
+
+async function connect() {
+  ws?.close();
+  ws = null;
+  for (let k = 0; k < 30; k++) {
+    const pid = adb('shell', 'pidof', PKG).split(/\s+/)[0];
+    if (pid) {
+      adb('forward', '--remove', `tcp:${PORT}`);
+      adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`);
+      try {
+        const list = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+        const page = list.find((p) => p.url.startsWith('https://localhost'));
+        if (page) {
+          ws = new WebSocket(page.webSocketDebuggerUrl);
+          await new Promise((res, rej) => ((ws.onopen = res), (ws.onerror = rej)));
+          ws.onmessage = (e) => {
+            const m = JSON.parse(e.data);
+            if (m.id && pending.has(m.id)) {
+              pending.get(m.id)(m);
+              pending.delete(m.id);
+            } else if (m.method === 'Runtime.exceptionThrown') {
+              const d = m.params.exceptionDetails;
+              jsErrors.push(String(d.exception?.description || d.text).split('\n').slice(0, 3).join(' | ').slice(0, 300));
+            }
+          };
+          await send('Runtime.enable');
+          return true;
+        }
+      } catch {
+        /* thử lại */
+      }
+    }
+    await sleep(2000);
+  }
+  return false;
+}
+
+function send(method, params = {}) {
+  return new Promise((res, rej) => {
+    const id = ++seq;
+    pending.set(id, res);
+    ws.send(JSON.stringify({ id, method, params }));
+    setTimeout(() => pending.has(id) && (pending.delete(id), rej(new Error('CDP timeout ' + method))), 120000);
+  });
+}
+
+/** Chạy biểu thức JS trong app (có await), trả về giá trị. */
+async function ev(expr) {
+  const m = await send('Runtime.evaluate', { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true });
+  if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description?.split('\n')[0] || 'JS error');
+  return m.result?.result?.value;
+}
+
+async function waitFor(expr, ms, every = 1000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    try {
+      const v = await ev(expr);
+      if (v) return v;
+    } catch {
+      /* chưa sẵn sàng */
+    }
+    await sleep(every);
+  }
+  return null;
+}
+
+/** Bấm nút có chữ (hoặc aria-label) khớp regex. */
+const clickText = (re) =>
+  ev(`const re=${re};const b=[...document.querySelectorAll('button,a,[role=button]')].find(e=>e.offsetParent!==null&&!e.disabled&&(re.test(e.textContent.trim())||re.test(e.getAttribute('aria-label')||'')));if(!b)return false;b.click();return true;`);
+
+const T = 'window.__gbTest';
+
+async function step(name, fn, { soft = false } = {}) {
+  log(`== ${name}`);
+  const before = jsErrors.length;
+  let res;
+  try {
+    const r = await fn();
+    res = r === undefined || r === true ? { s: 'ok' } : typeof r === 'string' ? { s: 'ok', d: r } : r;
+  } catch (e) {
+    res = { s: soft ? 'warn' : 'fail', d: String(e.message || e).slice(0, 300) };
+  }
+  if (!alive()) {
+    res = { s: 'fail', d: 'app không còn chạy sau bước này' + (res.d ? ` (${res.d})` : '') };
+  } else if (!ws || ws.readyState !== 1) {
+    await connect();
+  }
+  const errs = jsErrors.slice(before);
+  if (errs.length) res.d = (res.d ? res.d + '; ' : '') + `lỗi JS: ${errs.join(' / ')}`;
+  steps.push({ name, ...res });
+  log(`   ${res.s}${res.d ? ' - ' + res.d : ''}`);
+  return res.s !== 'fail';
+}
+const warn = (d) => ({ s: 'warn', d });
+const fail = (d) => {
+  throw new Error(d);
+};
+
+// ---------------------------------------------------------------- luồng
+const ZH = [1, 2, 3]
+  .map((n) => `第${n}章 测试章节${n}\n` + Array.from({ length: 30 }, (_, i) => `林凡走进青云宗的大殿，长老看着他说道：“第${i + 1}次试炼开始了，你准备好了吗？”`).join('\n'))
+  .join('\n\n');
+
+async function main() {
+  adb('shell', 'am', 'force-stop', PKG);
+  adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+  if (!(await connect())) {
+    steps.push({ name: 'Kết nối DevTools của WebView', s: 'fail', d: 'không kết nối được (APK thiếu -PwebDebug=true?)' });
+    return;
+  }
+  await waitFor(`return !!${T}`, 30000);
+
+  await step('Chọn ngôn ngữ + bỏ qua giới thiệu', async () => {
+    if (await waitFor(`return !!document.querySelector('.lang-card')`, 15000)) {
+      await ev(`[...document.querySelectorAll('.lang-card')].find(e=>/Tiếng Việt/.test(e.textContent))?.click();return 1`);
+      await sleep(500);
+      if (!(await clickText('/^Tiếp tục$/'))) fail('không thấy nút Tiếp tục');
+      await sleep(1500);
+      for (let k = 0; k < 6 && (await clickText('/^Bỏ qua$/')); k++) await sleep(800);
+    }
+    const lang = await ev(`return ${T}.settings().uiLang`);
+    if (lang !== 'vi') fail(`uiLang = ${lang}`);
+  });
+
+  await step('Các tab chính', async () => {
+    for (const r of ['premium', 'stones', 'settings', 'online', 'library']) {
+      await ev(`${T}.goTab({name:'${r}'});return 1`);
+      await sleep(1500);
+      const ok = await ev(`return !!document.querySelector('.page, main') && document.body.innerText.length > 20`);
+      if (!ok) fail(`tab ${r} trống`);
+    }
+  });
+
+  await step('Tải từ điển + model (proxy Drive)', async () => {
+    const r = await waitFor(`const s=${T}.res();return s.state==='ready'||s.state==='error'?s:null`, 8 * 60000, 3000);
+    if (!r) return warn('chưa xong sau 8 phút');
+    if (r.state === 'error') return warn('lỗi tải: ' + r.error);
+  }, { soft: true });
+
+  let fileId = null;
+  await step('Nhập truyện TXT (3 chương tiếng Trung)', async () => {
+    const st = await ev(`const s=await ${T}.importText('flow-test.txt', ${JSON.stringify(ZH)});await ${T}.refreshStories();return {id:s.id,n:(await ${T}.chapters(s.id)).length}`);
+    fileId = st.id;
+    if (st.n !== 3) fail(`tách được ${st.n} chương`);
+    await ev(`${T}.go({name:'story',id:'${fileId}'});return 1`);
+    if (!(await waitFor(`return document.body.innerText.includes('flow-test')`, 10000))) fail('trang truyện không hiện');
+  });
+
+  if (fileId) {
+    await step('Trình đọc: convert chương 1 và 2', async () => {
+      for (const idx of [0, 1]) {
+        await ev(`${T}.go({name:'reader',id:'${fileId}',idx:${idx}});return 1`);
+        const n = await waitFor(`const p=document.querySelectorAll('.reader-body p[data-line]');return p.length>5?p.length:0`, 60000);
+        if (!n) fail(`chương ${idx + 1} không hiện nội dung`);
+        await ev(`${T}.back();return 1`);
+        await sleep(800);
+      }
+    });
+
+    await step('Nghe (TTS) trong trình đọc', async () => {
+      await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
+      await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
+      await ev(`document.querySelector('.reader-body')?.click();return 1`);
+      await sleep(800);
+      if (!(await clickText('/^Nghe$/'))) return warn('không thấy nút Nghe');
+      await sleep(5000);
+      await clickText('/^Dừng đọc$/');
+      await sleep(1000);
+      await ev(`${T}.back();return 1`);
+    }, { soft: true });
+
+    await step('Xuất EPUB', async () => {
+      await ev(`${T}.patchSettings({stones:5000});${T}.go({name:'story',id:'${fileId}'});return 1`);
+      await sleep(1500);
+      if (!(await clickText('/Xuất file EPUB/'))) return warn('không thấy nút Xuất file EPUB');
+      await sleep(1500);
+      await clickText('/kim cương|Xuất|Đồng ý|OK/i');
+      await sleep(6000);
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); // đóng bảng chia sẻ của Android
+      await sleep(1500);
+    }, { soft: true });
+  }
+
+  let webId = null;
+  await step('Nguồn sto9: duyệt, thêm truyện, đọc chương 1', async () => {
+    const src = await ev(`const s=await ${T}.addSource('https://sto9.com/');return s.id`);
+    await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
+    const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
+    if (!n) return warn('trang sto9 không trả danh sách truyện');
+    await ev(`document.querySelectorAll('.book')[0].click();return 1`);
+    if (!(await waitFor(`return [...document.querySelectorAll('button')].some(b=>/Thêm vào thư viện|Đã có trong thư viện/.test(b.textContent)&&!b.disabled)`, 60000))) return warn('không mở được thông tin truyện');
+    await clickText('/Thêm vào thư viện/');
+    webId = await waitFor(`const s=${T}.stories().find(s=>s.kind!=='file');return s?s.id:null`, 90000, 2000);
+    if (!webId) return warn('không thêm được truyện vào thư viện');
+    await ev(`${T}.go({name:'reader',id:'${webId}',idx:0});return 1`);
+    if (!(await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>3`, 90000, 2000))) return warn('chương 1 không tải được');
+    await ev(`${T}.back();return 1`);
+  }, { soft: true });
+
+  if (webId) {
+    await step('Tải 3 chương + chuyển nền giữa chừng', async () => {
+      const n = await ev(`return ${T}.download('${webId}',3)`);
+      await sleep(2500);
+      adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+      await sleep(4000);
+      adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+      await sleep(3000);
+      if (!(await connect())) fail('mất kết nối WebView sau khi trở lại');
+      const done = await waitFor(`return !${T}.dlJobs()['${webId}']`, 90000, 2000);
+      if (!done) return warn(`tải ${n} chương chưa xong sau 90 giây`);
+      return `${n} chương`;
+    }, { soft: true });
+  }
+
+  for (const [name, url] of [['69shuba', 'https://www.69shuba.com/'], ['twkan', 'https://twkan.com/']]) {
+    await step(`Nguồn ${name} (WebView ẩn, Cloudflare)`, async () => {
+      const src = await ev(`const s=await ${T}.addSource('${url}');return s.id`);
+      await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
+      const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
+      // trang đòi xác minh thì WebView hiện toàn màn hình: đóng bằng nút back (người dùng mới tự xác minh)
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+      await sleep(2000);
+      if (!(await connect())) fail('mất kết nối WebView');
+      await ev(`${T}.goTab({name:'library'});return 1`);
+      return n ? `${n} truyện` : warn('không có danh sách (Cloudflare đòi xác minh hoặc trang chặn máy ảo)');
+    }, { soft: true });
+  }
+
+  await step('Quảng cáo tặng thưởng (test)', async () => {
+    await ev(`${T}.goTab({name:'stones'});return 1`);
+    await sleep(1500);
+    if (!(await clickText('/Xem quảng cáo/'))) return warn('không thấy nút xem quảng cáo');
+    await sleep(15000);
+    const act = adb('shell', 'dumpsys', 'activity', 'activities');
+    const shown = /AdActivity/.test(act.split('\n').filter((l) => /topResumedActivity|mResumedActivity/.test(l)).join(' '));
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await sleep(2000);
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+    await sleep(2000);
+    if (!alive()) adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+    await connect();
+    return shown ? 'quảng cáo đã hiện' : warn('không thấy quảng cáo (máy ảo không có quảng cáo test)');
+  }, { soft: true });
+
+  await step('Cài đặt: nghe thử giọng đọc', async () => {
+    await ev(`${T}.goTab({name:'settings'});return 1`);
+    await sleep(1500);
+    if (!(await clickText('/^Nghe thử$/'))) return warn('không thấy nút Nghe thử');
+    await sleep(4000);
+  }, { soft: true });
+
+  await step('Mở lại app sau khi dùng', async () => {
+    adb('shell', 'am', 'force-stop', PKG);
+    adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+    if (!(await connect())) fail('không kết nối lại được');
+    const n = await waitFor(`return ${T}?.stories().length`, 30000);
+    if (!n) fail('thư viện trống sau khi mở lại');
+    return `${n} truyện trong thư viện`;
+  });
+}
+
+const t0 = Date.now();
+try {
+  await main();
+} catch (e) {
+  steps.push({ name: 'flow_check', s: 'fail', d: String(e.message || e) });
+}
+ws?.close();
+mkdirSync(dirname(OUT), { recursive: true });
+writeFileSync(OUT, JSON.stringify({ seconds: Math.round((Date.now() - t0) / 1000), steps, jsErrors }, null, 2));
+log(`flow_check: ${steps.filter((s) => s.s === 'ok').length} ok, ${steps.filter((s) => s.s === 'warn').length} warn, ${steps.filter((s) => s.s === 'fail').length} fail`);
+process.exit(0);
