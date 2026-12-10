@@ -44,11 +44,15 @@ import org.json.JSONObject;
 public class WebPagePlugin extends Plugin {
 
     private static final String CHECK =
-        "(function(R){var cf=/just a moment|请稍候|請稍候|attention required/i.test(document.title)||" +
+        "(function(R){if(window.__gbOld)return JSON.stringify({cf:false,done:false,url:location.href,html:''});" +
+        "var cf=/just a moment|请稍候|請稍候|attention required/i.test(document.title)||" +
         "!!document.querySelector('#challenge-form,#challenge-running,#cf-challenge-running,.cf-turnstile,#cfts," +
         "iframe[src*=\"challenges.cloudflare.com\"],input[name=\"cf-turnstile-response\"]');" +
         "var done=document.readyState!=='loading'&&(R?!!document.querySelector(R):!cf);" +
         "return JSON.stringify({cf:cf,done:done,url:location.href,html:done?document.documentElement.outerHTML:''});})(%s)";
+
+    /** Gắn lên tài liệu đang hiện trước khi nạp trang mới; tài liệu mới có window mới nên không còn dấu này. */
+    private static final String OLD_MARK = "window.__gbOld=1;0";
 
     /** Thời gian chờ ngầm cho phần kiểm tra tự động của Cloudflare trước khi nhờ người dùng xác minh. */
     private static final long SILENT_MS = 8000;
@@ -252,11 +256,20 @@ public class WebPagePlugin extends Plugin {
                             body.append(URLEncoder.encode(k, cs)).append('=').append(URLEncoder.encode(form.optString(k, ""), cs));
                         }
                     }
-                    w.postUrl(url, body.toString().getBytes("ISO-8859-1"));
+                    final byte[] post = body.toString().getBytes("ISO-8859-1");
+                    // đánh dấu trang cũ trước khi điều hướng: poll chỉ nhận trang mới (tránh trả HTML của trang trước)
+                    w.evaluateJavascript(OLD_MARK, v -> {
+                        if (finished) return;
+                        w.postUrl(url, post);
+                        main.postDelayed(this::poll, 400);
+                    });
                 } else {
-                    w.loadUrl(url);
+                    w.evaluateJavascript(OLD_MARK, v -> {
+                        if (finished) return;
+                        w.loadUrl(url);
+                        main.postDelayed(this::poll, 400);
+                    });
                 }
-                main.postDelayed(this::poll, 400);
             } catch (Exception e) {
                 fail("WebView: " + e.getMessage());
             }
@@ -300,7 +313,7 @@ public class WebPagePlugin extends Plugin {
         /** Trả HTML hiện có (hết giờ hoặc người dùng bấm Đóng). */
         void snapshot(boolean byUser) {
             if (finished || web == null) return;
-            web.evaluateJavascript("document.documentElement.outerHTML", v -> succeed(unquote(v), byUser));
+            web.evaluateJavascript("window.__gbOld?'':document.documentElement.outerHTML", v -> succeed(unquote(v), byUser));
         }
 
         void closed() {
