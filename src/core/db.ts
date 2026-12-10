@@ -169,6 +169,19 @@ export async function getText(storyId: string, idx: number, kind: TextKind): Pro
 export async function putText(storyId: string, idx: number, kind: TextKind, lines: string[]) {
   await (await db()).put('texts', { key: textKey(storyId, idx, kind), lines, at: Date.now() });
 }
+/** Các chương đã có văn bản loại kind (vd. bản dịch `tr:en`) của truyện -> dòng đầu (tiêu đề chương đã dịch). */
+export async function textHeads(storyId: string, kind: TextKind): Promise<Map<number, string>> {
+  const d = await db();
+  const out = new Map<number, string>();
+  const keys = await d.getAllKeys('texts', IDBKeyRange.bound(`${storyId}|`, `${storyId}|\uffff`));
+  for (const k of keys) {
+    const parts = String(k).split('|');
+    if (parts.length !== 3 || parts[2] !== kind) continue;
+    const r = await d.get('texts', k);
+    if (r?.lines?.length) out.set(Number(parts[1]), String(r.lines[0] || ''));
+  }
+  return out;
+}
 export async function deleteText(storyId: string, idx: number, kind: TextKind) {
   await (await db()).delete('texts', textKey(storyId, idx, kind));
 }

@@ -6,12 +6,13 @@ import { Icon } from './icons';
 import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askPro, askGeminiKey } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
-import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
+import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
 import { enqueue, doneTick, canEditStory, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
-import { translating, trKind, isPro, settings } from '../core/settings';
+import { translating, trKind, readingLang, isPro, settings } from '../core/settings';
+import { langInfo } from '../core/langs';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace } from '../core/download';
@@ -192,6 +193,18 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   const zh = story.lang === 'zh';
   const web = story.kind === 'web';
   const job = dlJobs.value[story.id];
+  // đọc bằng ngôn ngữ khác: đánh dấu chương đã dịch và hiện tiêu đề đã dịch
+  const trLang = translating() ? readingLang() : '';
+  const [trHeads, setTrHeads] = useState<Map<number, string>>(new Map());
+  const tick = doneTick.value;
+  useEffect(() => {
+    if (!trLang) return setTrHeads(new Map());
+    let alive = true;
+    void textHeads(story.id, `tr:${trLang}`).then((m) => alive && setTrHeads(m));
+    return () => {
+      alive = false;
+    };
+  }, [story.id, trLang, tick]);
   void dlDone.value; // cập nhật khi có chương tải xong
   return (
     <div class="chl">
@@ -217,6 +230,11 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
         {q && <span class="chl-count">{shown.length}</span>}
       </div>
       <div class="chl-legend">
+        {trLang && (
+          <span>
+            <i class="dot tr" /> {t('statusTranslated', { lang: langInfo(trLang).native })}
+          </span>
+        )}
         <span>
           <i class="dot ok" /> {t('statusEdited')}
         </span>
@@ -235,16 +253,22 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
             // mục không phải chương (lời tựa…) mang cùng số với chương sau -> không hiện số
             const num = c.number && chapters[i + 1]?.number !== c.number ? c.number : '';
             // chương không có tên (nguồn chỉ ghi số chương): hiện "Chương N"
-            const title = (zh ? c.viTitle || c.title : c.title) || (c.number ? formatHeading(c.number, '') : `#${c.idx + 1}`);
+            const trHead = trHeads.get(c.idx);
+            // tiêu đề đã dịch: bỏ phần "Chapter 12:" (số đã có ở cột bên trái)
+            const trTitle = trHead ? trHead.replace(/^[^:：]{1,24}[:：]\s*/, '').trim() || trHead : '';
+            const title = trTitle || (zh ? c.viTitle || c.title : c.title) || (c.number ? formatHeading(c.number, '') : `#${c.idx + 1}`);
             return (
               <div role="button" tabIndex={0} key={c.idx} class={`chx ${c.idx === cur ? 'cur' : ''}`} onClick={() => onOpen(c.idx)} id={`ch-${c.idx}`}>
                 <span class="chx-n">{num || <Icon name="book" size={14} />}</span>
                 <span class="chx-t">
                   <b>{title}</b>
-                  {zh && c.viTitle && <small>{c.title}</small>}
+                  {trTitle ? <small>{zh ? c.viTitle || c.title : c.title}</small> : zh && c.viTitle && <small>{c.title}</small>}
                 </span>
                 {c.idx === cur && <span class="chx-now">{t('reading')}</span>}
-                <span class={`dot ${c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`} title={c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')} />
+                <span
+                  class={`dot ${trHead ? 'tr' : c.edited ? 'ok' : isDownloaded(c) ? 'src' : ''}`}
+                  title={trHead ? t('statusTranslated', { lang: langInfo(trLang).native }) : c.edited ? t('statusEdited') : isDownloaded(c) ? t('statusSource') : t('statusOnline')}
+                />
               </div>
             );
           })}

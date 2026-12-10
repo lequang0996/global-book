@@ -108,6 +108,7 @@ export const en: Record<keyof typeof vi, string> = {
   deleteStory: 'Delete book',
   deleteStoryConfirm: 'Delete “{name}” and all of its data on this device? This cannot be undone.',
   searchChapters: 'Search chapters…',
+  statusTranslated: 'Translated ({lang})',
   statusEdited: 'Edited',
   statusSource: 'Downloaded',
   statusOnline: 'Not downloaded',

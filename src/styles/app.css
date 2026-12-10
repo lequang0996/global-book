@@ -774,6 +774,10 @@ a {
 .dot.src {
   background: var(--gold);
 }
+.dot.tr {
+  background: #7c5cff;
+  box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+}
 .dot.ok {
   background: var(--teal);
   box-shadow: 0 0 0 3px rgba(31, 155, 143, 0.15);

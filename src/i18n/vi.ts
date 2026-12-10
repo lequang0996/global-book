@@ -111,6 +111,7 @@ export const vi = {
   deleteStory: 'Xoá truyện',
   deleteStoryConfirm: 'Xoá “{name}” và toàn bộ dữ liệu trên máy? Không thể hoàn tác.',
   searchChapters: 'Tìm chương…',
+  statusTranslated: 'Đã dịch ({lang})',
   statusEdited: 'Đã biên tập',
   statusSource: 'Đã tải',
   statusOnline: 'Chưa tải',
