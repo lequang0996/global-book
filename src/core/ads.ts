@@ -12,12 +12,17 @@ import { App } from '@capacitor/app';
 import { AD_IDS, ADS_TEST } from './env';
 import { isNative, todayKey } from './platform';
 import { settings, patchSettings, isPremium } from './settings';
+import { ttsState, pause as ttsPause, resume as ttsResume } from './tts';
 
 /** Khoảng cách giữa hai lần tải quảng cáo (ms). */
 const AD_GAP = 2500;
 /** Quảng cáo xen kẽ: mỗi 50 lần chuyển chương trong trình đọc, cách quảng cáo toàn màn hình trước ít nhất 4 phút. */
 const INTER_EVERY = 50;
 const FULLSCREEN_GAP = 4 * 60_000;
+/** Quảng cáo mở app: tối đa 1 lần mỗi 5 phút. */
+const APP_OPEN_GAP = 5 * 60_000;
+/** Nghe TTS liên tục đủ 1 giờ: tạm dừng giọng đọc, hiện quảng cáo xen kẽ, xem xong đọc tiếp. */
+const TTS_AD_EVERY = 60 * 60_000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const bannerHeight = signal(0);
@@ -55,8 +60,11 @@ export async function initAds(): Promise<void> {
     await AdMob.addListener(AppOpenAdPluginEvents.FailedToLoad, () => (appOpenLoaded = false));
     await AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => {
       interLoaded = false;
+      interDone?.();
       setTimeout(() => void loadInterstitial(), AD_GAP);
     });
+    await AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => interDone?.());
+    startTtsAdClock();
     await AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, () => (interLoaded = false));
     // Quảng cáo tải lần lượt, không bao giờ cùng lúc: mỗi quảng cáo là một WebView vẽ chung luồng GPU với giao diện app,
     // nhiều cái cùng vẽ (thêm video của quảng cáo tặng thưởng) làm driver đồ hoạ của trình giả lập (BlueStacks) sập.
@@ -111,7 +119,7 @@ async function loadAppOpen() {
 
 function appOpenDue(): boolean {
   const now = Date.now();
-  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 3600_000 && now - (settings.value.lastInter || 0) >= FULLSCREEN_GAP;
+  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= APP_OPEN_GAP && now - (settings.value.lastInter || 0) >= FULLSCREEN_GAP;
 }
 
 let interLoaded = false;
@@ -127,37 +135,76 @@ async function loadInterstitial() {
 
 /**
  * Gọi khi người dùng chuyển chương trong trình đọc (nút chương trước/sau, thanh trượt, mục lục; không tính TTS tự sang chương).
- * Đủ 50 lần thì hiện quảng cáo xen kẽ trước khi mở chương mới, nếu: không đang nghe (TTS), không trong lần mở app đầu tiên,
+ * Đủ 50 lần thì hiện quảng cáo xen kẽ trước khi mở chương mới, nếu: không đang nghe (TTS có đồng hồ 1 giờ riêng), không trong lần mở app đầu tiên,
  * cách quảng cáo xen kẽ / mở app trước ít nhất 4 phút, không ngay sau quảng cáo tặng thưởng. Chưa hiện được thì giữ số đếm.
  */
+let interDone: (() => void) | null = null;
+/** Hiện quảng cáo xen kẽ và chờ người dùng đóng (hoặc lỗi), tối đa 2 phút. */
+async function showInterAndWait(): Promise<void> {
+  const closed = new Promise<void>((res) => {
+    interDone = () => ((interDone = null), res());
+    setTimeout(() => interDone?.(), 120_000);
+  });
+  try {
+    await AdMob.showInterstitial();
+    await closed;
+  } catch {
+    interLoaded = false;
+    interDone = null;
+  }
+}
+
+function fullscreenFree(now: number): boolean {
+  const s = settings.value;
+  return s.launches >= 2 && now >= suppressAppOpenUntil && now - (s.lastInter || 0) >= FULLSCREEN_GAP && now - (s.lastAppOpen || 0) >= FULLSCREEN_GAP;
+}
+
+let ttsListenMs = 0;
+/** Chỉ cho kiểm tra tự động (src/testHook.ts): đặt thời gian đã nghe. */
+export function setTtsListenForTest(ms: number) {
+  ttsListenMs = ms;
+}
+let ttsAdBusy = false;
+/**
+ * Đồng hồ nghe: cộng thời gian TTS đang phát. Đủ 1 giờ và app đang mở trên màn hình (không hiện quảng cáo khi app ở nền
+ * hay tắt màn hình: chờ người dùng mở lại) thì tạm dừng giọng đọc, hiện quảng cáo xen kẽ, đóng xong đọc tiếp.
+ */
+function startTtsAdClock() {
+  let last = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (ttsState.value === 'playing') ttsListenMs += now - last;
+    last = now;
+    if (ttsAdBusy || ttsListenMs < TTS_AD_EVERY || ttsState.value !== 'playing' || isPremium()) return;
+    if (document.visibilityState !== 'visible' || !adsReady.value || !fullscreenFree(now)) return;
+    if (!interLoaded) return void loadInterstitial();
+    ttsAdBusy = true;
+    ttsListenMs = 0;
+    patchSettings({ lastInter: now });
+    ttsPause();
+    void showInterAndWait().finally(() => {
+      ttsAdBusy = false;
+      ttsResume();
+    });
+  }, 10_000);
+}
+
 export async function onChapterChange(listening: boolean): Promise<void> {
   if (!isNative || isPremium()) return;
   const s = settings.value;
   const n = (s.interChapters || 0) + 1;
   const now = Date.now();
-  const ok =
-    n >= INTER_EVERY &&
-    adsReady.value &&
-    interLoaded &&
-    !listening &&
-    s.launches >= 2 &&
-    now >= suppressAppOpenUntil &&
-    now - (s.lastInter || 0) >= FULLSCREEN_GAP &&
-    now - (s.lastAppOpen || 0) >= FULLSCREEN_GAP;
+  const ok = n >= INTER_EVERY && adsReady.value && interLoaded && !listening && !ttsAdBusy && fullscreenFree(now);
   if (!ok) {
     patchSettings({ interChapters: n });
     if (n >= INTER_EVERY && !interLoaded) void loadInterstitial();
     return;
   }
   patchSettings({ interChapters: 0, lastInter: now });
-  try {
-    await AdMob.showInterstitial();
-  } catch {
-    interLoaded = false;
-  }
+  await showInterAndWait();
 }
 
-/** Hiện quảng cáo mở app: tối đa 1 lần / giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
+/** Hiện quảng cáo mở app: tối đa 1 lần / 5 phút, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
 export async function showAppOpen(): Promise<boolean> {
   if (!adsReady.value || isPremium() || !appOpenDue()) return false;
   if (!appOpenLoaded) {

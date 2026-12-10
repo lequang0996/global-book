@@ -263,6 +263,29 @@ async function main() {
       return count === 0 ? 'đã gọi hiện quảng cáo (máy ảo không có quảng cáo test)' : warn(`không hiện quảng cáo (số đếm ${count})`);
     }, { soft: true });
 
+    await step('Quảng cáo khi nghe TTS đủ 1 giờ (tạm dừng, xem xong đọc tiếp)', async () => {
+      await ev(`${T}.patchSettings({lastInter:0,lastAppOpen:0,launches:5});${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
+      await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
+      await ev(`document.querySelector('.reader-body')?.click();return 1`);
+      await sleep(800);
+      if (!(await clickText('/^Nghe$/'))) return warn('không thấy nút Nghe');
+      if (!(await waitFor(`return ${T}.tts()==='playing'`, 10000))) return warn('TTS không phát (máy ảo không có giọng đọc)');
+      await ev(`${T}.setTtsListen(3599000);return 1`);
+      const paused = await waitFor(`return ${T}.tts()==='paused'`, 30000);
+      await sleep(5000);
+      const top = adb('shell', 'dumpsys', 'activity', 'activities').split('\n').filter((l) => /topResumedActivity|mResumedActivity/.test(l)).join(' ');
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); // đóng quảng cáo
+      await sleep(3000);
+      if (!alive()) adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
+      await connect();
+      const again = await waitFor(`return ${T}.tts()==='playing'`, 15000);
+      await clickText('/^Dừng đọc$/');
+      await ev(`${T}.go({name:'library'});return 1`).catch(() => 0);
+      if (!paused) return warn('TTS không tạm dừng khi đủ 1 giờ (quảng cáo chưa tải xong?)');
+      if (!again) fail('xem quảng cáo xong TTS không đọc tiếp');
+      return /AdActivity/.test(top) ? 'tạm dừng, hiện quảng cáo, đọc tiếp' : 'tạm dừng và đọc tiếp (máy ảo không thấy quảng cáo test)';
+    }, { soft: true });
+
     await step('Xuất EPUB', async () => {
       await ev(`${T}.patchSettings({stones:5000});${T}.go({name:'story',id:'${fileId}'});return 1`);
       await sleep(1500);

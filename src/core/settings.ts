@@ -19,7 +19,7 @@ export interface Settings {
   ttsAutoNext: boolean;
   introSeen: boolean;
   launches: number;
-  /** lần cuối hiện quảng cáo mở app (ms): giới hạn 1 lần/giờ phải nhớ qua các lần mở app */
+  /** lần cuối hiện quảng cáo mở app (ms): giới hạn 1 lần/5 phút phải nhớ qua các lần mở app */
   lastAppOpen: number;
   /** quảng cáo xen kẽ: số chương đã chuyển từ lần hiện trước, lần cuối hiện (ms) */
   interChapters: number;

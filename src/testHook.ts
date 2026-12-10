@@ -6,6 +6,8 @@ import { addSource, webSources } from './core/web/sources';
 import { listChapters } from './core/db';
 import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/download';
 import { resStatus } from './core/resources';
+import { setTtsListenForTest } from './core/ads';
+import { ttsState } from './core/tts';
 
 export function installTestHook() {
   (window as any).__gbTest = {
@@ -30,5 +32,7 @@ export function installTestHook() {
     cancelDownload,
     dlJobs: () => dlJobs.value,
     res: () => resStatus.value,
+    setTtsListen: setTtsListenForTest,
+    tts: () => ttsState.value,
   };
 }
