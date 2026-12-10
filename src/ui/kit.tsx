@@ -7,6 +7,7 @@ import { t } from '../i18n';
 
 // ---------------------------------------------------------------- điều hướng
 export type Route =
+  | { name: 'hub' }
   | { name: 'library' }
   | { name: 'story'; id: string }
   | { name: 'reader'; id: string; idx: number }
@@ -17,7 +18,8 @@ export type Route =
   | { name: 'resources' }
   | { name: 'online'; source?: string };
 
-export const stack = signal<Route[]>([{ name: 'library' }]);
+// mỗi lần mở app vào màn chọn chế độ đọc (Tiểu thuyết / Manga TTS / Tài liệu)
+export const stack = signal<Route[]>([{ name: 'hub' }]);
 export const route = () => stack.value[stack.value.length - 1];
 
 export function go(r: Route, replace = false) {
@@ -27,10 +29,19 @@ export function go(r: Route, replace = false) {
 export function goTab(r: Route) {
   stack.value = r.name === 'library' ? [r] : [{ name: 'library' }, r];
 }
+/** Về màn chọn chế độ đọc (icon nhà trên thanh trên). */
+export function goHub() {
+  stack.value = [{ name: 'hub' }];
+}
 export function back(): boolean {
   if (closeTopOverlay()) return true;
   if (stack.value.length > 1) {
     stack.value = stack.value.slice(0, -1);
+    return true;
+  }
+  // Thư viện là gốc của chế độ Tiểu thuyết: back thì về màn chọn chế độ, ở màn đó back mới thoát app
+  if (stack.value[0]?.name === 'library') {
+    goHub();
     return true;
   }
   return false;

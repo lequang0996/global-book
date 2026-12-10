@@ -1,5 +1,5 @@
 /** Móc kiểm tra tự động (chỉ bản APK quảng cáo test): tools/flow_check.mjs gọi qua window.__gbTest để chuẩn bị dữ liệu và điều hướng. */
-import { go, goTab, back, stack } from './ui/kit';
+import { go, goTab, goHub, back, stack } from './ui/kit';
 import { settings, patchSettings } from './core/settings';
 import { stories, refreshStories, importText, importUrl } from './core/library';
 import { addSource, webSources } from './core/web/sources';
@@ -9,7 +9,7 @@ import { resStatus } from './core/resources';
 
 export function installTestHook() {
   (window as any).__gbTest = {
-    go, goTab, back,
+    go, goTab, goHub, back,
     route: () => stack.value[stack.value.length - 1],
     settings: () => settings.value,
     patchSettings,

@@ -11,6 +11,7 @@ import { SettingsPage, ResourcesPage, ResourceGate } from './Settings';
 import { essentialsReady } from '../core/resources';
 import { PremiumPage, StonesPage } from './Premium';
 import { GuidePage, LanguagePicker, Intro } from './Onboarding';
+import { HubPage } from './Hub';
 import { OnlinePage } from './Online';
 import { settings } from '../core/settings';
 import { current, queue } from '../core/queue';
@@ -21,10 +22,13 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
     settings.value.uiLang === null ? 'lang' : settings.value.introSeen ? 'app' : 'intro',
   );
   const r = route();
-  const isReader = r.name === 'reader';
+  const isReader = r.name === 'reader' || r.name === 'hub'; // không có thanh điều hướng
 
   let page;
   switch (r.name) {
+    case 'hub':
+      page = <HubPage />;
+      break;
     case 'story':
       page = <StoryPage id={r.id} key={r.id} />;
       break;

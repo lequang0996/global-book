@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import { Icon } from './icons';
-import { Cover, go, Sheet, toast, pickFile } from './kit';
+import { Cover, go, goHub, Sheet, toast, pickFile } from './kit';
 import { stories, importText, importEpub, importUrl } from '../core/library';
 import { settings } from '../core/settings';
 import { resStatus, dictReady } from '../core/resources';
@@ -13,7 +13,7 @@ import type { Story } from '../core/db';
 
 export const addOpen = signal(false);
 
-function greeting() {
+export function greeting() {
   const h = new Date().getHours();
   return h < 11 ? t('greetingMorning') : h < 18 ? t('greetingAfternoon') : t('greetingEvening');
 }
@@ -31,9 +31,9 @@ export function HomeHeader() {
   const pick = (name: 'stones' | 'premium') => (setOpen(false), go({ name }));
   return (
     <header class="ph lib-head">
-      <span class="lib-home" aria-hidden="true">
+      <button class="lib-home" onClick={goHub} aria-label={t('hubTitle')}>
         <Icon name="home" size={24} stroke={2} />
-      </span>
+      </button>
       <div class="ph-t">
         <small>{greeting()}</small>
         <h1>{t('appName')}</h1>

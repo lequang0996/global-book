@@ -179,8 +179,21 @@ async function main() {
     await sleep(800);
     for (let k = 0; k < 6 && (await clickText('/^Bỏ qua$/')); k++) await sleep(800);
     if ((await ev(`return ${T}.settings().uiLang`)) !== 'vi') fail('không đặt được tiếng Việt');
-    if (!(await waitFor(`return /Thư viện/.test(document.body.innerText)`, 5000))) fail('giao diện không chuyển sang tiếng Việt');
+    if (!(await waitFor(`return /Tiểu thuyết|Thư viện/.test(document.body.innerText)`, 5000))) fail('giao diện không chuyển sang tiếng Việt');
     return note;
+  });
+
+  await step('Màn chọn chế độ đọc (mở app) -> Tiểu thuyết -> icon nhà', async () => {
+    await ev(`${T}.goHub();return 1`);
+    if (!(await waitFor(`return document.querySelectorAll('.hub-card').length===3`, 10000))) fail('màn chọn chế độ không có 3 thẻ');
+    await ev(`document.querySelector('[data-mode=manga]').click();return 1`);
+    await sleep(800);
+    if ((await ev(`return ${T}.route().name`)) !== 'hub') fail('thẻ đang phát triển không được mở trang khác');
+    await ev(`document.querySelector('[data-mode=novel]').click();return 1`);
+    if (!(await waitFor(`return !!document.querySelector('.lib-head')&&!!document.querySelector('.tabbar')`, 5000))) fail('Tiểu thuyết không mở Thư viện');
+    await ev(`document.querySelector('.lib-home').click();return 1`);
+    if (!(await waitFor(`return ${T}.route().name==='hub'`, 5000))) fail('icon nhà không về màn chọn chế độ');
+    await ev(`${T}.goTab({name:'library'});return 1`);
   });
 
   await step('Các tab chính', async () => {
@@ -313,6 +326,7 @@ async function main() {
     adb('shell', 'am', 'force-stop', PKG);
     adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
     if (!(await connect())) fail('không kết nối lại được');
+    if (!(await waitFor(`return ${T}?.route().name==='hub'`, 30000))) fail('mở app không vào màn chọn chế độ');
     const n = await waitFor(`return ${T}?.stories().length`, 30000);
     if (!n) fail('thư viện trống sau khi mở lại');
     return `${n} truyện trong thư viện`;

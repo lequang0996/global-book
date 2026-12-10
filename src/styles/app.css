@@ -2962,6 +2962,91 @@ input[type='range'] {
   font-family: var(--font-display);
   font-size: 22px;
 }
+/* màn chọn chế độ đọc */
+.hub {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.hub-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 36px 0 26px;
+}
+.hub-head small {
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.hub-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+.hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.hub-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  color: var(--ink);
+  transition: transform 0.15s;
+}
+.hub-card:active {
+  transform: scale(0.98);
+}
+.hub-card b {
+  display: block;
+  font-size: 17px;
+}
+.hub-card small {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.hub-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: #fff;
+}
+.hub-card.soon .hub-ic {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.hub-card.soon b,
+.hub-card.soon small {
+  opacity: 0.75;
+}
+.hub-soon {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 99px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--gold-soft);
+  color: #9a6a1c;
+}
 /* icon ngôi nhà tự vẽ thay logo ở đầu Thư viện */
 .lib-home {
   flex: none;
@@ -2974,8 +3059,7 @@ input[type='range'] {
   color: #fff;
 }
 @media (min-width: 900px) {
-  .lib-head .logo,
-  .lib-head .lib-home {
+  .lib-head .logo {
     display: none;
   }
 }

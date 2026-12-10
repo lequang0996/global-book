@@ -186,6 +186,13 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   flag: <path d="M5 21V4m0 0h11l-2 4 2 4H5" />,
+  manga: (
+    <>
+      <rect x="3" y="3.5" width="18" height="17" rx="2" />
+      <path d="M12 3.5v8M3 11.5h18" />
+      <path d="M14.5 14.5h4v3.2h-2.2l-1.8 1.3v-1.3" />
+    </>
+  ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   more: (
     <>
