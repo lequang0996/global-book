@@ -30,6 +30,10 @@
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}" />
+        <!-- khởi tạo đo lường của Google Mobile Ads lúc quảng cáo đầu tiên được tải, không chạy chung lúc mở app -->
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
 
         <service
             android:name=".ReaderAudioService"

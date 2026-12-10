@@ -13,6 +13,10 @@ import { AD_IDS, ADS_TEST } from './env';
 import { isNative, todayKey } from './platform';
 import { settings, patchSettings, isPremium } from './settings';
 
+/** Khoảng cách giữa hai lần tải quảng cáo (ms). */
+const AD_GAP = 2500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export const bannerHeight = signal(0);
 export const adsReady = signal(false);
 export const privacyOptionsRequired = signal(false);
@@ -42,15 +46,22 @@ export async function initAds(): Promise<void> {
     await AdMob.addListener(BannerAdPluginEvents.FailedToLoad, () => setBannerVar(0));
     await AdMob.addListener(AppOpenAdPluginEvents.Closed, () => {
       appOpenLoaded = false;
-      void loadAppOpen();
+      void showBanner();
+      setTimeout(() => void loadAppOpen(), AD_GAP);
     });
     await AdMob.addListener(AppOpenAdPluginEvents.FailedToLoad, () => (appOpenLoaded = false));
-    void prepareRewarded();
+    // Quảng cáo tải lần lượt, không bao giờ cùng lúc: mỗi quảng cáo là một WebView vẽ chung luồng GPU với giao diện app,
+    // nhiều cái cùng vẽ (thêm video của quảng cáo tặng thưởng) làm driver đồ hoạ của trình giả lập (BlueStacks) sập.
+    // Quảng cáo tặng thưởng chỉ tải khi người dùng bấm xem (watchRewarded).
     if (!isPremium()) {
+      // mở app lạnh: chỉ từ lần mở thứ 2 trở đi; hiện quảng cáo mở app trước, banner sau khi nó đóng
+      if (settings.value.launches >= 2 && appOpenDue()) {
+        await loadAppOpen();
+        if (await showAppOpen()) return void App.addListener('resume', () => void showAppOpen());
+      }
+      await sleep(AD_GAP);
       await showBanner();
-      await loadAppOpen();
-      // mở app lạnh: chỉ từ lần mở thứ 2 trở đi
-      if (settings.value.launches >= 2) await showAppOpen();
+      setTimeout(() => void loadAppOpen(), AD_GAP * 3);
     }
     App.addListener('resume', () => void showAppOpen());
   } catch {
@@ -89,20 +100,25 @@ async function loadAppOpen() {
   }
 }
 
-/** Hiện quảng cáo mở app: tối đa 1 lần / 4 giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. */
-export async function showAppOpen() {
-  if (!adsReady.value || isPremium()) return;
+function appOpenDue(): boolean {
   const now = Date.now();
-  if (now < suppressAppOpenUntil || now - (settings.value.lastAppOpen || 0) < 4 * 3600_000) return;
+  return now >= suppressAppOpenUntil && now - (settings.value.lastAppOpen || 0) >= 4 * 3600_000;
+}
+
+/** Hiện quảng cáo mở app: tối đa 1 lần / 4 giờ, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
+export async function showAppOpen(): Promise<boolean> {
+  if (!adsReady.value || isPremium() || !appOpenDue()) return false;
   if (!appOpenLoaded) {
     void loadAppOpen();
-    return;
+    return false;
   }
   try {
-    patchSettings({ lastAppOpen: now });
+    patchSettings({ lastAppOpen: Date.now() });
     await AdMob.showAppOpen();
+    return true;
   } catch {
     appOpenLoaded = false;
+    return false;
   }
 }
 
@@ -131,7 +147,6 @@ export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 
   try {
     await prepareRewarded();
     const r = await AdMob.showRewardVideoAd();
-    void prepareRewarded();
     if (r && (r.amount ?? 1) >= 0) {
       const s = settings.value;
       const today = todayKey();
@@ -142,7 +157,6 @@ export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 
     }
     return 'unavailable';
   } catch (e) {
-    void prepareRewarded();
     return /CANCELLED|dismissed/i.test(String((e as any)?.code || (e as Error)?.message)) ? 'cancelled' : 'unavailable';
   }
 }
@@ -160,6 +174,6 @@ export async function applyTier() {
   if (isPremium()) await hideBanner();
   else if (adsReady.value) {
     await showBanner();
-    void loadAppOpen();
+    setTimeout(() => void loadAppOpen(), AD_GAP * 3);
   }
 }
