@@ -7,7 +7,7 @@ import { READ_LANGS, langInfo } from '../core/langs';
 import { setTheme, themeLabel } from './Unlock';
 import { createBackup, restoreBackup, translationsByStory, deleteTranslations, type SavedTr } from '../core/backup';
 import { stories, refreshStories } from '../core/library';
-import { listChapters, type Chapter } from '../core/db';
+import { listChapters, textHeads, type Chapter } from '../core/db';
 import { storyTitle } from './Library';
 import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
@@ -275,6 +275,8 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
   const [map, setMap] = useState<Map<string, SavedTr[]> | null>(null);
   const [open, setOpen] = useState('');
   const [chs, setChs] = useState<Chapter[]>([]);
+  // dòng đầu của bản dịch (tiêu đề đã dịch, dạng "Chapter X: …" theo ngôn ngữ đó), theo ngôn ngữ
+  const [heads, setHeads] = useState<Map<string, Map<number, string>>>(new Map());
   const load = async () => setMap(await translationsByStory());
   useEffect(() => {
     void load();
@@ -283,6 +285,8 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
     if (open === id) return setOpen('');
     setOpen(id);
     setChs(await listChapters(id));
+    const langs = [...new Set((map?.get(id) || []).map((x) => x.lang))];
+    setHeads(new Map(await Promise.all(langs.map(async (l) => [l, await textHeads(id, `tr:${l}`)] as const))));
   };
   const delStory = async (id: string, name: string, n: number) => {
     if (!(await confirmBox(t('trDeleteStory', { name, n }), { danger: true, okText: t('delete') }))) return;
@@ -330,7 +334,7 @@ function TranslationsSheet({ onClose }: { onClose: () => void }) {
                       const c = chs.find((x) => x.idx === it.idx);
                       return (
                         <div class="tr-ch" key={`${it.idx}|${it.lang}`}>
-                          <span class="grow ellipsis">{c ? (st.lang === 'zh' ? c.viTitle || c.title : c.title) : `#${it.idx + 1}`}</span>
+                          <span class="grow ellipsis">{heads.get(it.lang)?.get(it.idx) || (c ? (st.lang === 'zh' ? c.viTitle || c.title : c.title) : `#${it.idx + 1}`)}</span>
                           <span class="tr-lang">{langInfo(it.lang).native}</span>
                           <button class="icon-btn plain" onClick={() => void delCh(st.id, it)} aria-label={t('delete')}>
                             <Icon name="trash" size={16} />
