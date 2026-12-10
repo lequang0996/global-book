@@ -73,14 +73,14 @@ export async function initAds(): Promise<void> {
       // mở app lạnh: chỉ từ lần mở thứ 2 trở đi; hiện quảng cáo mở app trước, banner sau khi nó đóng
       if (settings.value.launches >= 2 && appOpenDue()) {
         await loadAppOpen();
-        if (await showAppOpen()) return void App.addListener('resume', () => void showAppOpen());
+        if (await showAppOpen()) return void App.addListener('resume', onResume);
       }
       await sleep(AD_GAP);
       await showBanner();
       setTimeout(() => void loadAppOpen(), AD_GAP * 3);
       setTimeout(() => void loadInterstitial(), AD_GAP * 6);
     }
-    App.addListener('resume', () => void showAppOpen());
+    App.addListener('resume', onResume);
   } catch {
     /* không có quảng cáo vẫn dùng app bình thường */
   }
@@ -175,18 +175,37 @@ function startTtsAdClock() {
     const now = Date.now();
     if (ttsState.value === 'playing') ttsListenMs += now - last;
     last = now;
-    if (ttsAdBusy || ttsListenMs < TTS_AD_EVERY || ttsState.value !== 'playing' || isPremium()) return;
-    if (document.visibilityState !== 'visible' || !adsReady.value || !fullscreenFree(now)) return;
-    if (!interLoaded) return void loadInterstitial();
-    ttsAdBusy = true;
-    ttsListenMs = 0;
-    patchSettings({ lastInter: now });
-    ttsPause();
-    void showInterAndWait().finally(() => {
-      ttsAdBusy = false;
-      ttsResume();
-    });
+    if (document.visibilityState === 'visible') tryTtsAd();
   }, 10_000);
+}
+
+/** Đủ 1 giờ nghe: tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp. Trả về true nếu đã hiện. */
+function tryTtsAd(): boolean {
+  const now = Date.now();
+  if (ttsAdBusy || ttsListenMs < TTS_AD_EVERY || ttsState.value !== 'playing' || isPremium()) return false;
+  if (!adsReady.value || !fullscreenFree(now)) return false;
+  if (!interLoaded) return void loadInterstitial(), false;
+  ttsAdBusy = true;
+  ttsListenMs = 0;
+  patchSettings({ lastInter: now });
+  ttsPause();
+  void showInterAndWait().finally(() => {
+    ttsAdBusy = false;
+    ttsResume();
+  });
+  return true;
+}
+
+/**
+ * Quay lại app: chỉ MỘT quảng cáo toàn màn hình. Đang nghe TTS thì không hiện quảng cáo mở app (không đè lên giọng đọc);
+ * nếu đã nghe đủ 1 giờ thì hiện quảng cáo xen kẽ của TTS thay vào.
+ */
+function onResume() {
+  if (ttsState.value === 'playing' || ttsAdBusy) {
+    tryTtsAd();
+    return;
+  }
+  void showAppOpen();
 }
 
 export async function onChapterChange(listening: boolean): Promise<void> {
