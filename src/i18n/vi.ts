@@ -234,6 +234,8 @@ export const vi = {
   plusF2: 'Ủng hộ nhà phát triển',
   proF1: 'Toàn bộ quyền lợi Plus',
   proF3: 'Biên tập truyện nhập từ file (EPUB/TXT) bằng Gemini',
+  needGeminiKey: 'Biên tập và dịch dùng Gemini nên cần API key của bạn (miễn phí, lấy tại Google AI Studio). Nhập key trong Cài đặt để dùng.',
+  enterGeminiKey: 'Nhập API key',
   seePro: 'Xem gói Pro',
   proF2: 'Xuất EPUB / danh sách tên: 30 lần mỗi tháng',
   subscribe: 'Đăng ký',

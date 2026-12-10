@@ -209,6 +209,10 @@ const confirmState = signal<ConfirmState | null>(null);
 export async function askPro(text: string, okText: string) {
   if (await confirmBox(text, { okText })) go({ name: 'premium' });
 }
+/** Biên tập / dịch cần API key Gemini: giải thích rồi mới chuyển đến ô nhập key trong Cài đặt. */
+export async function askGeminiKey(text: string, okText: string) {
+  if (await confirmBox(text, { okText })) go({ name: 'settings', focus: 'gemini' });
+}
 export function confirmBox(text: string, opts: { danger?: boolean; okText?: string } = {}): Promise<boolean> {
   return new Promise((resolve) => (confirmState.value = { text, ...opts, resolve }));
 }

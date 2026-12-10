@@ -3,7 +3,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askPro } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askPro, askGeminiKey } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
@@ -72,7 +72,7 @@ export function StoryPage({ id }: { id: string }) {
   };
   const onEditAll = async () => {
     if (!canEditStory(story)) return void askPro(t('fileEditPro'), t('seePro')); // truyện nhập từ file: gói Pro
-    if (!settings.value.geminiKeys.some((k) => k.trim())) return go({ name: 'settings', focus: 'gemini' });
+    if (!settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;

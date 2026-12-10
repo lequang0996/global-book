@@ -225,6 +225,8 @@ export const en: Record<keyof typeof vi, string> = {
   plusF2: 'Support the developer',
   proF1: 'Everything in Plus',
   proF3: 'Edit imported stories (EPUB/TXT) with Gemini',
+  needGeminiKey: 'Editing and translating use Gemini, so they need your API key (free from Google AI Studio). Enter it in Settings to continue.',
+  enterGeminiKey: 'Enter API key',
   seePro: 'See the Pro plan',
   proF2: 'Export EPUB / name list: 30 times a month',
   subscribe: 'Subscribe',
