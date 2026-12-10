@@ -58,6 +58,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   mỗi máy 5 lần/giờ. Không ghi email nhận góp ý vào repo/app. Bản web dev chỉ ghi vào `.devdrive/feedback/`. flow_check không bấm gửi.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
+- Trang Hướng dẫn sử dụng có HAI bản riêng trong `src/ui/guideContent.ts` (`GUIDE_VI` ngắn gọn, `GUIDE_EN` giải thích kỹ quy trình Nguyên văn → Convert → Biên tập → bản dịch, API key, xoay key/model); đổi tính năng thì sửa cả hai.
 - Phân tích tên (NER) phải cho kết quả GIỐNG HỆT công cụ tham chiếu Quick Translate Me (vbook_lac.py + analyzer.py +
   namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),

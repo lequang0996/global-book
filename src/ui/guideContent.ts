@@ -1,0 +1,162 @@
+/**
+ * Nội dung trang Hướng dẫn sử dụng: MỖI NGÔN NGỮ MỘT BẢN RIÊNG (không dịch 1-1).
+ * Bản tiếng Việt ngắn gọn; bản tiếng Anh giải thích kỹ quy trình (người đọc tiếng Anh đọc qua bản dịch Gemini từ bản tiếng Việt).
+ * Đổi tính năng thì sửa cả hai bản.
+ */
+import type { IconName } from './icons';
+
+export interface GuideSection {
+  icon: IconName;
+  title: string;
+  /** đoạn văn */
+  text?: string;
+  /** các bước / ý, hiện dạng danh sách */
+  steps?: string[];
+}
+
+export const GUIDE_VI: GuideSection[] = [
+  {
+    icon: 'home',
+    title: 'Chọn chế độ đọc',
+    text: 'Mỗi lần mở app sẽ hiện màn "Bạn muốn đọc gì?". Chọn Tiểu thuyết để vào thư viện truyện chữ (Manga TTS và Đọc tài liệu đang phát triển). Bấm icon ngôi nhà ở góc trái để quay lại màn này.',
+  },
+  {
+    icon: 'plus',
+    title: 'Thêm truyện',
+    steps: [
+      'Tab Online: thêm trang truyện bằng link, duyệt/tìm truyện, chạm truyện → "Thêm vào thư viện".',
+      'Hoặc bấm "+" để nhập file EPUB/TXT. App tự nhận diện truyện Trung/Việt và tách chương.',
+    ],
+  },
+  {
+    icon: 'book',
+    title: 'Convert, biên tập và nguyên văn',
+    steps: [
+      'Convert: bộ từ điển trên máy dịch thô tức thì, không cần mạng.',
+      'Biên tập: Gemini sửa bản convert thành văn mượt (cần API key Gemini trong Cài đặt). Khi bạn đọc, app tự biên tập cả truyện bắt đầu từ chương đang đọc; chương đã có người biên tập thì lấy về ngay.',
+      'Đổi giữa Nguyên văn / Convert / Biên tập bằng nút ở góc trên của trình đọc.',
+    ],
+  },
+  {
+    icon: 'sparkles',
+    title: 'API key Gemini',
+    text: 'Lấy key miễn phí tại aistudio.google.com/apikey, dán vào Cài đặt (mỗi dòng một key). App dùng một key đến khi hết lượt mới chuyển key tiếp theo; mọi key hết lượt thì chuyển sang model tiếp theo.',
+  },
+  {
+    icon: 'userSearch',
+    title: 'Tên riêng',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện tải cả truyện (1 chương/giây) rồi phân tích các chương đã có.',
+  },
+  {
+    icon: 'speaker',
+    title: 'Nghe truyện',
+    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo.',
+  },
+  {
+    icon: 'globe',
+    title: 'Đọc bằng ngôn ngữ khác',
+    text: 'Cài đặt → Ngôn ngữ đọc: chọn English, Español, 日本語… Mỗi chương được Gemini dịch từ bản biên tập tiếng Việt và chỉ lưu trên máy.',
+  },
+  {
+    icon: 'gem',
+    title: 'Kim cương & Premium',
+    text: 'Xem quảng cáo để nhận kim cương (tối đa 10 lần/ngày), điểm danh mỗi ngày. Gói Plus/Pro bỏ toàn bộ quảng cáo; gói Pro biên tập được truyện nhập từ file.',
+  },
+  {
+    icon: 'mail',
+    title: 'Góp ý',
+    text: 'Menu ở góc phải → Góp ý: gửi tối đa 3000 từ kèm 3 ảnh thẳng đến nhà phát triển.',
+  },
+];
+
+export const GUIDE_EN: GuideSection[] = [
+  {
+    icon: 'home',
+    title: 'Start: choose what to read',
+    text: 'Every time the app opens you see "What do you want to read?". Tap Novels to enter your library of web novels (Manga TTS and Documents & text are coming soon). The house icon at the top left always brings you back to this screen.',
+  },
+  {
+    icon: 'book',
+    title: 'How the app turns a Chinese novel into your language',
+    text: 'Most stories are Chinese web novels. Each chapter goes through up to four versions, and you can switch between them at any time with the button at the top left of the reader:',
+    steps: [
+      'Original: the Chinese text exactly as published.',
+      'Convert: an instant, rough Vietnamese version made on your phone by a built-in dictionary. It works offline but reads like a word-for-word draft.',
+      'Edit: Google Gemini rewrites the Convert draft into smooth, natural Vietnamese. Edited chapters are shared, so if another reader has already edited a chapter you get it instantly.',
+      'Your language (English, Español, 日本語…): Gemini translates the edited Vietnamese version into the language you chose. This is the version you normally read. It is stored only on your device.',
+    ],
+  },
+  {
+    icon: 'globe',
+    title: 'Step 1 · Choose your reading language',
+    steps: [
+      'Open Settings → Reading → Reading language.',
+      'By default it follows the app language (English). You can pick English, Español, Português, Français, Deutsch, Italiano, Русский, Bahasa Indonesia, ไทย, 日本語 or 한국어. Choose Tiếng Việt to read the Vietnamese edit directly.',
+      'Character and place names are written in Pinyin (for example Lin Feng) in Latin-script languages, and kept consistent across chapters.',
+    ],
+  },
+  {
+    icon: 'sparkles',
+    title: 'Step 2 · Add a free Gemini API key (required)',
+    text: 'Editing and translating are done by Google Gemini with your own key, so the app has no AI costs for you.',
+    steps: [
+      'Go to aistudio.google.com/apikey and sign in with a Google account.',
+      'Tap "Create API key" and copy the key (it starts with AIza).',
+      'In the app: Settings → Editing & translation → paste the key. You can paste several keys, one per line; one Google account can create keys in up to 10 projects.',
+      'Each key has a free daily quota (it resets at midnight Pacific time). The app keeps using one key until its quota runs out, then moves to the next key. When every key has run out for one Gemini model, it moves to the next model. Translation uses Gemini Flash Lite models (3.5, then 3.1).',
+      'If you open the translation without a key, the app explains why and takes you to the key field.',
+    ],
+  },
+  {
+    icon: 'plus',
+    title: 'Step 3 · Add a story',
+    steps: [
+      'Online tab: tap "+" and paste the link of a supported novel website. The site appears as a tile; open it to browse its tabs and genres or search.',
+      'Story titles and blurbs on these pages are shown in Vietnamese (made by the Convert dictionary). You can search in Vietnamese or Chinese.',
+      'Tap a story, then "Add to library".',
+      'You can also tap "+" in the Library to import your own EPUB/TXT file. Editing or translating imported files needs the Pro plan; online stories are free.',
+    ],
+  },
+  {
+    icon: 'list',
+    title: 'Step 4 · Read',
+    steps: [
+      'Open the story and tap a chapter. The reader opens in your language.',
+      'The first time a chapter is opened, Gemini first edits it in Vietnamese (skipped if someone already did) and then translates it. This usually takes 1–2 minutes; you can read the Convert version meanwhile.',
+      'While you read, the app keeps editing and translating the next chapters in the background, starting from the chapter you are on, so the following chapters are ready when you get there.',
+      'Not happy with a chapter? Use "Re-edit this chapter" in the reader.',
+      'Some websites protect their pages with a human check. If the reader shows "Verify", tap it and complete the check yourself; background work on that site pauses until you do.',
+      'Translations take space on your device. Remove them in Settings → Delete saved translations.',
+    ],
+  },
+  {
+    icon: 'userSearch',
+    title: 'Names and downloading a whole story',
+    steps: [
+      'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
+      'On a story page, "Analyze names (NER)" downloads the whole story (about one chapter per second, slower on protected sites) and analyses the downloaded chapters. Downloaded chapters can be read offline and exported as EPUB.',
+    ],
+  },
+  {
+    icon: 'speaker',
+    title: 'Listen',
+    steps: [
+      'Tap Listen in the reader. The app reads the version on screen with your phone\'s voice for that language and highlights the current sentence.',
+      'If there is no voice for your language, install one in Android Settings → Text-to-speech.',
+      'Playback continues with the screen off or in other apps, and moves on to the next chapter by itself. Control it from the notification.',
+    ],
+  },
+  {
+    icon: 'gem',
+    title: 'Diamonds & Premium',
+    steps: [
+      'Earn diamonds by watching an ad (up to 10 a day) and by checking in daily. Diamonds pay for extra EPUB/name exports.',
+      'Premium Plus and Pro remove all ads and unlock dark mode and backups. Pro also lets you edit and translate imported EPUB/TXT files.',
+    ],
+  },
+  {
+    icon: 'mail',
+    title: 'Feedback',
+    text: 'Menu (top right) → Feedback: send up to 3000 words and 3 screenshots straight to the developer. Add your email if you want a reply.',
+  },
+];

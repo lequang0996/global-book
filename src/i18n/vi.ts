@@ -297,7 +297,7 @@ export const vi = {
   guide1t: 'Thêm truyện',
   guide1d: 'Bấm “+” để nhập file EPUB/TXT, hoặc dán link truyện để đọc online. Ứng dụng tự nhận diện truyện Trung/Việt và tách chương.',
   guide2t: 'Từ điển & convert',
-  guide2d: 'Lần đầu mở app sẽ tự tải từ điển. Tab Convert dịch thô tức thì; chạm vào một chữ để tra và sửa nghĩa.',
+  guide2d: 'Lần đầu mở app sẽ tự tải từ điển. Tab Convert dịch thô tức thì trên máy; bôi đen để tra từ hoặc xoá rác.',
   guide3t: 'Biên tập bằng AI',
   guide3d: 'Nhập API key Gemini trong Cài đặt (1 tài khoản tạo 10 project, mỗi project 1 key); chưa có key thì không mở được tab Biên tập. Khi bạn đọc, app tự biên tập cả truyện bắt đầu từ chương đang đọc (có sẵn trên Drive thì lấy về), rồi kiểm tra câu sót tiếng Anh/Trung để dịch lại.',
   guide4t: 'Kho bản dịch dùng chung',

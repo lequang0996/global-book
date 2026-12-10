@@ -2154,6 +2154,16 @@ input[type='range'] {
   margin: 2px 0 4px;
   font-size: 16px;
 }
+.guide-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.guide-list li + li {
+  margin-top: 6px;
+}
 .guide-step p {
   margin: 0;
   color: var(--ink-2);

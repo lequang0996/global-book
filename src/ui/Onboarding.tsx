@@ -3,6 +3,7 @@ import { t, type Key } from '../i18n';
 import { Icon, Flag, Logo, type IconName } from './icons';
 import { back, Modal, stack } from './kit';
 import { patchSettings, settings, type UiLang } from '../core/settings';
+import { GUIDE_VI, GUIDE_EN } from './guideContent';
 
 export const GUIDE: { icon: IconName; t: Key; d: Key }[] = [
   { icon: 'plus', t: 'guide1t', d: 'guide1d' },
@@ -107,14 +108,21 @@ export function GuidePage() {
           <h1>{t('guideTitle')}</h1>
         </div>
         <div class="card stack" style={{ gap: '22px' }}>
-          {GUIDE.map((g) => (
-            <div class="guide-step" key={g.t}>
+          {(settings.value.uiLang === 'en' ? GUIDE_EN : GUIDE_VI).map((g) => (
+            <div class="guide-step" key={g.title}>
               <span class="n">
                 <Icon name={g.icon} size={20} />
               </span>
               <div>
-                <h3>{t(g.t)}</h3>
-                <p>{t(g.d)}</p>
+                <h3>{g.title}</h3>
+                {g.text && <p>{g.text}</p>}
+                {g.steps && (
+                  <ul class="guide-list">
+                    {g.steps.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           ))}

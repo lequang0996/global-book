@@ -286,7 +286,7 @@ export const en: Record<keyof typeof vi, string> = {
   guide1t: 'Add a book',
   guide1d: 'Tap “+” to import an EPUB/TXT file, or paste a story link to read online. The app detects Chinese/Vietnamese text and splits chapters automatically.',
   guide2t: 'Dictionaries & conversion',
-  guide2d: 'On first launch the app downloads its dictionaries. The Convert tab translates instantly; tap a word to look it up and fix it.',
+  guide2d: 'On first launch the app downloads its dictionaries. The Convert view gives an instant rough version on your device; select text to look it up or remove junk.',
   guide3t: 'AI editing',
   guide3d: 'Enter Gemini API keys in Settings (one Google account can create 10 projects, one key each); the Edit tab needs a key. While you read, the app edits the whole story starting from the current chapter (copies already on Drive are fetched), then re-translates leftover English/Chinese sentences.',
   guide4t: 'Shared translation library',
