@@ -26,7 +26,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).
 - Ngôn ngữ đọc (Cài đặt, và trong trình đọc: nút chọn bản → "Ngôn ngữ đọc"; `READ_LANGS` trong `src/core/langs.ts`; mặc định theo ngôn ngữ giao diện): tiếng Việt = bản biên tập; ngôn ngữ khác
   (English, Español, 日本語…) = Gemini dịch từ bản biên tập tiếng Việt (`translateChapter`, loại văn bản `tr:<mã>`), chỉ dùng `TRANSLATE_MODELS`
-  (gemini-3.5-flash-lite → gemini-3.1-flash-lite); bước biên tập tiếng Việt trước đó vẫn theo `MODEL_ORDER`.
+  (gemini-3.5-flash-lite → gemini-3.1-flash-lite); khi đọc ngôn ngữ khác tiếng Việt thì MỌI lệnh Gemini (kể cả bước biên tập tiếng Việt
+  trước khi dịch, phần hiển thị, tìm kiếm) chỉ dùng `TRANSLATE_MODELS` (`generate` tự chọn theo `translating()`); đọc tiếng Việt thì biên tập theo `MODEL_ORDER`.
   Gemini gọi kiểu luồng (SSE, `callStream`) để vòng tròn hiện % theo số dòng đã nhận (không được thì gọi kiểu thường); model quá tải (503)
   tạm tránh 15 giây, mọi model quá tải thì báo `geminiBusy` (không phải hết quota, không đánh dấu chương lỗi). Bản dịch khi chương đã có
   bản biên tập thì không phân tích tên lại.

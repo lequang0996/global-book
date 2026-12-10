@@ -8,7 +8,7 @@
  * lệch số dòng cũng tính là lỗi; hết 3 lượt thử lại -> bỏ qua chương (hôm sau / người khác thử lại).
  */
 import { appConfig } from './config';
-import { settings } from './settings';
+import { settings, translating } from './settings';
 import { HttpError, httpText } from './http';
 import { sleep } from './platform';
 
@@ -220,7 +220,8 @@ export async function generate(
   text: string,
   opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget; models?: string[]; onText?: (soFar: string) => void } = {},
 ): Promise<string> {
-  const ORDER = opts.models || MODEL_ORDER;
+  // đọc ngôn ngữ khác tiếng Việt: mọi lệnh Gemini (kể cả bước biên tập tiếng Việt trước khi dịch) chỉ dùng Flash Lite
+  const ORDER = opts.models || (translating() ? TRANSLATE_MODELS : MODEL_ORDER);
   const keys = settings.value.geminiKeys.filter((k) => k.trim());
   if (!keys.length) throw new GeminiError('NO_KEY', 'nokey');
   const sig = keys.join('\n');
