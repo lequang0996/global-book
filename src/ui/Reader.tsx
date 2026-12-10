@@ -401,10 +401,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       const busy = !!jobHere || queuedHere;
       return (
         <div class="empty">
-          <div class="art">{busy ? <ProgressRing p={jobHere?.progress || 0.02} size={48} /> : <Icon name="sparkles" size={38} />}</div>
+          <div class="art">{busy ? <ProgressRing p={jobHere?.progress || 0.02} size={72} label={`${Math.round((jobHere?.progress || 0) * 100)}%`} /> : <Icon name="sparkles" size={38} />}</div>
           <h3>{busy ? (isTr ? t('translating', { lang: langInfo(readingLang()).native }) : t('editing')) : isTr ? t('notTranslated', { lang: langInfo(readingLang()).native }) : t('notEdited')}</h3>
           {!busy && <p>{t('notEditedSub')}</p>}
-          {busy && jobHere && <p>{Math.round(jobHere.progress * 100)}%</p>}
           {!busy && lastError.value && (!lastErrorAt.value || lastErrorAt.value === `${id}|${idx}`) && <p class="small" style={{ color: 'var(--danger)' }}>{lastError.value}</p>}
           {!busy && (
             <button class="btn btn-primary" onClick={() => requestJob(isTr ? trKind() : 'edit')}>

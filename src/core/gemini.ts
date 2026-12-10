@@ -62,7 +62,102 @@ function quotaBlockMs(err: any): number {
   return (Number.isFinite(sec) && sec > 0 ? sec + 2 : 60) * 1000;
 }
 
-async function callOnce(model: string, keys: string[], keyIdx: number, system: string, text: string, json: boolean): Promise<string> {
+/** Lỗi HTTP của Gemini -> GeminiError (quota / quá tải / model / key / khác). */
+function httpError(status: number, bodyText: string): GeminiError {
+  let err: any = {};
+  try {
+    err = JSON.parse(bodyText).error || {};
+  } catch {
+    /* không phải JSON */
+  }
+  const msg = String(err.message || bodyText.slice(0, 200));
+  const st = String(err.status || '');
+  if (status === 429 || st === 'RESOURCE_EXHAUSTED' || /quota/i.test(msg)) {
+    const ge = new GeminiError(msg, 'quota');
+    ge.blockMs = quotaBlockMs(err);
+    return ge;
+  }
+  // model đang quá tải (503 UNAVAILABLE / 500): sang model khác, không tốn lượt thử lại
+  if (status === 503 || status === 500 || st === 'UNAVAILABLE') return new GeminiError(msg, 'busy');
+  if (status === 404 || (status === 400 && /model/i.test(msg) && /not.*found/i.test(msg))) return new GeminiError(msg, 'model');
+  if (status === 401 || status === 403 || /api key not valid/i.test(msg)) return new GeminiError(msg, 'key');
+  return new GeminiError(`HTTP ${status}: ${msg}`);
+}
+
+/** Kết quả cuối (gộp các phần trả về) -> văn bản; lỗi an toàn / rỗng / quá dài -> GeminiError. */
+function finish(blockReason: string | undefined, finishReason: string | undefined, out: string, hasCandidate: boolean): string {
+  if (blockReason) throw new GeminiError(`Blocked: ${blockReason}`, 'safety');
+  if (!hasCandidate) throw new GeminiError('Empty response');
+  if (!out.trim()) throw new GeminiError(`Empty (finishReason=${finishReason})`, SAFETY_REASONS.has(finishReason || '') ? 'safety' : 'other');
+  if (finishReason === 'MAX_TOKENS') throw new GeminiError('MAX_TOKENS');
+  return out;
+}
+
+/**
+ * Gọi kiểu luồng (SSE) bằng fetch để biết tiến độ: onText nhận phần văn bản đã có.
+ * Trả về null nếu không gọi được theo luồng (WebView chặn) -> gọi kiểu thường.
+ */
+async function callStream(url: string, body: string, timeout: number, onText: (soFar: string) => void): Promise<string | null> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeout);
+  let res: Response;
+  try {
+    res = await fetch(url.replace(':generateContent?', ':streamGenerateContent?alt=sse&'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      signal: ctl.signal,
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if ((e as Error).name === 'AbortError') throw new GeminiError('timeout');
+    return null; // mạng / CORS: thử kiểu thường
+  }
+  try {
+    if (!res.ok) throw httpError(res.status, await res.text());
+    if (!res.body) return null;
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let out = '';
+    let finishReason: string | undefined;
+    let blockReason: string | undefined;
+    let hasCandidate = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith('data:')) continue;
+        let d: any;
+        try {
+          d = JSON.parse(line.slice(5));
+        } catch {
+          continue;
+        }
+        if (d?.error) throw httpError(Number(d.error.code) || 500, JSON.stringify(d));
+        if (d?.promptFeedback?.blockReason) blockReason = d.promptFeedback.blockReason;
+        const c0 = d?.candidates?.[0];
+        if (!c0) continue;
+        hasCandidate = true;
+        out += ((c0.content?.parts || []) as any[]).filter((p) => !p.thought).map((p) => p.text || '').join('');
+        if (c0.finishReason) finishReason = c0.finishReason;
+        onText(out);
+      }
+    }
+    return finish(blockReason, finishReason, out, hasCandidate);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new GeminiError('timeout');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callOnce(model: string, keys: string[], keyIdx: number, system: string, text: string, json: boolean, onText?: (soFar: string) => void): Promise<string> {
   const g = appConfig.value.gemini;
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: system }] },
@@ -76,50 +171,23 @@ async function callOnce(model: string, keys: string[], keyIdx: number, system: s
     safetySettings: SAFETY,
   };
   const timeout = Number(g.request_timeout ?? 180) * 1000;
-  let data: any;
-  {
-    const key = keys[keyIdx];
-    let raw: string;
-    try {
-      raw = await httpText(`${API}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        timeoutMs: timeout,
-      });
-    } catch (e) {
-      if (e instanceof HttpError) {
-        let err: any = {};
-        try {
-          err = JSON.parse(e.body).error || {};
-        } catch {
-          /* không phải JSON */
-        }
-        const msg = String(err.message || e.body.slice(0, 200));
-        const status = String(err.status || '');
-        if (e.status === 429 || status === 'RESOURCE_EXHAUSTED' || /quota/i.test(msg)) {
-          const ge = new GeminiError(msg, 'quota');
-          ge.blockMs = quotaBlockMs(err);
-          throw ge;
-        }
-        // model đang quá tải (503 UNAVAILABLE / 500): sang model khác, không tốn lượt thử lại
-        if (e.status === 503 || e.status === 500 || status === 'UNAVAILABLE') throw new GeminiError(msg, 'busy');
-        if (e.status === 404 || (e.status === 400 && /model/i.test(msg) && /not.*found/i.test(msg))) throw new GeminiError(msg, 'model');
-        if (e.status === 401 || e.status === 403 || /api key not valid/i.test(msg)) throw new GeminiError(msg, 'key');
-        throw new GeminiError(`HTTP ${e.status}: ${msg}`);
-      }
-      throw new GeminiError(String((e as Error).message || e));
-    }
-    data = JSON.parse(raw);
+  const url = `${API}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keys[keyIdx])}`;
+  const payload = JSON.stringify(body);
+  if (onText) {
+    const out = await callStream(url, payload, timeout, onText);
+    if (out !== null) return out;
   }
-  if (data?.promptFeedback?.blockReason) throw new GeminiError(`Blocked: ${data.promptFeedback.blockReason}`, 'safety');
+  let raw: string;
+  try {
+    raw = await httpText(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, timeoutMs: timeout });
+  } catch (e) {
+    if (e instanceof HttpError) throw httpError(e.status, e.body);
+    throw new GeminiError(String((e as Error).message || e));
+  }
+  const data = JSON.parse(raw);
   const c0 = data?.candidates?.[0];
-  if (!c0) throw new GeminiError('Empty response');
-  const out = ((c0.content?.parts || []) as any[]).filter((p) => !p.thought).map((p) => p.text || '').join('');
-  if (!out.trim())
-    throw new GeminiError(`Empty (finishReason=${c0.finishReason})`, SAFETY_REASONS.has(c0.finishReason) ? 'safety' : 'other');
-  if (c0.finishReason === 'MAX_TOKENS') throw new GeminiError('MAX_TOKENS');
-  return out;
+  const out = ((c0?.content?.parts || []) as any[]).filter((p) => !p.thought).map((p) => p.text || '').join('');
+  return finish(data?.promptFeedback?.blockReason, c0?.finishReason, out, !!c0);
 }
 
 /** Thời gian chờ trước mỗi lần thử lại khi lỗi (không phải hết quota): tối đa 3 lần. */
@@ -150,7 +218,7 @@ function waitCancellable(ms: number, cancel?: CancelToken) {
 export async function generate(
   system: string,
   text: string,
-  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget; models?: string[] } = {},
+  opts: { validate?: (out: string) => string | null; json?: boolean; cancel?: CancelToken; log?: (m: string) => void; retry?: RetryBudget; models?: string[]; onText?: (soFar: string) => void } = {},
 ): Promise<string> {
   const ORDER = opts.models || MODEL_ORDER;
   const keys = settings.value.geminiKeys.filter((k) => k.trim());
@@ -180,7 +248,7 @@ export async function generate(
         continue;
       }
       try {
-        const out = await callOnce(model, keys, k, system, text, !!opts.json);
+        const out = await callOnce(model, keys, k, system, text, !!opts.json, opts.onText);
         const problem = opts.validate?.(out);
         if (problem) throw new GeminiError(problem, 'validate');
         return out;
@@ -189,7 +257,8 @@ export async function generate(
         lastErr = ge;
         if (ge.code === 'nokey' || ge.code === 'cancel') throw ge;
         if (ge.code === 'busy') {
-          for (let i = 0; i < keys.length; i++) blocked.set(`${model}|${i}`, Date.now() + 60_000);
+          // quá tải thường chỉ vài giây: tạm tránh model này 15 giây rồi thử lại (trước đây 60 giây làm chương chờ rất lâu)
+          for (let i = 0; i < keys.length; i++) blocked.set(`${model}|${i}`, Date.now() + 15_000);
           opts.log?.(`[${model}] quá tải → model tiếp theo`);
           break;
         }
@@ -236,7 +305,9 @@ export async function generate(
     await waitCancellable(soonest - now, opts.cancel);
   }
   if (refused.size && lastErr?.code !== 'quota' && lastErr?.code !== 'key') lastErr = new GeminiError('safety', 'safety');
-  throw lastErr && !['model', 'busy'].includes(lastErr.code) ? lastErr : new GeminiError('All keys/models exhausted', 'quota');
+  // mọi model chỉ báo quá tải (503): báo "Gemini đang quá tải", không phải hết quota
+  if (lastErr?.code === 'busy') throw new GeminiError('All models overloaded', 'busy');
+  throw lastErr && lastErr.code !== 'model' ? lastErr : new GeminiError('All keys/models exhausted', 'quota');
 }
 
 const splitOut = (out: string) =>
@@ -322,6 +393,10 @@ export async function processLines(
       cancel: opts.cancel,
       log: opts.log,
       models: opts.models,
+      // tiến độ trong lúc Gemini đang trả về: số dòng đã nhận / số dòng của phần này
+      onText: opts.onProgress
+        ? (soFar) => opts.onProgress!(done + Math.min(ids.length - 1, (soFar.match(/\n/g) || []).length), idx.length)
+        : undefined,
       retry,
       validate: (o) => {
         const got = splitOut(o);

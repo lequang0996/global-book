@@ -269,7 +269,10 @@ export async function translateChapter(
   const kind = `tr:${lang}` as const;
   const have = await getText(story.id, ch.idx, kind);
   if (have && have.length) return have;
-  const vi = (await findEdited(story, ch, log)) || (await editChapter(story, ch, cancel, log, (p) => onProgress?.(p * 0.5)));
+  // đã có bản biên tập (trên máy / Drive): cả vòng tiến độ dành cho bước dịch; chưa có thì biên tập trước (nửa đầu)
+  const had = await findEdited(story, ch, log);
+  const vi = had || (await editChapter(story, ch, cancel, log, (p) => onProgress?.(p * 0.5)));
+  const base = had ? 0 : 0.5;
   const names = await listNames(story.id);
   const info = langInfo(lang);
   const glossary = names
@@ -283,7 +286,7 @@ export async function translateChapter(
     check: lang === 'vi' ? undefined : untranslated,
     cancel,
     log,
-    onProgress: (d, t) => onProgress?.(0.5 + 0.5 * (d / t)),
+    onProgress: (d, t) => onProgress?.(base + (1 - base) * (d / t)),
   });
   if (lang === 'en') out[0] = out[0].replace(/^Chương\s*(\d+)\s*[:：]?\s*/i, 'Chapter $1: ').replace(/:\s*$/, '');
   await putText(story.id, ch.idx, kind, out);

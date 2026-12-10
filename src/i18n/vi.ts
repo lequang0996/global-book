@@ -334,6 +334,7 @@ export const vi = {
   exportSub: 'Dùng {n} kim cương cho 1 lần xuất (còn {left}/{max} lượt trong tháng). Gói Plus: 5 lượt, Pro: 30 lượt mỗi tháng.',
   nerAllNote: 'Phân tích tên chỉ chạy trên các chương đã tải về máy. App bắt đầu tải {n} chương còn lại (1 chương mỗi {s} giây, miễn phí); chương nào lỗi sẽ được tải lại một lần, vẫn lỗi thì bỏ qua. Tải xong bấm Phân tích tên lần nữa để có đủ cả truyện.',
   geminiSafety: 'Gemini từ chối biên tập chương này (bộ lọc nội dung của Google) ở mọi model. Bạn vẫn đọc được bản convert.',
+  geminiBusy: 'Gemini đang quá tải (máy chủ Google bận), không phải do hết lượt. Thử lại sau vài phút.',
   geminiQuota: 'Các API key đã hết lượt dùng Gemini lúc này (hạn mức theo ngày reset lúc 14–15h giờ Việt Nam). Thêm key khác hoặc thử lại sau.',
   rdDictLoading: 'Đang tải từ điển convert… {p}%. Chương sẽ tự hiện khi tải xong.',
   onlineVerifyLater: 'Trang đang yêu cầu xác minh; việc tải nền tạm dừng. Mở một chương để xác minh rồi app tự chạy tiếp.',

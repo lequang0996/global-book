@@ -4152,3 +4152,9 @@ input[type='range'] {
   color: var(--ink-2);
   background: var(--surface);
 }
+
+.ring-label {
+  fill: var(--ink);
+  font-weight: 800;
+  font-family: var(--font-ui);
+}

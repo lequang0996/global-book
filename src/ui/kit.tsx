@@ -316,7 +316,7 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
   );
 }
 
-export function ProgressRing({ p, size = 22 }: { p: number; size?: number }) {
+export function ProgressRing({ p, size = 22, label }: { p: number; size?: number; label?: string }) {
   const r = (size - 4) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -333,6 +333,11 @@ export function ProgressRing({ p, size = 22 }: { p: number; size?: number }) {
         stroke-dasharray={`${c * Math.max(0.04, Math.min(1, p))} ${c}`}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
       />
+      {label && (
+        <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" class="ring-label" style={{ fontSize: `${Math.round(size * 0.26)}px` }}>
+          {label}
+        </text>
+      )}
     </svg>
   );
 }

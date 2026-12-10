@@ -123,7 +123,9 @@ async function work() {
     try {
       const onP = (p: number) => setActive(job, { progress: p });
       // tên riêng của chương được phân tích trước để convert/biên tập dùng đúng tên
-      if (story.lang === 'zh') {
+      // bản dịch mà chương đã có bản biên tập: không cần phân tích tên lại (đỡ chờ), dịch luôn
+      const skipNer = job.kind !== 'edit' && !!(await getText(story.id, ch.idx, 'edit'));
+      if (story.lang === 'zh' && !skipNer) {
         await ensureSource(story, ch).catch(() => {});
         const n = await autoNames(story, [ch.idx]);
         if (n) log(`NER +${n}`);
@@ -146,12 +148,14 @@ async function work() {
         log(`⏸ ${msg}`);
         continue;
       }
-      lastErrorAt.value = ['quota', 'nokey', 'key'].includes(code) ? '' : `${job.storyId}|${job.idx}`;
-      lastError.value = code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'safety' ? t('geminiSafety') : msg;
+      lastErrorAt.value = ['quota', 'nokey', 'key', 'busy'].includes(code) ? '' : `${job.storyId}|${job.idx}`;
+      lastError.value =
+        code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'busy' ? t('geminiBusy') : code === 'safety' ? t('geminiSafety') : msg;
       log(`✗ ${msg}`);
       // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
-      if (!['quota', 'nokey', 'key'].includes(code)) markFailed(job);
-      if (code === 'quota' || code === 'nokey' || code === 'key') {
+      // Gemini quá tải không phải lỗi của chương: không đánh dấu, lần mở sau / bấm "Dịch ngay" sẽ thử lại
+      if (!['quota', 'nokey', 'key', 'busy'].includes(code)) markFailed(job);
+      if (code === 'quota' || code === 'nokey' || code === 'key' || code === 'busy') {
         queue.value = [];
         return;
       }
