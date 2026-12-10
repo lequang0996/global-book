@@ -3,7 +3,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askPro } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
@@ -71,7 +71,7 @@ export function StoryPage({ id }: { id: string }) {
     setSheet('ner');
   };
   const onEditAll = async () => {
-    if (!canEditStory(story)) return (toast(t('fileEditPro')), go({ name: 'premium' })); // truyện nhập từ file: gói Pro
+    if (!canEditStory(story)) return void askPro(t('fileEditPro'), t('seePro')); // truyện nhập từ file: gói Pro
     if (!settings.value.geminiKeys.some((k) => k.trim())) return go({ name: 'settings', focus: 'gemini' });
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;

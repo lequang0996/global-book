@@ -205,6 +205,10 @@ interface ConfirmState {
   resolve: (v: boolean) => void;
 }
 const confirmState = signal<ConfirmState | null>(null);
+/** Truyện nhập từ file: biên tập là quyền lợi gói Pro -> giải thích rồi mới mở trang Premium. */
+export async function askPro(text: string, okText: string) {
+  if (await confirmBox(text, { okText })) go({ name: 'premium' });
+}
 export function confirmBox(text: string, opts: { danger?: boolean; okText?: string } = {}): Promise<boolean> {
   return new Promise((resolve) => (confirmState.value = { text, ...opts, resolve }));
 }

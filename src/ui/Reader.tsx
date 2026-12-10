@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select } from './kit';
+import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askPro } from './kit';
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
@@ -41,7 +41,7 @@ let gateStory: Story | null = null;
 const gateWhy = (v: Tab): '' | 'key' | 'pro' =>
   v !== 'edit' && v !== 'tr' ? '' : gateStory && !canEditStory(gateStory) ? 'pro' : !hasGeminiKey() ? 'key' : '';
 const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
-const gateGo = (v: Tab) => (gateWhy(v) === 'pro' ? (toast(t('fileEditPro')), go({ name: 'premium' })) : go({ name: 'settings', focus: 'gemini' }));
+const gateGo = (v: Tab) => (gateWhy(v) === 'pro' ? void askPro(t('fileEditPro'), t('seePro')) : go({ name: 'settings', focus: 'gemini' }));
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
   const [story, setStory] = useState<Story | null>(null);
