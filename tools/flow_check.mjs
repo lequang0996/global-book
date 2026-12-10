@@ -279,9 +279,10 @@ async function main() {
       adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
       await sleep(3000);
       if (!(await connect())) fail('mất kết nối WebView sau khi trở lại');
-      const done = await waitFor(`return !${T}.dlJobs()['${webId}']`, 90000, 2000);
-      if (!done) return warn(`tải ${n} chương chưa xong sau 90 giây`);
-      return `${n} chương`;
+      const j = await waitFor(`const j=${T}.dlJobs()['${webId}'];return j&&!j.running?j:null`, 120000, 2000);
+      if (!j) return warn(`tải ${n} chương chưa xong sau 2 phút: ${JSON.stringify(await ev(`return ${T}.dlJobs()['${webId}']||null`))}`);
+      if (!j.done) return warn(`không tải được chương nào (${j.failed} lỗi: trang đòi xác minh hoặc chặn máy ảo)`);
+      return `${j.done}/${j.total} chương tải xong` + (j.failed ? `, ${j.failed} lỗi` : '');
     }, { soft: true });
   }
 
