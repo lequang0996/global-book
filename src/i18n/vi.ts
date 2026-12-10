@@ -136,6 +136,8 @@ export const vi = {
   notTranslated: 'Chưa có bản {lang}',
   translateNow: 'Dịch ngay',
   editing: 'Đang biên tập…',
+  reTranslateChapter: 'Dịch lại chương này',
+  reTranslateStarted: 'Đang dịch lại chương này sang {lang} bằng Gemini…',
   reEditChapter: 'Biên tập lại chương này',
   reEditStarted: 'Đang biên tập lại chương này bằng Gemini…',
   saved: 'Đã lưu',

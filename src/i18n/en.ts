@@ -132,6 +132,8 @@ export const en: Record<keyof typeof vi, string> = {
   notTranslated: 'No {lang} version yet',
   translateNow: 'Translate now',
   editing: 'Editing…',
+  reTranslateChapter: 'Translate this chapter again',
+  reTranslateStarted: 'Translating this chapter into {lang} again with Gemini…',
   reEditChapter: 'Re-edit this chapter',
   reEditStarted: 'Re-editing this chapter with Gemini…',
   saved: 'Saved',

@@ -368,7 +368,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     if (gateWhy(kind === 'edit' ? 'edit' : 'tr')) return gateGo(kind === 'edit' ? 'edit' : 'tr');
     lastError.value = '';
     enqueue([{ storyId: id, idx, kind, ...(force ? { force } : {}) }], true);
-    if (force) toast(t('reEditStarted'));
+    if (force) toast(kind === 'edit' ? t('reEditStarted') : t('reTranslateStarted', { lang: langInfo(kind.slice(3)).native }));
   };
 
   // ---------------------------------------------------------------- hiển thị
@@ -530,6 +530,18 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               <button class="btn btn-sm btn-ghost" disabled={!!jobHere || queuedHere} onClick={() => requestJob('edit', true)}>
                 {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
                 {jobHere || queuedHere ? t('editing') : t('reEditChapter')}
+              </button>
+            </div>
+          )}
+          {!loading && tab === 'tr' && content.tr && (
+            <div class="row" style={{ justifyContent: 'center', marginTop: '24px', fontFamily: 'var(--font-ui)' }}>
+              <button class="btn btn-sm btn-ghost" disabled={!!jobHere || queuedHere} onClick={() => requestJob(trKind(), true)}>
+                {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
+                {jobHere
+                  ? `${t('translating', { lang: langInfo(readingLang()).native })} ${Math.round(jobHere.progress * 100)}%`
+                  : queuedHere
+                    ? t('translating', { lang: langInfo(readingLang()).native })
+                    : t('reTranslateChapter')}
               </button>
             </div>
           )}
