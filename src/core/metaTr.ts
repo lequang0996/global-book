@@ -16,7 +16,7 @@ const pending = new Set<string>();
 const failed = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let running = false;
-const BATCH = 80;
+const BATCH = 40;
 
 const hasKey = () => settings.value.geminiKeys.some((k) => k.trim());
 
@@ -47,6 +47,50 @@ Input: a JSON array of strings (Chinese, or Vietnamese machine translations of C
 - Do not leave any string in Chinese or Vietnamese.`;
 }
 
+/** Dịch một lô; trả về false nếu nên dừng (hết quota / quá tải: thử lại sau). Lô lỗi khác thì chia đôi dịch tiếp. */
+async function translateBatch(lang: string, batch: string[]): Promise<boolean> {
+  try {
+    const out = await generate(prompt(lang), JSON.stringify(batch), {
+      json: true,
+      models: TRANSLATE_MODELS,
+      validate: (o) => {
+        try {
+          const a = JSON.parse(o);
+          return Array.isArray(a) && a.length === batch.length ? null : 'Length mismatch';
+        } catch {
+          return 'Bad JSON';
+        }
+      },
+    });
+    const arr = JSON.parse(out) as unknown[];
+    if (readingLang() !== lang) return true; // đã đổi ngôn ngữ giữa chừng
+    const next = { ...cache.value };
+    batch.forEach((s, i) => {
+      const v = String(arr[i] ?? '').trim();
+      if (v) next[s] = v;
+    });
+    cache.value = next;
+    save(lang);
+    return true;
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code === 'busy' || code === 'quota') {
+      // Gemini quá tải / hết lượt: để lại hàng chờ, thử lại sau 30 giây
+      batch.forEach((s) => pending.add(s));
+      setTimeout(() => void run(), 30_000);
+      return false;
+    }
+    if (code === 'nokey' || code === 'key' || code === 'cancel') return false;
+    if (batch.length > 1) {
+      // lô lỗi (lệch số dòng…): chia đôi để phần còn lại vẫn dịch được
+      const h = Math.ceil(batch.length / 2);
+      return (await translateBatch(lang, batch.slice(0, h))) && translateBatch(lang, batch.slice(h));
+    }
+    failed.add(batch[0]); // lần mở app sau thử lại
+    return true;
+  }
+}
+
 async function run() {
   if (running) return;
   running = true;
@@ -55,42 +99,11 @@ async function run() {
       const lang = readingLang();
       if (!translating() || !hasKey()) return pending.clear();
       await ensureLoaded(lang);
-      // lấy ra khỏi hàng chờ mọi chữ đã xét (kể cả chữ đã có bản dịch) để vòng lặp luôn kết thúc
-      const take = [...pending].slice(0, BATCH * 2);
-      take.forEach((s) => pending.delete(s));
-      const batch = take.filter((s) => !(s in cache.value)).slice(0, BATCH);
-      take.slice(0, take.length).forEach((s) => !batch.includes(s) && !(s in cache.value) && pending.add(s));
+      const batch = [...pending].filter((s) => !(s in cache.value)).slice(0, BATCH);
+      // bỏ khỏi hàng chờ cả chữ đã có bản dịch để vòng lặp luôn kết thúc
+      for (const s of [...pending]) if (s in cache.value || batch.includes(s)) pending.delete(s);
       if (!batch.length) continue;
-      try {
-        const out = await generate(prompt(lang), JSON.stringify(batch), {
-          json: true,
-          models: TRANSLATE_MODELS,
-          validate: (o) => {
-            try {
-              const a = JSON.parse(o);
-              return Array.isArray(a) && a.length === batch.length ? null : 'Length mismatch';
-            } catch {
-              return 'Bad JSON';
-            }
-          },
-        });
-        const arr = JSON.parse(out) as unknown[];
-        if (readingLang() !== lang) continue; // đã đổi ngôn ngữ giữa chừng
-        const next = { ...cache.value };
-        batch.forEach((s, i) => {
-          const v = String(arr[i] ?? '').trim();
-          if (v) next[s] = v;
-        });
-        cache.value = next;
-        save(lang);
-      } catch (e) {
-        // Gemini quá tải: thử lại sau 30 giây; lỗi khác: lần mở app sau thử lại
-        if ((e as { code?: string }).code === 'busy') {
-          batch.forEach((s) => pending.add(s));
-          setTimeout(() => void run(), 30_000);
-        } else batch.forEach((s) => failed.add(s));
-        return;
-      }
+      if (!(await translateBatch(lang, batch))) return;
     }
   } finally {
     running = false;
@@ -101,7 +114,7 @@ function request(src: string) {
   if (pending.has(src) || failed.has(src)) return;
   pending.add(src);
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => void run(), 400);
+  timer = setTimeout(() => void run(), 400); // gom các chữ của cùng một màn hình thành một lô
 }
 
 /**
@@ -122,4 +135,55 @@ export function tx(src: string | undefined | null, vi?: string | null): string {
   if (hit) return hit;
   request(s);
   return shown;
+}
+
+const VI_MARK = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+const zhMemo = new Map<string, string[]>();
+
+/**
+ * Từ khoá tìm kiếm viết bằng ngôn ngữ đọc (tiếng Anh…) -> chữ Hán để tìm trên trang Trung.
+ * Trước hết dò ngược bản dịch đã lưu (tên truyện đã thấy), rồi hỏi Gemini (TRANSLATE_MODELS).
+ * Trả [] nếu đang đọc tiếng Việt, từ khoá có dấu tiếng Việt / chữ Hán, hoặc chưa có key (dùng cách dịch ngược QT).
+ */
+export async function zhFromForeign(query: string): Promise<string[]> {
+  const q = query.trim();
+  if (!q || !translating() || !hasKey() || VI_MARK.test(q) || /[㐀-鿿]/.test(q)) return [];
+  const lang = readingLang();
+  const key = `${lang}|${q.toLowerCase()}`;
+  const hit = zhMemo.get(key);
+  if (hit) return hit;
+  await ensureLoaded(lang);
+  const lower = q.toLowerCase();
+  // tên đã dịch trùng khớp / chứa từ khoá: dùng luôn chữ Hán gốc
+  const known = Object.entries(cache.value)
+    .filter(([zh, v]) => /[㐀-鿿]/.test(zh) && zh.length <= 30 && v.toLowerCase().includes(lower))
+    .sort((a, b) => +(b[1].toLowerCase() !== lower) - +(a[1].toLowerCase() !== lower) || a[0].length - b[0].length)
+    .map(([zh]) => zh)
+    .slice(0, 2);
+  let guess: string[] = [];
+  try {
+    const info = langInfo(lang);
+    const out = await generate(
+      `The user searches a Chinese web-novel site with a query written in ${info.name}. Give the Chinese search terms most likely to find it: the original Chinese title if the query is a translated novel title (Traditional Chinese first, then Simplified if different), otherwise short Chinese keywords. Character names in Pinyin -> Chinese characters. Output a JSON array of at most 3 strings, best first.`,
+      q,
+      {
+        json: true,
+        models: TRANSLATE_MODELS,
+        validate: (o) => {
+          try {
+            const a = JSON.parse(o);
+            return Array.isArray(a) && a.length ? null : 'Bad list';
+          } catch {
+            return 'Bad JSON';
+          }
+        },
+      },
+    );
+    guess = (JSON.parse(out) as unknown[]).map((x) => String(x).trim()).filter((x) => /[㐀-鿿]/.test(x));
+  } catch {
+    /* không gọi được Gemini: chỉ dùng tên đã biết */
+  }
+  const res = [...new Set([...known, ...guess])].slice(0, 4);
+  if (res.length) zhMemo.set(key, res);
+  return res;
 }

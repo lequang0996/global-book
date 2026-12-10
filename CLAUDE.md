@@ -33,6 +33,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Đọc ngôn ngữ khác tiếng Việt thì phần hiển thị (tên truyện, tác giả, giới thiệu, tên chương ở thư viện/trang truyện/mục lục/trình đọc,
   chữ của trang Đọc online) cũng được Gemini dịch theo lô (`tx` trong `src/core/metaTr.ts`, `TRANSLATE_MODELS`, lưu kv `mtr:<mã>` trên máy);
   chưa có key / chưa dịch xong thì hiện bản tiếng Việt. Danh sách xoá bản dịch ghi rõ ngôn ngữ của từng bản.
+  Tìm kiếm ở Đọc online khi đọc ngôn ngữ khác: từ khoá không dấu tiếng Việt được đổi sang chữ Hán bằng tên đã dịch + Gemini (`zhFromForeign`),
+  từ khoá tiếng Việt vẫn dùng `zhQuery` (từ điển QT).
 - Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
   Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated, lưu thành MỘT file EPUB mỗi truyện nằm thẳng trong Translated
   (`Tên Trung - Tên Việt - <nguồn>.epub`, vd. `… - sto9.epub`, `… - 69shuba.epub`: mỗi nguồn một file, máy đọc nguồn nào lấy file nguồn đó;

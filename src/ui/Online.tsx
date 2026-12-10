@@ -13,7 +13,7 @@ import { isNative } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
 import { viCached, viMany, zhQuery } from '../core/web/vi';
-import { tx } from '../core/metaTr';
+import { tx, zhFromForeign } from '../core/metaTr';
 
 /** Chữ của trang nguồn: bản QT tiếng Việt, hoặc bản dịch sang ngôn ngữ đọc (Gemini) khi đọc ngôn ngữ khác. */
 const dv = (zh: string) => tx(zh, viCached(zh));
@@ -38,7 +38,9 @@ const setFeed = (f: Feed) => (feeds.value = { ...feeds.value, [f.key]: f });
 const zhOf = signal<Record<string, string>>({});
 async function searchZh(site: SiteAdapter, query: string, page: number) {
   // thử lần lượt các cách dịch ngược (tốt nhất trước) tới khi có kết quả
-  const list = await zhQuery(query);
+  // tiếng Anh / ngôn ngữ đọc khác: Gemini (và tên đã dịch) đổi sang chữ Hán; tiếng Việt: từ điển QT
+  const foreign = await zhFromForeign(query);
+  const list = foreign.length ? foreign : await zhQuery(query);
   let last = { items: [] as SiteItem[], next: '' };
   for (const zh of list) {
     zhOf.value = { ...zhOf.value, [query]: zh };
@@ -378,8 +380,9 @@ function ErrorBox({ msg, onRetry }: { msg: string; onRetry: () => void }) {
 interface ViDetail extends SiteDetail {
   viName: string;
   viIntro: string;
-  info: string[];
+  info: InfoRow[];
 }
+type InfoRow = ['author' | 'onlineCategory' | 'onlineStatus', string, string];
 
 function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem; onClose: () => void }) {
   const [d, setD] = useState<ViDetail | null>(null);
@@ -394,13 +397,12 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
         const x = await site.detail(item.link);
         const introLines = x.intro.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         const [viName, author, category, status, ...intro] = await viMany([x.name, x.author, x.category, x.status, ...introLines]);
-        const info = [
-          author && `${t('author')}: ${author}`,
-          category && `${t('onlineCategory')}: ${category}`,
-          status && `${t('onlineStatus')}: ${status}`,
-          x.updated && `${t('onlineUpdated')}: ${x.updated}`,
-          x.chapters > 0 && t('onlineChapters', { n: x.chapters }),
-        ].filter(Boolean) as string[];
+        // mỗi dòng: [nhãn, chữ gốc, bản QT] — dịch sang ngôn ngữ đọc lúc hiển thị (tx)
+        const info: InfoRow[] = [
+          ['author', x.author, author],
+          ['onlineCategory', x.category, category],
+          ['onlineStatus', x.status, status],
+        ].filter((r) => r[2]) as InfoRow[];
         if (alive) setD({ ...x, viName, viIntro: intro.join('\n'), info });
       } catch (e) {
         if (alive) setErr((e as Error).message);
@@ -435,7 +437,13 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
           <div class="small faint">{t('originalName')}: {d?.name || item.name}</div>
           {d && (
             <div class="tiny faint" style={{ whiteSpace: 'pre-line', marginTop: '6px' }}>
-              {d.info.join('\n')}
+              {[
+                ...d.info.map(([k, zh, vi]) => `${t(k)}: ${tx(zh, vi)}`),
+                d.updated && `${t('onlineUpdated')}: ${d.updated}`,
+                d.chapters > 0 && t('onlineChapters', { n: d.chapters }),
+              ]
+                .filter(Boolean)
+                .join('\n')}
             </div>
           )}
           {!d && !err && <div class="spinner" style={{ marginTop: '8px' }} />}
