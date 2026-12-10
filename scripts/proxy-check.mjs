@@ -86,5 +86,21 @@ ok('getChapter trả dấu vân tay nguyên văn', gs.ok && gs.data?.sig === sig
 const go = await call('getChapter', { folder: `${sfolder} - 69shuba`, key: folder, source: '69shuba', number: '1' });
 ok('nguồn khác không đọc file của sto9', go.ok && (!go.data || !/- sto9\.epub$/.test(go.data.name)), go.ok ? (go.data ? go.data.name : 'null') : go.error);
 
+// Góp ý: gửi 1 email thật (kèm 1 ảnh nhỏ) đến chủ ứng dụng; quá 3000 từ phải bị từ chối
+if (process.env.GB_SKIP_FEEDBACK !== '1') {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPpfDwAEbAHmGQbIrwAAAABJRU5ErkJggg==';
+  const dev = 'selftest-' + Date.now();
+  const fb = await call('feedback', {
+    text: 'Kiểm tra tự động: Góp ý từ GitHub Actions (proxy-check). Nếu bạn nhận được thư này kèm 1 ảnh thì chức năng Góp ý hoạt động.',
+    contact: '',
+    dev,
+    meta: 'proxy-check · GitHub Actions',
+    images: [{ name: 'kiem-tra.png', data: png }],
+  });
+  ok('feedback gửi email (kèm 1 ảnh)', fb.ok && fb.data?.sent === true, fb.ok ? 'đã gửi' : fb.error);
+  const long = await call('feedback', { text: 'từ '.repeat(3001), dev });
+  ok('feedback quá 3000 từ bị từ chối', !long.ok && long.error === 'TOO_LONG', long.ok ? 'lại gửi được' : long.error);
+}
+
 console.log(fail ? `::error::${fail} kiểm tra lỗi` : 'Tất cả chức năng Apps Script hoạt động đúng');
 process.exit(fail ? 1 : 0);
