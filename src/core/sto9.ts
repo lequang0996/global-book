@@ -135,7 +135,12 @@ export function chapterLines(doc: Document, title: string, strip: (l: string) =>
     .map((l) => l.replace(/　/g, ' ').replace(/ /g, ' ').trim())
     .filter(Boolean)
     .filter((l) => !strip(l) && !/^\(本章完\)$|^（本章完）$/.test(l));
+  // dòng đầu nội dung thường lặp lại tiêu đề ("第1章 歸零"); title có thể đã bỏ phần số chương ("歸零"),
+  // và số chương trong nội dung có khi lệch với mục lục ("第865章" so với "第866章") -> so cả phần tên sau số chương
   const norm = (s: string) => s.replace(/\s/g, '');
-  if (lines.length && title && norm(lines[0]) === norm(title)) lines = lines.slice(1);
+  const NUM = /^第[\d零〇一二三四五六七八九十百千万萬两兩]+[章节節回]/;
+  const bare = (s: string) => norm(s).replace(NUM, '').replace(/^[：:、.\-—]+/, '');
+  if (lines.length && title && (norm(lines[0]) === norm(title) || (NUM.test(norm(lines[0])) && bare(lines[0]) === bare(title))))
+    lines = lines.slice(1);
   return joinBroken(lines);
 }

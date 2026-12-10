@@ -282,7 +282,9 @@ export async function convertChapter(story: Story, ch: Chapter): Promise<LineRes
 }
 
 export async function touchStory(story: Story, patch: Partial<Story>) {
-  const s = (await getStory(story.id)) || story;
+  const s = await getStory(story.id);
+  // truyện đã bị xoá trong lúc việc nền (biên tập, tải) còn chạy: không ghi lại, nếu không truyện "sống lại" trong thư viện
+  if (!s) return Object.assign({ ...story }, patch);
   Object.assign(s, patch, { updatedAt: Date.now() });
   await putStory(s);
   stories.value = stories.value.map((x) => (x.id === s.id ? s : x)).sort((a, b) => b.updatedAt - a.updatedAt);

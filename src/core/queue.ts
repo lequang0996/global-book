@@ -78,6 +78,11 @@ export function enqueue(jobs: Job[], front = false) {
   void pump();
 }
 
+/** Bỏ mọi chương đang chờ của một truyện (khi xoá truyện). Chương đang chạy dở tự bỏ qua vì truyện không còn. */
+export function dropStory(storyId: string) {
+  queue.value = queue.value.filter((j) => j.storyId !== storyId);
+}
+
 export function stopAll() {
   cancel.cancelled = true;
   queue.value = [];

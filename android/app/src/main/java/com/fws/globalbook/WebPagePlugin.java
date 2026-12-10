@@ -47,10 +47,12 @@ public class WebPagePlugin extends Plugin {
 
     private static final String CHECK =
         "(function(R){if(window.__gbOld)return JSON.stringify({cf:false,done:false,url:location.href,html:''});" +
-        "var cf=/just a moment|请稍候|請稍候|attention required/i.test(document.title)||" +
+        // trang chờ của Cloudflare ("Just a moment…") không bao giờ là trang xong, kể cả khi có phần tử khớp ready (vd. img)
+        "var gate=/just a moment|请稍候|請稍候|attention required/i.test(document.title);" +
+        "var cf=gate||" +
         "!!document.querySelector('#challenge-form,#challenge-running,#cf-challenge-running,.cf-turnstile,#cfts," +
         "iframe[src*=\"challenges.cloudflare.com\"],input[name=\"cf-turnstile-response\"]');" +
-        "var done=document.readyState!=='loading'&&(R?!!document.querySelector(R):!cf);" +
+        "var done=document.readyState!=='loading'&&!gate&&(R?!!document.querySelector(R):!cf);" +
         "return JSON.stringify({cf:cf,done:done,url:location.href,html:done?document.documentElement.outerHTML:''});})(%s)";
 
     /** Gắn lên tài liệu đang hiện trước khi nạp trang mới; tài liệu mới có window mới nên không còn dấu này. */
@@ -113,16 +115,6 @@ public class WebPagePlugin extends Plugin {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getContext().getResources().getDisplayMetrics());
     }
 
-    @Override
-    public void load() {
-        // ảnh bìa của trang có Cloudflare (vd. twkan) cũng nằm sau lớp kiểm tra: WebView chính của app (gốc https://localhost)
-        // cần gửi kèm cookie xác minh của trang đó (CookieManager dùng chung) thì ảnh mới tải được
-        main.post(() -> {
-            WebView app = getBridge().getWebView();
-            if (app != null) CookieManager.getInstance().setAcceptThirdPartyCookies(app, true);
-        });
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private WebView webView() {
         if (web != null) return web;
@@ -144,8 +136,9 @@ public class WebPagePlugin extends Plugin {
                 return false;
             }
 
-            /** Bỏ tài nguyên bên thứ ba (quảng cáo, nút chia sẻ, thống kê…): trang tải nhanh hơn, ít yêu cầu hơn,
-             *  và không dựng quảng cáo động (trên BlueStacks từng làm crash driver đồ hoạ). Trang chính và Cloudflare vẫn tải. */
+            /** Bỏ khung (iframe), ảnh, video của bên thứ ba — chỗ quảng cáo hiện ra: trang nhẹ hơn và không dựng quảng cáo
+             *  động (trên BlueStacks từng làm crash driver đồ hoạ). Script/CSS/font/XHR của CDN vẫn tải (vd. jQuery của 69shuba
+             *  ở cdn.cdnshu.com cần cho bước xác minh Turnstile ở trang tìm kiếm). Trang chính và Cloudflare luôn tải. */
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 String host = request.getUrl().getHost();
@@ -153,7 +146,11 @@ public class WebPagePlugin extends Plugin {
                 if (request.isForMainFrame() || host == null || site.isEmpty()) return null;
                 String h = host.toLowerCase();
                 if (h.equals(site) || h.endsWith("." + site) || h.endsWith("cloudflare.com")) return null;
-                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                String accept = "";
+                for (java.util.Map.Entry<String, String> e : request.getRequestHeaders().entrySet())
+                    if ("accept".equalsIgnoreCase(e.getKey())) accept = String.valueOf(e.getValue()).toLowerCase();
+                boolean heavy = accept.contains("text/html") || accept.startsWith("image/") || accept.startsWith("video/") || accept.startsWith("audio/");
+                return heavy ? new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0])) : null;
             }
         });
         park();

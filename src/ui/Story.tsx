@@ -9,7 +9,7 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
-import { enqueue, doneTick, canEditStory } from '../core/queue';
+import { enqueue, doneTick, canEditStory, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { readingLang, isPro, settings } from '../core/settings';
 import { NerSheet } from './NerSheet';
@@ -81,6 +81,8 @@ export function StoryPage({ id }: { id: string }) {
   };
   const onDelete = async () => {
     if (!(await confirmBox(t('deleteStoryConfirm', { name: title }), { danger: true, okText: t('delete') }))) return;
+    dropStory(story.id);
+    cancelDownload(story.id);
     await deleteStory(story.id);
     await refreshStories();
     back();
