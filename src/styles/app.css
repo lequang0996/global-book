@@ -3838,6 +3838,19 @@ input[type='range'] {
 :root[data-native] .sel-pop {
   filter: none !important;
 }
+/* chữ tô gradient (background-clip: text) và bóng chữ làm mờ: WebView vẽ bằng shader dual-source blending
+   (GL_EXT_blend_func_extended) mà BlueStacks dịch lỗi rồi sập — trên app dùng chữ màu đơn, không bóng chữ */
+:root[data-native] .grad-text {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: var(--accent) !important;
+}
+:root[data-native] *,
+:root[data-native] *::before,
+:root[data-native] *::after {
+  text-shadow: none !important;
+}
 :root[data-native] .story-bg {
   -webkit-mask-image: none;
   mask-image: none;
