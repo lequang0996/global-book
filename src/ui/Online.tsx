@@ -231,8 +231,8 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
     if (key && !feeds.value[key]) void loadFeed(key, run);
   }, [key]);
 
-  const submit = () => {
-    const v = q.trim();
+  const submit = (raw = q) => {
+    const v = raw.trim();
     patch({ query: v });
     if (v) void loadFeed(`${src.id}|q:${v}`, (page) => searchZh(site, v, page));
   };
@@ -275,7 +275,15 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
             value={q}
             enterKeyHint="search"
             onInput={(e) => setQ((e.target as HTMLInputElement).value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter') return;
+              // bàn phím tiếng Việt (Gboard, Telex…) còn đang soạn chữ cuối lúc bấm Enter: đợi chữ được chốt rồi đọc thẳng ô nhập
+              const el = e.currentTarget;
+              setTimeout(() => {
+                setQ(el.value);
+                submit(el.value);
+              }, 50);
+            }}
           />
           {(q || searching) && (
             <button

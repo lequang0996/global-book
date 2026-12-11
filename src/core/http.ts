@@ -58,32 +58,43 @@ function decodeBytes(b: Uint8Array, charset: string): string {
   }
 }
 
+/**
+ * Android (HttpURLConnection) không tự đi theo chuyển hướng đổi giao thức (vd. https://www.ptwxz.com -> http://www.piaotia.com):
+ * tự đi theo tối đa 5 lần, nâng http lên https.
+ */
+async function nativeRequest(url: string, method: string, timeout: number, hasUA: boolean, opts: HttpOpts, hops: number): Promise<HttpResult> {
+  const r = await CapacitorHttp.request({
+    url,
+    method,
+    headers: { ...(hasUA ? {} : { 'User-Agent': UA }), ...(opts.headers || {}) },
+    data: opts.body,
+    responseType: opts.charset ? 'arraybuffer' : 'text',
+    connectTimeout: timeout,
+    readTimeout: timeout,
+  });
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(r.headers || {})) if (k && k !== 'null') headers[k.toLowerCase()] = String(v);
+  if (r.status >= 300 && r.status < 400 && headers.location && hops < 5) {
+    const next = new URL(headers.location, r.url || url).toString().replace(/^http:/i, 'https:');
+    const keep = r.status === 307 || r.status === 308;
+    return nativeRequest(next, keep ? method : 'GET', timeout, hasUA, keep ? opts : { ...opts, body: undefined }, hops + 1);
+  }
+  const body = opts.charset
+    ? decodeBytes(typeof r.data === 'string' ? b64Bytes(r.data) : new Uint8Array(r.data || new ArrayBuffer(0)), opts.charset)
+    : typeof r.data === 'string'
+      ? r.data
+      : r.data == null
+        ? ''
+        : JSON.stringify(r.data);
+  return { status: r.status, headers, body, url: r.url || url };
+}
+
 /** Gửi request, không ném lỗi theo mã HTTP (chỉ ném khi mất kết nối / quá thời gian). */
 export async function httpRequest(url: string, opts: HttpOpts = {}): Promise<HttpResult> {
   const method = opts.method || 'GET';
   const timeout = opts.timeoutMs ?? 30000;
   const hasUA = Object.keys(opts.headers || {}).some((k) => k.toLowerCase() === 'user-agent');
-  if (isNative) {
-    const r = await CapacitorHttp.request({
-      url,
-      method,
-      headers: { ...(hasUA ? {} : { 'User-Agent': UA }), ...(opts.headers || {}) },
-      data: opts.body,
-      responseType: opts.charset ? 'arraybuffer' : 'text',
-      connectTimeout: timeout,
-      readTimeout: timeout,
-    });
-    const headers: Record<string, string> = {};
-    for (const [k, v] of Object.entries(r.headers || {})) if (k && k !== 'null') headers[k.toLowerCase()] = String(v);
-    const body = opts.charset
-      ? decodeBytes(typeof r.data === 'string' ? b64Bytes(r.data) : new Uint8Array(r.data || new ArrayBuffer(0)), opts.charset)
-      : typeof r.data === 'string'
-        ? r.data
-        : r.data == null
-          ? ''
-          : JSON.stringify(r.data);
-    return { status: r.status, headers, body, url: r.url || url };
-  }
+  if (isNative) return nativeRequest(url, method, timeout, hasUA, opts, 0);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
   try {

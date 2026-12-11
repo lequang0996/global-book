@@ -2,7 +2,7 @@
 import { go, goTab, goHub, back, stack } from './ui/kit';
 import { settings, patchSettings } from './core/settings';
 import { stories, refreshStories, importText, importUrl } from './core/library';
-import { addSource, webSources } from './core/web/sources';
+import { addSource, removeSource, webSources } from './core/web/sources';
 import { listChapters } from './core/db';
 import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/download';
 import { resStatus } from './core/resources';
@@ -26,6 +26,7 @@ export function installTestHook() {
     importText: (name: string, text: string) => importText(name, new TextEncoder().encode(text).buffer as ArrayBuffer),
     importUrl,
     addSource,
+    removeSource,
     sources: () => webSources.value,
     chapters: listChapters,
     download: async (id: string, n: number) => {
