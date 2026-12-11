@@ -2,10 +2,10 @@
 import sharp from 'sharp';
 import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { logoSvgInner } from '../src/assets/logo-mark.js';
+import { logoSvgInner, logoSvg } from '../src/assets/logo-mark.js';
 
 const RES = 'android/app/src/main/res';
-const BG_COLOR = '#0B2443';
+const BG_COLOR = '#1B3768';
 const inner = (o) => logoSvgInner('i', o);
 const full = (rx = 28) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${inner({ rx })}</svg>`;
 const round = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">${inner({ bg: 'round' })}</svg>`;
@@ -43,7 +43,7 @@ writeFileSync(join(RES, 'values/ic_launcher_background.xml'), `<?xml version="1.
 // Splash (legacy, Android < 12): nền xanh đậm + logo ở giữa
 const splash = (w, h) => {
   const s = Math.min(w, h) * 0.42;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><radialGradient id="r" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#14406B"/><stop offset="1" stop-color="#06121F"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#r)"/><g transform="translate(${w / 2 - s / 2} ${h / 2 - s / 2}) scale(${s / 128})">${mark()}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><radialGradient id="r" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#2B4F8C"/><stop offset="1" stop-color="#0F2147"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#r)"/><g transform="translate(${w / 2 - s / 2} ${h / 2 - s / 2}) scale(${s / 128})">${mark()}</g></svg>`;
 };
 for (const dir of readdirSync(RES).filter((d) => d.startsWith('drawable'))) {
   const f = join(RES, dir, 'splash.png');
@@ -56,14 +56,15 @@ for (const dir of readdirSync(RES).filter((d) => d.startsWith('drawable'))) {
 mkdirSync('store', { recursive: true });
 writeFileSync('store/icon-512.png', await png(full(0), 512));
 const feature = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0E2D52"/><stop offset=".6" stop-color="#081A33"/><stop offset="1" stop-color="#0B2A4D"/></linearGradient>
-<radialGradient id="glow" cx=".23" cy=".5" r=".42"><stop offset="0" stop-color="#43D4F2" stop-opacity=".28"/><stop offset="1" stop-color="#43D4F2" stop-opacity="0"/></radialGradient></defs>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B4F8C"/><stop offset=".6" stop-color="#1B3768"/><stop offset="1" stop-color="#0F2147"/></linearGradient>
+<radialGradient id="glow" cx=".23" cy=".5" r=".42"><stop offset="0" stop-color="#FFD978" stop-opacity=".22"/><stop offset="1" stop-color="#FFD978" stop-opacity="0"/></radialGradient></defs>
 <rect width="1024" height="500" fill="url(#bg)"/><rect width="1024" height="500" fill="url(#glow)"/>
-<g opacity=".1" stroke="#43D4F2" fill="none" stroke-width="2"><circle cx="900" cy="80" r="130"/><circle cx="900" cy="80" r="190"/><circle cx="980" cy="480" r="100"/></g>
+<g opacity=".12" stroke="#FFD978" fill="none" stroke-width="2"><circle cx="900" cy="80" r="130"/><circle cx="900" cy="80" r="190"/><circle cx="980" cy="480" r="100"/></g>
 <g transform="translate(60 60) scale(2.95)">${mark()}</g>
 <text x="460" y="225" font-family="Georgia, 'Times New Roman', serif" font-size="76" font-weight="700" fill="#FFFFFF">Global Book</text>
-<text x="464" y="285" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#43D4F2" letter-spacing="2">Read All In One</text>
-<text x="464" y="345" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#A9C9E6">EPUB · TXT · Online · TTS · AI</text>
+<text x="464" y="285" font-family="Segoe UI, Arial, sans-serif" font-size="34" fill="#FFD978" letter-spacing="2">Read All In One</text>
+<text x="464" y="345" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#C9D6EC">EPUB · TXT · Online · TTS · AI</text>
 </svg>`;
 writeFileSync('store/feature-graphic-1024x500.png', await sharp(Buffer.from(feature)).png().toBuffer());
+writeFileSync('public/favicon.svg', logoSvg('f') + '\n'); // favicon bản web
 console.log('icons ok');

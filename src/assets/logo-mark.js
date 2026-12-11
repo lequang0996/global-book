@@ -1,36 +1,48 @@
-// Logo Global Book (tự vẽ): quả địa cầu lưới phát sáng xanh ngọc + cuốn sách mở có dải đánh dấu.
-// Hệ toạ độ 128×128. Dùng chung cho logo trong app (icons.tsx) và icon launcher/splash/store (scripts/make-icons.mjs).
+// Logo Global Book (tự vẽ): cuốn sách mở màu kem, phía sau là quả địa cầu vàng như mặt trời mọc, ngôi sao lấp lánh (AI).
+// Nét dày, ít chi tiết để nhìn rõ ở cỡ icon nhỏ. Hệ toạ độ 128×128.
+// Dùng chung cho logo trong app (icons.tsx) và icon launcher/splash/store (scripts/make-icons.mjs).
 
-const NAVY = '#0B2340';
-const CYAN = '#43D4F2';
+const NAVY = '#13294F';
+const GOLD = '#F5B841';
+const GOLD_2 = '#FFD978';
+const PAGE = '#FFF8EB';
+const PAGE_2 = '#F1E3C8';
 
-/** Lưới địa cầu (chỉ nét). */
-function globe(stroke, w) {
-  return `<g fill="none" stroke="${stroke}" stroke-width="${w}" stroke-linecap="round">
-    <circle cx="64" cy="62" r="50"/>
-    <ellipse cx="64" cy="62" rx="20" ry="50"/>
-    <ellipse cx="64" cy="62" rx="38" ry="50"/>
-    <path d="M64 12v100M14 62h100M21 37h86M21 87h86"/>
+// cuốn sách: hai trang cong, gáy ở giữa (x = 64)
+const LEFT = 'M64 58C52 50 36 47 18 49v44c18-2 34 1 46 9Z';
+const RIGHT = 'M64 58c12-8 28-11 46-9v44c-18-2-34 1-46 9Z';
+const COVER = 'M64 104c-12-8-29-11-50-9V51l-4 1v48c22-2 39 1 54 9 15-8 32-11 54-9V52l-4-1v44c-21-2-38 1-50 9Z';
+// ngôi sao 4 cánh (AI)
+const star = (x, y, r) =>
+  `M${x} ${y - r}C${x + r * 0.18} ${y - r * 0.18} ${x + r * 0.18} ${y - r * 0.18} ${x + r} ${y}C${x + r * 0.18} ${y + r * 0.18} ${x + r * 0.18} ${y + r * 0.18} ${x} ${y + r}C${x - r * 0.18} ${y + r * 0.18} ${x - r * 0.18} ${y + r * 0.18} ${x - r} ${y}C${x - r * 0.18} ${y - r * 0.18} ${x - r * 0.18} ${y - r * 0.18} ${x} ${y - r}Z`;
+
+/** Quả địa cầu (mặt trời mọc) sau cuốn sách: hình tròn + kinh tuyến/vĩ tuyến. */
+function globe(fill, line, w) {
+  return `<circle cx="64" cy="50" r="30" fill="${fill}"/>
+  <g fill="none" stroke="${line}" stroke-width="${w}" stroke-linecap="round">
+    <ellipse cx="64" cy="50" rx="13" ry="30"/>
+    <path d="M64 20v38M39 34c16 5 34 5 50 0M35 47c19 6 39 6 58 0"/>
   </g>`;
 }
 
 /**
- * @param {string} p tiền tố id (mỗi lần vẽ phải khác nhau để gradient/filter không trùng trong cùng trang)
+ * @param {string} p tiền tố id (mỗi lần vẽ phải khác nhau để gradient không trùng trong cùng trang)
  * @param {{ bg?: 'square' | 'round' | 'none', mono?: boolean, rx?: number }} [o]
  */
 export function logoSvgInner(p, o = {}) {
   const bg = o.bg ?? 'square';
   if (o.mono) {
-    return `${globe('#fff', 4)}
-    <path d="M18 50v46c16-3 32-1 46 6 14-7 30-9 46-6V50" fill="#fff"/>
-    <path d="M64 44c-12-7-26-9-40-7v52c14-2 28 0 40 7 12-7 26-9 40-7V37c-14-2-28 0-40 7Z" fill="#fff" stroke="#000" stroke-width="0"/>`;
+    // icon đơn sắc (Android 13 themed icon): chỉ hình bóng màu trắng, nét bên trong khoét bằng màu đen
+    return `<circle cx="64" cy="50" r="30" fill="#fff"/>
+    <path d="${LEFT}" fill="#fff" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${RIGHT}" fill="#fff" stroke="#000" stroke-width="5" stroke-linejoin="round"/>
+    <path d="${star(100, 22, 9)}" fill="#fff"/>`;
   }
   const defs = `<defs>
-    <radialGradient id="${p}bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#14406B"/><stop offset=".6" stop-color="#0B2443"/><stop offset="1" stop-color="#06121F"/></radialGradient>
-    <linearGradient id="${p}pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCEBF7"/></linearGradient>
-    <linearGradient id="${p}cv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A86CF"/><stop offset="1" stop-color="#155A98"/></linearGradient>
-    <filter id="${p}gl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.6"/></filter>
-    <filter id="${p}gs" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <linearGradient id="${p}bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2B4F8C"/><stop offset=".55" stop-color="#1B3768"/><stop offset="1" stop-color="#0F2147"/></linearGradient>
+    <linearGradient id="${p}gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GOLD_2}"/><stop offset="1" stop-color="${GOLD}"/></linearGradient>
+    <linearGradient id="${p}pl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${PAGE}"/><stop offset="1" stop-color="${PAGE_2}"/></linearGradient>
+    <linearGradient id="${p}pr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="${PAGE}"/><stop offset="1" stop-color="${PAGE_2}"/></linearGradient>
   </defs>`;
   const back =
     bg === 'square'
@@ -39,24 +51,17 @@ export function logoSvgInner(p, o = {}) {
         ? `<circle cx="64" cy="64" r="64" fill="url(#${p}bg)"/>`
         : '';
   return `${defs}${back}
-  <g filter="url(#${p}gl)">${globe(CYAN, 5.5)}</g>
-  <g opacity=".9" filter="url(#${p}gs)">${globe('#9BEFFF', 3.4)}</g>
-  ${globe('#F4FDFF', 2.6)}
-  <g transform="translate(64 76) scale(.82) translate(-64 -72)">
-  <path d="M64 50c-14-7-31-9-50-7v57c18-3 35-1 50 6 15-7 32-9 50-6V43c-19-2-36 0-50 7Z" fill="url(#${p}cv)" stroke="${NAVY}" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M64 47c-13-7-28-9-43-7v53c15-2 30 0 43 7 13-7 28-9 43-7V40c-15-2-30 0-43 7Z" fill="#C5DDF0" stroke="${NAVY}" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M64 44c-12-7-26-9-40-7v52c14-2 28 0 40 7Z" fill="url(#${p}pg)" stroke="${NAVY}" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M64 44c12-7 26-9 40-7v43l-10 10c-11-1-21 1-30 6Z" fill="url(#${p}pg)" stroke="${NAVY}" stroke-width="3.4" stroke-linejoin="round"/>
-  <path d="M104 80l-10 10c0-5 3-9 10-10Z" fill="#A9C9E6" stroke="${NAVY}" stroke-width="2.6" stroke-linejoin="round"/>
-  <g fill="none" stroke="${NAVY}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M30 45.5c8-.6 15 .4 27 3.5v12c-12-3-19-4-27-3.5Z"/>
-    <path d="M30 62c4-.2 7 0 11 .7v10c-4-.7-7-.9-11-.7ZM45 63.4c4 .7 8 1.8 12 3v9.6c-4-1.2-8-2.3-12-3Z"/>
-    <path d="M30 76.5c8-.4 15 .6 27 3.6v8.6c-12-3-19-4-27-3.6Z"/>
-    <path d="M71 53c5-2 9-3.3 13-4M71 60c5-2 9-3.3 13-4M71 67c8-3 16-4.4 26-4.4M71 74c8-3 16-4.4 26-4.4M71 81c6-2.4 12-3.6 18-4"/>
-    <path d="M64 44v57"/>
+  <circle cx="64" cy="50" r="37" fill="${GOLD_2}" opacity=".18"/>
+  ${globe(`url(#${p}gd)`, NAVY, 2.8)}
+  <path d="${COVER}" fill="${GOLD}" stroke="${NAVY}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="${LEFT}" fill="url(#${p}pl)" stroke="${NAVY}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="${RIGHT}" fill="url(#${p}pr)" stroke="${NAVY}" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="${NAVY}" stroke-width="3" stroke-linecap="round" opacity=".55">
+    <path d="M28 62c9-.5 17 1 26 4.5M28 72c9-.5 17 1 26 4.5M28 82c7-.4 13 .6 19 2.6"/>
+    <path d="M100 62c-9-.5-17 1-26 4.5M100 72c-9-.5-17 1-26 4.5M100 82c-7-.4-13 .6-19 2.6"/>
   </g>
-  <path d="M88 37.4V57l4.5-3.6L97 57V37.4" fill="${CYAN}" stroke="${NAVY}" stroke-width="2.6" stroke-linejoin="round"/>
-  </g>`;
+  <path d="${star(100, 22, 9)}" fill="${GOLD_2}"/>
+  <path d="${star(111, 38, 4.5)}" fill="${GOLD_2}" opacity=".8"/>`;
 }
 
 /** SVG hoàn chỉnh (dùng cho script tạo icon). */
