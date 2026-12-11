@@ -77,8 +77,8 @@ export function gbDevProxy(env) {
       return { added };
     },
     // Góp ý: bản dev chỉ ghi vào .devdrive/feedback/, không gửi email
-    feedback: async ({ text, contact, meta, images }) => {
-      const dir = join(LOCAL, 'feedback', String(Date.now()));
+    feedback: async ({ kind, text, contact, meta, images }) => {
+      const dir = join(LOCAL, kind === 'report' ? 'report' : 'feedback', String(Date.now()));
       mkdirSync(dir, { recursive: true });
       writeFileSync(join(dir, 'feedback.txt'), `${text}\n\n---\nLiên hệ: ${contact || ''}\n${meta || ''}\n`);
       (images || []).forEach((im, i) => writeFileSync(join(dir, `${i + 1}.jpg`), Buffer.from(im.data || '', 'base64')));

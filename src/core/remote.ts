@@ -42,7 +42,7 @@ export const remote = {
   config: () => call<{ files: Record<string, string>; version: string }>('config'),
   configAppend: (file: string, entries: object[]) => call<{ added: number }>('configAppend', { file, entries }),
   /** Góp ý: Apps Script gửi email đến chủ ứng dụng (ảnh: base64 JPEG) */
-  feedback: (p: { text: string; contact: string; dev: string; meta: string; images: { name: string; data: string }[] }) =>
+  feedback: (p: { kind?: 'feedback' | 'report'; text: string; contact: string; dev: string; meta: string; images: { name: string; data: string }[] }) =>
     call<{ sent: boolean }>('feedback', p, 120000),
 };
 

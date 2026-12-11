@@ -60,12 +60,12 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'gem',
     title: 'Kim cương & Premium',
-    text: 'Xem quảng cáo để nhận kim cương (tối đa 10 lần/ngày), điểm danh mỗi ngày. Gói Plus/Pro bỏ toàn bộ quảng cáo; gói Pro biên tập được truyện nhập từ file.',
+    text: 'Xem quảng cáo để nhận kim cương (tối đa 10 lần/ngày), điểm danh mỗi ngày. Gói Plus/Pro bỏ toàn bộ quảng cáo.',
   },
   {
     icon: 'mail',
     title: 'Góp ý',
-    text: 'Menu ở góc phải → Góp ý: gửi tối đa 3000 từ kèm 3 ảnh thẳng đến nhà phát triển.',
+    text: 'Menu ở góc phải → Góp ý: gửi tối đa 3000 từ kèm 3 ảnh thẳng đến nhà phát triển. Thấy nội dung AI không phù hợp: ở tab Biên tập/bản dịch bấm "Báo cáo nội dung" cuối chương hoặc bôi đen đoạn đó → "Báo cáo".',
   },
 ];
 
@@ -159,6 +159,6 @@ export const GUIDE_EN: GuideSection[] = [
   {
     icon: 'mail',
     title: 'Feedback',
-    text: 'Menu (top right) → Feedback: send up to 3000 words and 3 screenshots straight to the developer. Add your email if you want a reply.',
+    text: 'Menu (top right) → Feedback: send up to 3000 words and 3 screenshots straight to the developer. Add your email if you want a reply. Edited and translated text is written by AI: if you see something offensive or inappropriate, tap "Report content" at the end of the chapter in the Edit or translation tab, or select the text and tap "Report". The report (story, chapter, reason and the selected text) goes to the developer for review.',
   },
 ];

@@ -1,7 +1,7 @@
 /**
  * Góp ý: gửi qua máy chủ Apps Script (action `feedback`), Apps Script gửi email đến chủ ứng dụng
  * (địa chỉ nhận chỉ nằm ở Apps Script: Script Property FEEDBACK_EMAIL hoặc tài khoản chạy script, không có trong app).
- * Tối đa 3000 từ, 3 ảnh (thu nhỏ còn cạnh dài ≤ 1600px, JPEG).
+ * Tối đa 3000 từ, 3 ảnh (thu nhỏ còn cạnh dài ≤ 1600px, JPEG). Báo cáo nội dung AI (`Report.tsx`) dùng chung kênh này, kind 'report'.
  */
 import { remote } from "./remote";
 import { APP_VERSION } from "./env";
@@ -60,9 +60,11 @@ export async function sendFeedback(
   text: string,
   contact: string,
   images: FeedbackImage[],
+  kind: "feedback" | "report" = "feedback",
 ): Promise<void> {
   const s = settings.value;
   await remote.feedback({
+    kind,
     text: text.trim(),
     contact: contact.trim(),
     dev: deviceId(),

@@ -124,9 +124,10 @@ var ACTIONS = {
     });
     var first = text.replace(/\s+/g, ' ').slice(0, 60);
     var body = text + '\n\n---\nLiên hệ: ' + (contact || '(không để lại)') + '\nThiết bị: ' + meta + '\nMã máy: ' + dev;
-    var opt = { name: 'Global Book - Góp ý', attachments: atts };
+    var report = req.kind === 'report'; // báo cáo nội dung AI từ trình đọc
+    var opt = { name: report ? 'Global Book - Báo cáo nội dung' : 'Global Book - Góp ý', attachments: atts };
     if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)) opt.replyTo = contact;
-    MailApp.sendEmail(to, '[Global Book] Góp ý: ' + first, body, opt);
+    MailApp.sendEmail(to, (report ? '[Global Book] Báo cáo nội dung AI: ' : '[Global Book] Góp ý: ') + first, body, opt);
     cache.put(ck, String(n + 1), 3600);
     return { sent: true };
   },

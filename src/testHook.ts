@@ -8,11 +8,13 @@ import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/d
 import { resStatus } from './core/resources';
 import { setTtsListenForTest } from './core/ads';
 import { ttsState } from './core/tts';
+import { reportTarget, type ReportTarget } from './ui/Report';
 
 export function installTestHook() {
   (window as any).__gbTest = {
     go, goTab, goHub, back,
     route: () => stack.value[stack.value.length - 1],
+    report: (v: ReportTarget | null) => (reportTarget.value = v),
     settings: () => settings.value,
     patchSettings,
     stories: () => stories.value,

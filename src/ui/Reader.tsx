@@ -24,6 +24,7 @@ import { addLocalJunk, removeLocalJunk, appConfig, localJunk } from '../core/con
 import { junkPatternFor, compileJunk, JunkCleaner } from '../core/postprocess';
 import * as tts from '../core/tts';
 import { Ring } from './TtsMini';
+import { reportTarget } from './Report';
 import type { Key } from '../i18n';
 
 type Tab = 'raw' | 'convert' | 'edit' | 'tr';
@@ -320,6 +321,17 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   if (translating()) tabs.push({ v: 'tr', label: langInfo(readingLang()).native });
 
   if (!story) return <div class="reader" />;
+  /** Báo cáo nội dung AI (tab Biên tập / Bản dịch): gửi qua kênh Góp ý đến nhà phát triển. */
+  const openReport = (excerpt = '') => {
+    window.getSelection()?.removeAllRanges();
+    setSel(null);
+    reportTarget.value = {
+      story: storyTitle(story),
+      chapter: ch ? `${ch.number || ''} ${ch.viTitle || ch.title || ''}`.trim() : '',
+      version: tab === 'tr' ? langInfo(readingLang()).native : t('tabEdit'),
+      excerpt,
+    };
+  };
   const title = storyTitle(story);
   const chTitle = ch ? tx(ch.title, story.lang === 'zh' ? ch.viTitle || ch.title : ch.title) : '';
 
@@ -528,6 +540,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 {jobHere || queuedHere ? <span class="spinner sm" /> : <Icon name="sparkles" size={16} />}{' '}
                 {jobHere || queuedHere ? t('editing') : t('reEditChapter')}
               </button>
+              <button class="btn btn-sm btn-ghost" onClick={() => openReport()}>
+                <Icon name="flag" size={16} /> {t('rpChapter')}
+              </button>
             </div>
           )}
           {!loading && tab === 'tr' && content.tr && (
@@ -539,6 +554,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                   : queuedHere
                     ? t('translating', { lang: langInfo(readingLang()).native })
                     : t('reTranslateChapter')}
+              </button>
+              <button class="btn btn-sm btn-ghost" onClick={() => openReport()}>
+                <Icon name="flag" size={16} /> {t('rpChapter')}
               </button>
             </div>
           )}
@@ -898,6 +916,12 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
             <button onClick={() => (window.getSelection()?.removeAllRanges(), setSel(null), setSheet('ner'))}>
               <Icon name="userSearch" size={18} />
               <span>{t('selNer')}</span>
+            </button>
+          )}
+          {(tab === 'edit' || tab === 'tr') && (
+            <button onClick={() => openReport(window.getSelection()?.toString() || sel.text)}>
+              <Icon name="flag" size={18} />
+              <span>{t('selReport')}</span>
             </button>
           )}
           <button class="danger" onClick={() => void removeJunk(sel)}>

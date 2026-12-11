@@ -53,7 +53,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
-  Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
+  Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe, Báo cáo và Xoá rác.
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; chương chưa có
   bản biên tập trên máy thì biên tập (chưa có API key thì không làm gì). Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
@@ -63,6 +63,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
   email liên hệ tuỳ chọn; gửi qua action `feedback` của Apps Script (MailApp) đến Script Property `FEEDBACK_EMAIL` hoặc tài khoản chạy script,
   mỗi máy 5 lần/giờ. Không ghi email nhận góp ý vào repo/app. Bản web dev chỉ ghi vào `.devdrive/feedback/`. flow_check không bấm gửi.
+- Báo cáo nội dung AI (chính sách AI của Google Play; `src/ui/Report.tsx`): tab Biên tập/bản dịch có nút "Báo cáo nội dung" cuối chương và "Báo cáo"
+  trên thanh bôi đen; chọn lý do (bắt buộc), ghi chú, email tuỳ chọn; gửi qua cùng action `feedback` với `kind: 'report'` (tiêu đề email
+  "Báo cáo nội dung AI"), kèm tên truyện, chương, bản nào, đoạn bôi đen (≤ 2000 ký tự). Chung giới hạn 5 lần/giờ; dev ghi `.devdrive/report/`.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Trang Hướng dẫn sử dụng có HAI bản riêng trong `src/ui/guideContent.ts` (`GUIDE_VI` ngắn gọn, `GUIDE_EN` giải thích kỹ quy trình Nguyên văn → Convert → Biên tập → bản dịch, API key, xoay key/model); đổi tính năng thì sửa cả hai.

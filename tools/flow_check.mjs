@@ -207,6 +207,17 @@ async function main() {
     return n;
   });
 
+  await step('Báo cáo nội dung AI (mở hộp, chọn lý do; không gửi)', async () => {
+    await ev(`${T}.report({story:'Thử',chapter:'1 Thử',version:'Biên tập',excerpt:'một đoạn thử'});return 1`);
+    if (!(await waitFor(`return document.querySelectorAll('.rp-opt').length===6`, 5000))) fail('hộp báo cáo không mở / thiếu lý do');
+    const off = await ev(`return document.querySelector('.sheet .btn-primary').disabled`);
+    if (!off) fail('chưa chọn lý do mà nút gửi đã bật');
+    const on = await ev(`document.querySelector('.rp-opt').click();await new Promise(r=>setTimeout(r,300));return !document.querySelector('.sheet .btn-primary').disabled`);
+    if (!on) fail('chọn lý do rồi mà nút gửi vẫn tắt');
+    await ev(`${T}.report(null);return 1`);
+    return 'ok';
+  });
+
   await step('Các tab chính', async () => {
     for (const r of ['premium', 'stones', 'settings', 'online', 'library']) {
       await ev(`${T}.goTab({name:'${r}'});return 1`);

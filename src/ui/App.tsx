@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { ReportHost } from './Report';
 import { t } from '../i18n';
 import { Icon, Logo } from './icons';
 import { UnlockHost } from './Unlock';
@@ -127,6 +128,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
       {phase === 'intro' && <Intro onDone={() => setPhase('app')} />}
       {phase === 'app' && !essentialsReady() && <ResourceGate />}
       <ConfirmHost />
+      <ReportHost />
       <UnlockHost />
       <Toasts />
     </div>
