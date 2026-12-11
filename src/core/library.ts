@@ -226,6 +226,20 @@ export async function setSource(story: Story, ch: Chapter, lines: string[]) {
   else remember(okey(story.id, ch.idx), lines);
 }
 
+const fetching = new Map<string, Promise<string[]>>();
+
+async function fetchSource(story: Story, ch: Chapter, interactive: boolean): Promise<string[]> {
+  const cl = junk();
+  const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
+  const site = siteFor(story.url);
+  if (!site) throw new Error(t('unsupportedUrl'));
+  const raw = await site.chapter(ch.url!, ch.title, (l) => strip.test(l), interactive);
+  const lines = cl.apply(raw);
+  // chương rỗng là lỗi (không giữ vào bộ nhớ tạm, không coi là đã tải) -> lần mở sau tải lại
+  if (!lines.length) throw new Error(t('chapterEmpty'));
+  return lines;
+}
+
 /** Lấy nguyên văn chương; chương online lấy về được lưu luôn trên máy (tải chương miễn phí), save=false chỉ giữ tạm. */
 export async function ensureSource(story: Story, ch: Chapter, save = true, interactive = false): Promise<string[]> {
   const have = await getText(story.id, ch.idx, 'src');
@@ -234,14 +248,15 @@ export async function ensureSource(story: Story, ch: Chapter, save = true, inter
   const k = okey(story.id, ch.idx);
   let lines = online.get(k);
   if (!lines) {
-    const cl = junk();
-    const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
-    const site = siteFor(story.url);
-    if (!site) throw new Error(t('unsupportedUrl'));
-    const raw = await site.chapter(ch.url, ch.title, (l) => strip.test(l), interactive);
-    lines = cl.apply(raw);
-    // chương rỗng là lỗi (không giữ vào bộ nhớ tạm, không coi là đã tải) -> lần mở sau tải lại
-    if (!lines.length) throw new Error(t('chapterEmpty'));
+    // trình đọc và phân tích tên cùng xin một chương: dùng chung một lượt tải (trang WebView tải lần lượt từng trang một)
+    const fk = `${k}|${interactive ? 1 : 0}`;
+    let p = fetching.get(fk);
+    if (!p) {
+      p = fetchSource(story, ch, interactive).finally(() => fetching.delete(fk));
+      fetching.set(fk, p);
+    }
+    lines = await p;
+    if (await getText(story.id, ch.idx, 'src').then((x) => x?.length)) return lines; // lượt kia đã lưu
   }
   if (save && lines.length) {
     await putText(story.id, ch.idx, 'src', lines);
