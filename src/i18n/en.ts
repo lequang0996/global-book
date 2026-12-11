@@ -308,7 +308,7 @@ export const en: Record<keyof typeof vi, string> = {
   guide2t: 'Dictionaries & conversion',
   guide2d: 'On first launch the app downloads its dictionaries. The Convert view gives an instant rough version on your device; select text to look it up or remove junk.',
   guide3t: 'AI editing',
-  guide3d: 'Enter Gemini API keys in Settings (one Google account can create 10 projects, one key each); the Edit tab needs a key. While you read, the app edits the whole story starting from the current chapter, then re-translates leftover English/Chinese sentences.',
+  guide3d: 'Enter Gemini API keys in Settings (one Google account can create 10 projects, one key each); the Edit tab needs a key.',
   guide4t: 'Your stories stay on your device',
   guide4d: 'Stories, edited chapters and translations are stored only on your device and never uploaded to any server.',
   guide5t: 'Proper names',
