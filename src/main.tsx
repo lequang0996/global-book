@@ -83,8 +83,8 @@ async function boot() {
 }
 
 // Bản APK thử (quảng cáo test) có móc cho kiểm tra tự động trên CI (tools/flow_check.mjs điều khiển app qua WebView);
-// bản AAB lên Play (quảng cáo thật) không có.
-if (isNative && import.meta.env.VITE_ADS_TEST !== '0') {
+// bản AAB lên Play (quảng cáo thật) không có. Bản web dev cũng có (scripts/screenshots.mjs dùng để chuyển màn hình).
+if ((isNative && import.meta.env.VITE_ADS_TEST !== '0') || import.meta.env.DEV) {
   void import('./testHook').then((m) => m.installTestHook());
 }
 

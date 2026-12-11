@@ -1,7 +1,8 @@
 // Chụp ảnh màn hình store: chỉ điện thoại, giao diện sáng, tiếng Việt + tiếng Anh, 8 màn hình -> store/phone/<lang>-<n>-<tên>.png
 // Cần: dev server đang chạy (npm run dev, http://localhost:5173), Chrome hoặc Edge đã cài. Dùng: npm run screenshots
 import { chromium } from 'playwright-core';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -88,17 +89,19 @@ async function shoot(lang) {
   await page.reload(); // nạp lại để giao diện đọc bản dịch / tên đã dịch vừa thêm
   await page.waitForFunction(() => !document.querySelector('.res-gate'), null, { timeout: 600000, polling: 1000 });
   await page.waitForTimeout(1000);
-  const nav = (r) =>
-    page.evaluate(async ([r, sid]) => {
-      const k = await import('/src/ui/kit.tsx');
-      if (r === 'hub') k.goHub();
-      else if (r === 'library') k.goTab({ name: 'library' });
-      else if (r === 'online') k.goTab({ name: 'online' });
-      else if (r === 'settings') k.goTab({ name: 'settings' });
-      else if (r === 'story') k.go({ name: 'story', id: sid });
-      else if (r === 'reader') k.go({ name: 'reader', id: sid, idx: 0 });
-      else k.go({ name: r });
+  // chuyển màn hình bằng móc __gbTest của chính app (import module từ ngoài có thể ra bản module khác sau khi dev server nạp lại)
+  await page.waitForFunction(() => !!window.__gbTest, null, { timeout: 30000 });
+  const nav = async (r) => {
+    await page.evaluate(([r, sid]) => {
+      const T = window.__gbTest;
+      if (r === 'hub') T.goHub();
+      else if (['library', 'online', 'settings'].includes(r)) T.goTab({ name: r });
+      else if (r === 'story') T.go({ name: 'story', id: sid });
+      else if (r === 'reader') T.go({ name: 'reader', id: sid, idx: 0 });
+      else T.go({ name: r });
     }, [r, sid]);
+    await page.waitForFunction((r) => window.__gbTest.route().name === r, r, { timeout: 10000 });
+  };
   let n = 0;
   for (const r of ['hub', 'library', 'story', 'reader', 'online', 'premium', 'stones', 'settings']) {
     await nav(r);
@@ -109,4 +112,11 @@ async function shoot(lang) {
 
 for (const lang of ['vi', 'en']) await shoot(lang);
 await ctx.close();
+// kiểm tra: không có hai ảnh giống hệt nhau (chuyển màn hình hỏng thì ảnh trùng)
+const seen = new Map();
+for (const f of readdirSync(DIR).filter((f) => f.endsWith('.png'))) {
+  const h = createHash('md5').update(readFileSync(`${DIR}/${f}`)).digest('hex');
+  if (seen.has(h)) throw new Error(`ảnh trùng nhau: ${seen.get(h)} = ${f}`);
+  seen.set(h, f);
+}
 console.log('screenshots ok');
