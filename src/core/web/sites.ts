@@ -1,13 +1,18 @@
 /**
  * Bộ lấy dữ liệu cho từng trang nguồn đọc online. Luồng giống nhau cho mọi trang (danh sách -> chi tiết -> mục lục -> chương),
  * nhưng HTML mỗi trang khác nhau nên mỗi trang (tên miền) có một bộ đọc riêng, giống plugin vBook.
- * Thêm trang mới: viết một SiteAdapter (vd. sto9Site.ts, shuba69Site.ts, twkanSite.ts, ixdzsSite.ts) rồi thêm vào ADAPTERS.
+ * Thêm trang mới: viết một SiteAdapter (vd. sto9Site.ts, shuba69Site.ts, twkanSite.ts, ixdzsSite.ts, sto55Site.ts, xbanxiaSite.ts, piaotiaSite.ts, lwxsSite.ts, kanunu8Site.ts) rồi thêm vào ADAPTERS.
  */
 import type { BookInfo, TocItem } from '../sto9';
 import { sto9Site } from './sto9Site';
 import { shuba69Site } from './shuba69Site';
 import { twkanSite } from './twkanSite';
 import { ixdzsSite, ixdzs8Site } from './ixdzsSite';
+import { sto55Site } from './sto55Site';
+import { xbanxiaSite } from './xbanxiaSite';
+import { piaotiaSite } from './piaotiaSite';
+import { lwxsSite } from './lwxsSite';
+import { kanunu8Site } from './kanunu8Site';
 
 export interface SiteTab {
   title: string;
@@ -40,6 +45,8 @@ export interface SiteAdapter {
   /** khoảng chờ giữa hai chương khi tải cả truyện [min, max] ms, chọn ngẫu nhiên mỗi lần; mặc định 1 chương/giây.
    *  Trang có Cloudflare đặt chậm hơn (tải dồn dập thì bị bắt xác minh). */
   dlDelay?: [number, number];
+  /** trang không có tìm kiếm dùng được: ẩn ô tìm kiếm */
+  noSearch?: boolean;
   // duyệt
   tabs(): Promise<SiteTab[]>;
   genres(): Promise<SiteTab[]>;
@@ -56,7 +63,7 @@ export interface SiteAdapter {
   chapter(url: string, title: string, strip: (l: string) => boolean, interactive?: boolean): Promise<string[]>;
 }
 
-const ADAPTERS: SiteAdapter[] = [sto9Site, shuba69Site, twkanSite, ixdzsSite, ixdzs8Site];
+const ADAPTERS: SiteAdapter[] = [sto9Site, shuba69Site, twkanSite, ixdzsSite, ixdzs8Site, sto55Site, xbanxiaSite, piaotiaSite, lwxsSite, kanunu8Site];
 
 /** Bộ lấy dữ liệu cho link (trang chủ hay trang truyện) này, nếu app hỗ trợ trang đó. */
 export const siteFor = (url: string) => ADAPTERS.find((a) => a.match(url.trim()));

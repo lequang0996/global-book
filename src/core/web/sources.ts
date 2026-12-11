@@ -57,11 +57,11 @@ export async function addSource(link: string): Promise<WebSource> {
   let name = id;
   let icon = '';
   try {
-    const r = await httpRequest(home, { timeoutMs: 20000 });
+    const r = await httpRequest(home, { timeoutMs: 20000, charset: 'auto' }); // trang cũ mã GBK (piaotia, kanunu8)
     if (r.status >= 400) throw new Error(String(r.status)); // vd. trang kiểm tra Cloudflare: giữ tên miền
     const doc = new DOMParser().parseFromString(r.body, 'text/html');
     // tiêu đề trang: bỏ phần khẩu hiệu sau dấu phân cách
-    name = (doc.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || doc.title || id).split(/\s[-|_–—]\s|[|_]/)[0].trim() || id;
+    name = (doc.querySelector('meta[property="og:site_name"]')?.getAttribute('content') || doc.title || id).split(/\s[-|_–—]\s|[|_]|(?<=[\u4e00-\u9fff])-(?=[\u4e00-\u9fff])/)[0].trim() || id;
     const ic = doc.querySelector('link[rel~="icon"], link[rel="apple-touch-icon"]')?.getAttribute('href');
     icon = new URL(ic || '/favicon.ico', r.url || home).toString().replace(/^http:/i, 'https:');
   } catch {

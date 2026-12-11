@@ -70,7 +70,7 @@ export const vi = {
   fetch: 'Lấy truyện',
   importing: 'Đang nhập truyện…',
   fetchingToc: 'Đang lấy mục lục…',
-  unsupportedUrl: 'Link chưa được hỗ trợ (hiện có sto9.com, 69shuba.com, twkan.com, ixdzs.tw, ixdzs8.com).',
+  unsupportedUrl: 'Link chưa được hỗ trợ (hiện có sto9.com, 69shuba.com, twkan.com, ixdzs.tw, ixdzs8.com, sto55.com, xbanxia.com, ptwxz.com, lwxs.com, kanunu8.com).',
   importFailed: 'Không nhập được: {e}',
   imported: 'Đã thêm “{name}”',
   searchStories: 'Tìm truyện…',

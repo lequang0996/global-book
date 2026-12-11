@@ -267,6 +267,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
             </button>
           }
         />
+        {!site.noSearch && (
         <label class="lib-search">
           <Icon name="search" size={18} />
           <input
@@ -288,6 +289,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
             </button>
           )}
         </label>
+        )}
 
         {!searching && (
           <>

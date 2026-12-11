@@ -98,3 +98,40 @@ export function parseToc(doc: Document, base: string, chapRe: RegExp): TocItem[]
   items.sort((a, b) => a.n - b.n);
   return items.map(({ title, url }) => ({ title, url }));
 }
+
+/** Các dòng chương từ một phần tử bất kỳ (bỏ thẻ không phải nội dung theo `drop`), cùng cách lọc với chapterLines. */
+export function elementDoc(el: Element | string, drop = ''): Document {
+  const doc = parseHtml(`<div id="content">${typeof el === 'string' ? el : el.innerHTML}</div>`);
+  if (drop) doc.querySelectorAll(`#content ${drop.split(',').join(', #content ')}`).forEach((e) => e.remove());
+  return doc;
+}
+
+/** Có trang sau không: một link khớp `re` (nhóm 1 là số trang) lớn hơn trang hiện tại. */
+export function hasNextPage(doc: Document, page: number, re: RegExp): boolean {
+  let next = false;
+  doc.querySelectorAll('a[href]').forEach((a) => {
+    const n = parseInt(re.exec(a.getAttribute('href') || '')?.[1] || '', 10);
+    if (n > page) next = true;
+  });
+  return next;
+}
+
+/** Ảnh bìa từ thẻ img (ảnh lười tải để link thật trong data-original / data-src). */
+export function imgSrc(img: Element | null | undefined, base: string): string {
+  const c = img?.getAttribute('data-original') || img?.getAttribute('data-src') || img?.getAttribute('src') || '';
+  return !c || /nocover|noimg/i.test(c) ? '' : absUrl(c, base);
+}
+
+/** Văn bản nhiều dòng (giới thiệu) từ phần tử: <br>/<p> thành xuống dòng, bỏ dòng trống. */
+export function blockText(el: Element | null | undefined): string {
+  if (!el) return '';
+  const e = el.cloneNode(true) as Element;
+  e.querySelectorAll('script,style,img').forEach((x) => x.remove());
+  e.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  e.querySelectorAll('p,div').forEach((p) => p.append('\n'));
+  return (e.textContent || '')
+    .split('\n')
+    .map((l) => l.replace(/[\u00a0\u3000]/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}

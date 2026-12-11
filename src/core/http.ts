@@ -18,6 +18,8 @@ export interface HttpOpts {
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
+  /** bảng mã của trang (vd. 'gbk'); 'auto' = theo thẻ meta charset của trang; mặc định UTF-8 */
+  charset?: string;
 }
 
 export interface HttpResult {
@@ -37,6 +39,25 @@ export class HttpError extends Error {
 const UA =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
+/** CapacitorHttp trả dữ liệu nhị phân dạng base64. */
+function b64Bytes(s: string): Uint8Array {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function decodeBytes(b: Uint8Array, charset: string): string {
+  if (charset === 'auto') {
+    const head = new TextDecoder().decode(b.subarray(0, 2048));
+    charset = /<meta[^>]+charset=["']?\s*([\w-]+)/i.exec(head)?.[1] || 'utf-8';
+  }
+  try {
+    return new TextDecoder(charset).decode(b);
+  } catch {
+    return new TextDecoder().decode(b);
+  }
+}
+
 /** Gửi request, không ném lỗi theo mã HTTP (chỉ ném khi mất kết nối / quá thời gian). */
 export async function httpRequest(url: string, opts: HttpOpts = {}): Promise<HttpResult> {
   const method = opts.method || 'GET';
@@ -48,13 +69,19 @@ export async function httpRequest(url: string, opts: HttpOpts = {}): Promise<Htt
       method,
       headers: { ...(hasUA ? {} : { 'User-Agent': UA }), ...(opts.headers || {}) },
       data: opts.body,
-      responseType: 'text',
+      responseType: opts.charset ? 'arraybuffer' : 'text',
       connectTimeout: timeout,
       readTimeout: timeout,
     });
     const headers: Record<string, string> = {};
     for (const [k, v] of Object.entries(r.headers || {})) if (k && k !== 'null') headers[k.toLowerCase()] = String(v);
-    const body = typeof r.data === 'string' ? r.data : r.data == null ? '' : JSON.stringify(r.data);
+    const body = opts.charset
+      ? decodeBytes(typeof r.data === 'string' ? b64Bytes(r.data) : new Uint8Array(r.data || new ArrayBuffer(0)), opts.charset)
+      : typeof r.data === 'string'
+        ? r.data
+        : r.data == null
+          ? ''
+          : JSON.stringify(r.data);
     return { status: r.status, headers, body, url: r.url || url };
   }
   const ctl = new AbortController();
@@ -67,7 +94,7 @@ export async function httpRequest(url: string, opts: HttpOpts = {}): Promise<Htt
       else if (dev) h[`x-gb-h-${k.toLowerCase()}`] = v;
     }
     const r = await fetch(dev ? `/__gb/fetch?u=${encodeURIComponent(url)}` : url, { method, headers: h, body: opts.body, signal: ctl.signal, redirect: 'follow' });
-    const body = await r.text();
+    const body = opts.charset ? decodeBytes(new Uint8Array(await r.arrayBuffer()), opts.charset) : await r.text();
     const headers: Record<string, string> = {};
     r.headers.forEach((v, k) => (headers[k.toLowerCase()] = v));
     if (headers['x-gb-set-cookie']) headers['set-cookie'] = headers['x-gb-set-cookie'];
