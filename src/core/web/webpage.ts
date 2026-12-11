@@ -20,7 +20,9 @@ interface WebPagePlugin {
     quietTimeout?: number;
     interactive?: boolean;
     background?: boolean;
+    group?: string;
   }): Promise<{ html: string; url: string; shown: boolean; closed: boolean; challenge?: boolean }>;
+  cancel(o: { group: string }): Promise<void>;
 }
 const WebPage = registerPlugin<WebPagePlugin>('WebPage');
 
@@ -47,6 +49,26 @@ export interface PageOpts {
  * việc nền xếp sau mọi trang người dùng đang chờ (duyệt nguồn, tìm kiếm, mở truyện, đọc chương).
  */
 const bgUrls = new Map<string, number>();
+
+/**
+ * Nhóm của các trang người dùng đang chờ ('detail': chi tiết truyện, 'search': tìm kiếm). Mở truyện khác / tìm từ khoá khác
+ * thì trang cũ cùng nhóm (đang chờ hoặc đang mở) bị bỏ, không chạy tiếp. Nhóm chỉ gắn vào loadPage gọi đồng bộ trong fn.
+ */
+let activeGroup = '';
+export function grouped<T>(group: string, fn: () => T): T {
+  const prev = activeGroup;
+  activeGroup = group;
+  try {
+    return fn();
+  } finally {
+    activeGroup = prev;
+  }
+}
+export const currentGroup = () => activeGroup;
+/** Bỏ mọi trang của nhóm (vd. đóng bảng chi tiết truyện). */
+export function cancelPages(group: string) {
+  if (isNative) void WebPage.cancel({ group }).catch(() => {});
+}
 export function markBackground(url: string, on: boolean) {
   const n = (bgUrls.get(url) || 0) + (on ? 1 : -1);
   if (n > 0) bgUrls.set(url, n);
@@ -72,6 +94,7 @@ export const bgPaused = (url: string) => {
 };
 
 export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Document; url: string; closed: boolean }> {
+  const group = activeGroup;
   if (!isNative) {
     // chỉ bản web dev: kiểm thử adapter bằng HTML thật đưa vào qua window.__gbPageStub(url, opts) -> html
     const stub = import.meta.env.DEV ? (window as any).__gbPageStub : undefined;
@@ -81,7 +104,8 @@ export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Do
   const host = new URL(url).host;
   const interactive = o.interactive !== false;
   if (!interactive && (pausedUntil.get(host) || 0) > Date.now()) throw new ChallengeError();
-  const r = await WebPage.load({ ...o, interactive, background: bgUrls.has(url), url, hint: t('onlineVerifyHint'), close: t('close') });
+  if (group) await WebPage.cancel({ group }).catch(() => {}); // trang cũ cùng nhóm: bỏ
+  const r = await WebPage.load({ ...o, interactive, background: bgUrls.has(url), group, url, hint: t('onlineVerifyHint'), close: t('close') });
   // gặp xác minh khi chạy nền, hoặc người dùng không xác minh mà bấm Đóng -> 10 phút không chạy nền với trang này
   if (r.challenge || r.closed) pausedUntil.set(host, Date.now() + PAUSE_MS);
   else if (r.shown) pausedUntil.delete(host);

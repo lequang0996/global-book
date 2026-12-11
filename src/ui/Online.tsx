@@ -13,6 +13,7 @@ import { isNative } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
 import { viCached, viMany, zhQuery } from '../core/web/vi';
+import { cancelPages, grouped } from '../core/web/webpage';
 import { tx, zhFromForeign } from '../core/metaTr';
 
 /** Chữ của trang nguồn: bản QT tiếng Việt, hoặc bản dịch sang ngôn ngữ đọc (Gemini) khi đọc ngôn ngữ khác. */
@@ -44,7 +45,7 @@ async function searchZh(site: SiteAdapter, query: string, page: number) {
   let last = { items: [] as SiteItem[], next: '' };
   for (const zh of list) {
     zhOf.value = { ...zhOf.value, [query]: zh };
-    last = await site.search(zh, page);
+    last = await grouped('search', () => site.search(zh, page));
     if (last.items.length) break;
   }
   return last;
@@ -62,6 +63,12 @@ async function loadFeed(key: string, run: Run, more = false) {
     const seen = new Set(prev.map((x) => x.link));
     setFeed({ key, items: [...prev, ...r.items.filter((x) => x.link && !seen.has(x.link))], next: r.next, loading: false, error: '' });
   } catch (e) {
+    // tìm từ khoá khác thì lượt tìm cũ bị bỏ: xoá hẳn, lần sau tìm lại từ đầu (không hiện lỗi)
+    if ((e as Error).message === 'CANCELLED' && !more) {
+      const { [key]: _, ...rest } = feeds.value;
+      feeds.value = rest;
+      return;
+    }
     setFeed({ key, items: more ? feeds.value[key]?.items || [] : [], next: more ? cur?.next || '' : '', loading: false, error: (e as Error).message });
   }
 }
@@ -413,7 +420,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
     let alive = true;
     void (async () => {
       try {
-        const x = await site.detail(item.link);
+        const x = await grouped('detail', () => site.detail(item.link));
         const introLines = x.intro.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         const [viName, author, category, status, ...intro] = await viMany([x.name, x.author, x.category, x.status, ...introLines]);
         // mỗi dòng: [nhãn, chữ gốc, bản QT] — dịch sang ngôn ngữ đọc lúc hiển thị (tx)
@@ -429,6 +436,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
     })();
     return () => {
       alive = false;
+      cancelPages('detail'); // đóng bảng / mở truyện khác: bỏ trang của truyện này
     };
   }, [item.link]);
 

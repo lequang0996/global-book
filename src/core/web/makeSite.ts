@@ -4,6 +4,7 @@
  */
 import type { BookInfo, TocItem } from '../sto9';
 import type { SiteAdapter, SiteDetail, SiteItem, SiteTab } from './sites';
+import { currentGroup, grouped } from './webpage';
 
 export type Feed = { items: SiteItem[]; next: string };
 export type BookMeta = Omit<SiteDetail, 'chapters'>;
@@ -53,9 +54,10 @@ export function makeSite(s: SiteSpec, extra: Partial<SiteAdapter> = {}): SiteAda
     search: (q, page) => (s.search && q.trim() ? s.search(q.trim(), page) : empty()),
     async detail(url) {
       const id = need(url);
+      const g = currentGroup(); // mục lục cũng thuộc nhóm của chi tiết (bỏ cùng khi mở truyện khác)
       const book = open(id);
       const d = s.info(await book(), id);
-      const chapters = await s.toc(id, book).then((x) => x.length).catch(() => 0);
+      const chapters = await grouped(g, () => s.toc(id, book)).then((x) => x.length).catch(() => 0);
       return { ...d, chapters };
     },
     bookId: (url) => (s.host.test(url.trim()) ? s.idOf(url) : null),

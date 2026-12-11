@@ -119,6 +119,35 @@ public class WebPagePlugin extends Plugin {
         });
     }
 
+    /** Bỏ mọi trang của một nhóm (đang chờ hoặc đang mở): người dùng đã mở truyện khác / tìm từ khoá khác / đóng bảng. */
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        String group = call.getString("group", "");
+        main.post(() -> {
+            if (!group.isEmpty()) {
+                java.util.Iterator<Job> it = queue.iterator();
+                while (it.hasNext()) {
+                    Job j = it.next();
+                    if (group.equals(j.group)) {
+                        it.remove();
+                        j.finished = true;
+                        j.call.reject("CANCELLED");
+                    }
+                }
+                Job c = current;
+                // trang đang hiện cho người dùng xác minh thì để người dùng tự đóng
+                if (c != null && !c.finished && !c.shown && group.equals(c.group)) {
+                    try {
+                        if (web != null) web.stopLoading();
+                    } catch (Exception ignored) {
+                    }
+                    c.fail("CANCELLED");
+                }
+            }
+            call.resolve();
+        });
+    }
+
     private void next() {
         if (current != null || queue.isEmpty()) return;
         current = queue.poll();
@@ -325,6 +354,7 @@ public class WebPagePlugin extends Plugin {
         final String url, ready, hint, closeLabel;
         final int timeout, quiet;
         final boolean background; // việc nền: xếp sau trang người dùng đang chờ
+        final String group; // nhóm (detail, search): mở mục khác cùng nhóm thì trang này bị bỏ
         final boolean interactive; // false: việc chạy nền -> gặp trang xác minh thì trả về ngay (challenge=true), không hiện lên
         boolean finished = false, shown = false;
         long startedAt, cfSince = 0;
@@ -340,6 +370,7 @@ public class WebPagePlugin extends Plugin {
             this.quiet = call.getInt("quietTimeout", 25000);
             this.interactive = call.getBoolean("interactive", true);
             this.background = call.getBoolean("background", false);
+            this.group = call.getString("group", "");
         }
 
         /** Giới hạn cứng phía Java, không phụ thuộc vào callback của evaluateJavascript (callback không về thì hàng đợi kẹt mãi). */
