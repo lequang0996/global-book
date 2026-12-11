@@ -251,7 +251,7 @@ export function SettingsPage() {
             onClick={onRestore}
             right={bkBusy === 'restore' ? <div class="spinner" /> : !isPremium() ? <span class="badge gold">Plus</span> : undefined}
           />
-          <Item icon="trash" tone="rose" title={t('clearCache')} desc={t('clearCacheSub')} onClick={() => setTrOpen(true)} />
+          {canChooseReadLang() && <Item icon="trash" tone="rose" title={t('clearCache')} desc={t('clearCacheSub')} onClick={() => setTrOpen(true)} />}
         </div>
 
         <div class="set-label">{t('secAbout')}</div>

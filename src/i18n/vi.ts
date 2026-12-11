@@ -396,7 +396,7 @@ export const vi = {
   watchTitle: 'Xem quảng cáo',
   backupPlusOnly: 'Sao lưu dữ liệu dành cho gói Plus và Pro',
   backupCreate: 'Sao lưu dữ liệu',
-  backupCreateSub: 'Truyện, chương, bản biên tập, bản dịch, từ điển riêng',
+  backupCreateSub: 'Truyện, chương, bản biên tập, từ điển riêng',
   backupRestore: 'Khôi phục từ bản sao lưu',
   backupRestoreSub: 'Chọn file .gbk đã sao lưu',
   backupDone: 'Đã sao lưu {n} truyện, {c} chương',

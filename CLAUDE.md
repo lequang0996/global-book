@@ -9,7 +9,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - `npm run build`: typecheck + build vào `dist/`
 - `npx -y node@24 node_modules/@capacitor/cli/bin/capacitor sync android`: Capacitor CLI cần Node ≥ 24
 - `npm run icons`: tạo icon launcher, splash, `store/icon-512.png`, feature graphic (sharp)
-- `npm run screenshots`: chụp ảnh store (cần dev server đang chạy + Chrome; dùng playwright-core)
+- `npm run screenshots`: chụp ảnh store vào `store/phone/` (chỉ điện thoại, giao diện sáng, tiếng Việt + tiếng Anh, 8 màn; cần dev server đang chạy + Chrome; dùng playwright-core)
 - Không có Android SDK trên máy dev: APK/AAB chỉ build trên GitHub Actions (`.github/workflows/build.yml`)
 - `python tools/crash_check.py static|device|retrace`: CI chạy sau khi build (kiểm tra R8/plugin/ID quảng cáo test-thật, rồi mở APK trên máy ảo Android: mở lạnh, chuyển nền, các luồng chính qua `tools/flow_check.mjs` (điều khiển WebView bằng DevTools + móc `window.__gbTest` trong `src/testHook.ts`, chỉ có ở bản APK quảng cáo test), monkey; crash/ANR làm build thất bại, stack trace trong tóm tắt của lần chạy). Thêm tính năng mới thì thêm bước vào flow_check
 

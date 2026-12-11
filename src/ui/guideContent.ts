@@ -65,7 +65,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'mail',
     title: 'Góp ý',
-    text: 'Menu ở góc phải → Góp ý: gửi tối đa 3000 từ kèm 3 ảnh thẳng đến nhà phát triển. Thấy nội dung AI không phù hợp: ở tab Biên tập/bản dịch bấm "Báo cáo nội dung" cuối chương hoặc bôi đen đoạn đó → "Báo cáo".',
+    text: 'Menu ở góc phải → Góp ý: gửi tối đa 3000 từ kèm 3 ảnh thẳng đến nhà phát triển. Thấy nội dung AI không phù hợp: ở tab Biên tập bấm "Báo cáo nội dung" cuối chương hoặc bôi đen đoạn đó → "Báo cáo".',
   },
 ];
 
