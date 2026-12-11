@@ -49,7 +49,7 @@ for (const a of ['putChapter', 'getChapter', 'findStory']) {
   ok(`${a} đã bỏ (không lưu truyện lên Drive)`, !r.ok && r.error === 'UNKNOWN_ACTION', r.ok ? 'vẫn chạy được' : r.error);
 }
 
-// Góp ý: gửi 1 email thật (kèm 1 ảnh nhỏ) đến chủ ứng dụng; quá 3000 từ phải bị từ chối
+// Góp ý: gửi 1 email thật (kèm 1 ảnh nhỏ) + 1 email báo cáo nội dung AI đến chủ ứng dụng; quá 3000 từ phải bị từ chối
 if (process.env.GB_SKIP_FEEDBACK !== '1') {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPpfDwAEbAHmGQbIrwAAAABJRU5ErkJggg==';
   const dev = 'selftest-' + Date.now();
@@ -61,6 +61,16 @@ if (process.env.GB_SKIP_FEEDBACK !== '1') {
     images: [{ name: 'kiem-tra.png', data: png }],
   });
   ok('feedback gửi email (kèm 1 ảnh)', fb.ok && fb.data?.sent === true, fb.ok ? 'đã gửi' : fb.error);
+  // Báo cáo nội dung AI: cùng action feedback, kind 'report' -> email tiêu đề "[Global Book] Báo cáo nội dung AI: …"
+  const rp = await call('feedback', {
+    kind: 'report',
+    text: '[BÁO CÁO NỘI DUNG AI] Kiểm tra tự động (proxy-check)\nTruyện: _GB_SelfTest\nChương: 1\nBản: Biên tập',
+    contact: '',
+    dev,
+    meta: 'proxy-check · GitHub Actions',
+    images: [],
+  });
+  ok('báo cáo nội dung AI gửi email', rp.ok && rp.data?.sent === true, rp.ok ? 'đã gửi (tiêu đề "Báo cáo nội dung AI")' : rp.error);
   const long = await call('feedback', { text: 'từ '.repeat(3001), dev });
   ok('feedback quá 3000 từ bị từ chối', !long.ok && long.error === 'TOO_LONG', long.ok ? 'lại gửi được' : long.error);
 }
