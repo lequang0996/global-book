@@ -148,6 +148,8 @@ async function callStream(url: string, body: string, timeout: number, onText: (s
         onText(out);
       }
     }
+    // luồng đóng giữa chừng (mất mạng / máy chủ ngắt) thì không có finishReason: kết quả bị cụt -> thử lại
+    if (hasCandidate && !finishReason && !blockReason) throw new GeminiError('Stream cut (truncated)');
     return finish(blockReason, finishReason, out, hasCandidate);
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw new GeminiError('timeout');
@@ -410,6 +412,37 @@ export async function processLines(
     opts.onProgress?.(done, idx.length);
   }
   return result;
+}
+
+// ---------------------------------------------------------------- kiểm tra chương bị cắt cụt
+const END_PUNCT = /[.!?…。！？"'”’」』）)\]*~-]$/;
+const vlen = (s: string) => s.replace(/\s+/g, '').length;
+
+/**
+ * Bản biên tập (cùng ngôn ngữ tiếng Việt với đầu vào) có bị cắt cụt không: đủ số dòng nhưng Gemini bỏ dở giữa chừng.
+ * - dòng dài (≥ 60 ký tự) mà bản sửa còn < 40% độ dài;
+ * - dòng cuối: bản gốc kết thúc bằng dấu câu, bản sửa không có dấu câu và ngắn hơn 70% (đứt giữa câu);
+ * - tổng độ dài cả phần < 60% bản gốc.
+ * Trả về chuỗi lỗi (để thử lại) hoặc null.
+ */
+export function truncation(src: string[], got: string[]): string | null {
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < src.length; i++) {
+    const ls = vlen(src[i]);
+    const lg = vlen(got[i] || '');
+    a += ls;
+    b += lg;
+    if (ls >= 60 && lg < ls * 0.4) return `Truncated line ${i + 1} (${lg}/${ls})`;
+  }
+  const k = src.length - 1;
+  if (k >= 0) {
+    const s = src[k].trim();
+    const g = (got[k] || '').trim();
+    if (END_PUNCT.test(s) && !END_PUNCT.test(g) && vlen(g) < vlen(s) * 0.7) return 'Truncated ending';
+  }
+  if (a >= 200 && b < a * 0.6) return `Truncated (${b}/${a})`;
+  return null;
 }
 
 // ---------------------------------------------------------------- kiểm tra câu sót

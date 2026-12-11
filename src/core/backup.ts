@@ -12,6 +12,8 @@ import { settings, patchSettings, type Settings } from './settings';
 import { saveFile, stamp } from './files';
 import { isNative } from './platform';
 import { bytesToBase64 } from './epubWrite';
+import { seal, unseal, isSealed } from './vault';
+import { WALLET_KEYS } from './wallet';
 
 const STORES = ['stories', 'chapters', 'texts', 'names', 'overlay', 'kv', 'blobs'] as const;
 type StoreName = (typeof STORES)[number];
@@ -24,7 +26,7 @@ const AUTO_KEYS: (keyof Settings)[] = [
   'uiLang', 'introSeen', 'launches', 'geminiKeys', 'stones', 'stonesDay', 'stonesToday', 'checkinDay', 'checkinStreak',
   'exportMonth', 'exportCount',
 ];
-const skipKv = (k: string) => /^(ner\d*:|res:)/.test(k);
+const skipKv = (k: string) => /^(ner\d*:|res:|wallet:)/.test(k);
 /** Blob riêng của người dùng (xoá rác riêng); tài nguyên tải về (từ điển, model) không sao lưu. */
 const keepBlob = (k: string) => k === 'local:junk';
 const keep = (s: StoreName, r: unknown) => {
@@ -46,6 +48,11 @@ async function gzip(text: string): Promise<Uint8Array> {
   const cs = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
   return new Uint8Array(await new Response(cs).arrayBuffer());
 }
+/** File .gbk: gzip rồi mã hoá AES-GCM (vault.ts) để không mở ra sửa được (kim cương trong bản tự động). */
+async function pack(file: BackupFile): Promise<Uint8Array> {
+  return new Uint8Array(await seal((await gzip(JSON.stringify(file))).slice().buffer as ArrayBuffer));
+}
+
 async function gunzip(buf: ArrayBuffer): Promise<string> {
   const b = new Uint8Array(buf);
   if (b[0] === 0x1f && b[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
@@ -66,7 +73,7 @@ async function collect(keys: (keyof Settings)[]): Promise<BackupFile> {
 
 export async function createBackup(dialogTitle: string): Promise<{ stories: number; chapters: number }> {
   const file = await collect(SETTING_KEYS);
-  const bytes = await gzip(JSON.stringify(file));
+  const bytes = await pack(file);
   await saveFile(`GlobalBook_${stamp()}.gbk`, bytes, 'application/octet-stream', dialogTitle);
   return { stories: file.data.stories.length, chapters: file.data.chapters.length };
 }
@@ -98,11 +105,11 @@ export async function autoBackup(force = false): Promise<void> {
   autoAt = Date.now();
   try {
     const file = await collect([...SETTING_KEYS, ...AUTO_KEYS]);
-    let bytes = await gzip(JSON.stringify(file));
+    let bytes = await pack(file);
     for (const kind of ['src', 'edit'] as const) {
       if (bytes.length <= AUTO_MAX) break;
       shrink(file, kind);
-      bytes = await gzip(JSON.stringify(file));
+      bytes = await pack(file);
     }
     if (bytes.length > AUTO_MAX) return;
     await Filesystem.writeFile({ path: AUTO_PATH, data: bytesToBase64(bytes), directory: Directory.Data, recursive: true });
@@ -130,8 +137,11 @@ export async function autoRestore(): Promise<boolean> {
 /** Khôi phục: gộp vào dữ liệu hiện có (bản ghi trùng khoá được thay bằng bản trong file). */
 export async function restoreBackup(buf: ArrayBuffer, keys: (keyof Settings)[] = SETTING_KEYS): Promise<{ stories: number; chapters: number }> {
   let file: BackupFile;
+  // file của bản cũ (chưa mã hoá) sửa tay được: vẫn khôi phục truyện, nhưng không nhận kim cương / lượt
+  const sealed = isSealed(buf);
   try {
-    file = JSON.parse(await gunzip(buf));
+    const raw = sealed ? await unseal(buf) : buf;
+    file = JSON.parse(await gunzip(raw as ArrayBuffer));
   } catch {
     throw new Error('BAD_BACKUP');
   }
@@ -147,7 +157,8 @@ export async function restoreBackup(buf: ArrayBuffer, keys: (keyof Settings)[] =
     await tx.done;
   }
   const st: Partial<Settings> = {};
-  for (const k of keys) if (file.settings && k in file.settings) (st as Record<string, unknown>)[k] = (file.settings as Record<string, unknown>)[k];
+  const walletKeys = new Set<string>(WALLET_KEYS);
+  for (const k of keys) if (file.settings && k in file.settings && (sealed || !walletKeys.has(k))) (st as Record<string, unknown>)[k] = (file.settings as Record<string, unknown>)[k];
   patchSettings(st);
   return { stories: (file.data.stories || []).length, chapters: (file.data.chapters || []).length };
 }

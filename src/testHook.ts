@@ -9,12 +9,14 @@ import { resStatus } from './core/resources';
 import { setTtsListenForTest } from './core/ads';
 import { ttsState } from './core/tts';
 import { reportTarget, type ReportTarget } from './ui/Report';
+import { Preferences } from '@capacitor/preferences';
 
 export function installTestHook() {
   (window as any).__gbTest = {
     go, goTab, goHub, back,
     route: () => stack.value[stack.value.length - 1],
     report: (v: ReportTarget | null) => (reportTarget.value = v),
+    prefs: async (key: string) => (await Preferences.get({ key })).value,
     settings: () => settings.value,
     patchSettings,
     stories: () => stories.value,

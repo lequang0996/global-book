@@ -48,7 +48,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại
   cho cả chương (5, 10, 15 s), hết lượt thì bỏ qua chương, máy đó không tự thử lại trong ngày (`failedToday` trong `queue.ts`).
   Các phần được ghép lại đúng vị trí dòng gốc. Sau biên tập áp `tu_cum_thay_the.json` nhưng giữ nguyên cụm trong `cum_ngoai_le.json`,
-  `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), soát lỗi (`fixLeftovers`: dòng còn chữ Hán / câu tiếng Anh gửi Gemini sửa, chỉ dùng `TRANSLATE_MODELS`), rồi `checkHeading`.
+  `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), soát lỗi (`fixLeftovers`: dòng còn chữ Hán / câu tiếng Anh gửi Gemini sửa, chỉ dùng `TRANSLATE_MODELS`;
+  kiểm tra cắt cụt `truncation` trong `gemini.ts`: dòng dài còn < 40%, dòng cuối đứt giữa câu, cả phần < 60% → thử lại từng phần, soát lần cuối cả chương thì không lưu;
+  luồng SSE đóng mà không có finishReason cũng coi là cụt), rồi `checkHeading`.
 - Màn hình convert không có chạm vào chữ để tra/sửa (chỉ bôi đen để tra/xoá rác).
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
@@ -73,6 +75,10 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   namehv.py): `src/core/ner/lacCore.ts` (LAC BiGRU-CRF trên từng ký tự, nhân ma trận bằng WebAssembly SIMD
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải).
+- Ví (`src/core/wallet.ts`, `WALLET_KEYS`: kim cương, điểm danh, lượt quảng cáo/xuất/tải, gói) KHÔNG lưu dạng chữ: Preferences chỉ có khối `w`
+  mã hoá AES-GCM, khoá từ bí mật của app + mã riêng của máy (`gb.dev`); sửa / chép sang máy khác thì ví về mặc định. Số dạng chữ chỉ nhận
+  một lần khi nâng cấp từ bản cũ (dấu `gb.wv` + kv `wallet:v`). File .gbk (thủ công và tự động) được gzip rồi `vault.seal`; file cũ chưa mã hoá
+  vẫn khôi phục truyện nhưng bỏ các trường ví.
 - Tiền trong app là kim cương (không dùng chữ "linh thạch"). Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/5 phút; rewarded +5 kim cương, tối đa 10/ngày (chỉ tải khi bấm xem); xen kẽ (interstitial, secret `ADMOB_INTERSTITIAL`) mỗi 50 lần chuyển chương trong trình đọc (`onChapterChange`, không tính khi đang nghe TTS); nghe TTS (chạy cả nền) đủ 1 giờ thì khi app đang trên màn hình (hoặc lúc quay lại app) tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp; đang nghe thì quay lại app không hiện quảng cáo mở app (mỗi lần chỉ một quảng cáo toàn màn hình); không ở lần mở đầu tiên, cách quảng cáo toàn màn hình trước ≥ 4 phút; banner hiện sau quảng cáo mở app, các quảng cáo tải lần lượt không chồng nhau; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
 - Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
   gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.

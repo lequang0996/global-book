@@ -1,5 +1,7 @@
 import { signal, effect } from '@preact/signals';
 import { Preferences } from '@capacitor/preferences';
+import { kvGet, kvSet } from './db';
+import { packWallet, unpackWallet, pickWallet, stripWallet, WALLET_MARK } from './wallet';
 
 export type UiLang = 'vi' | 'en';
 export type Theme = 'light' | 'dark';
@@ -87,7 +89,17 @@ export async function loadSettings(): Promise<void> {
   try {
     const { value } = await Preferences.get({ key: KEY });
     if (value) {
-      const v = { ...DEFAULTS, ...JSON.parse(value) };
+      const saved = JSON.parse(value);
+      const packed: unknown = saved.w;
+      delete saved.w;
+      // ví (kim cương, lượt…) chỉ nhận từ khối mã hoá; số dạng chữ chỉ nhận một lần khi nâng cấp từ bản cũ
+      const plain = pickWallet(saved);
+      const v = { ...DEFAULTS, ...stripWallet(saved) };
+      if (typeof packed === 'string') {
+        const w = await unpackWallet(packed);
+        if (w) Object.assign(v, w);
+        else console.warn('[wallet] invalid, reset');
+      } else if (!(await walletMarked())) Object.assign(v, plain);
       delete v.autoEdit; // tuỳ chọn cũ (đã bỏ)
       v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
       settings.value = v;
@@ -97,11 +109,31 @@ export async function loadSettings(): Promise<void> {
   }
   settingsReady.value = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let chain = Promise.resolve();
   effect(() => {
     const v = settings.value;
     clearTimeout(timer);
-    timer = setTimeout(() => void Preferences.set({ key: KEY, value: JSON.stringify(v) }), 150);
+    // ghi lần lượt (mã hoá là bất đồng bộ: bản cũ không được ghi đè bản mới)
+    timer = setTimeout(() => {
+      chain = chain.then(() => saveSettings(v)).catch(() => {});
+    }, 150);
   });
+}
+
+async function walletMarked(): Promise<boolean> {
+  if ((await Preferences.get({ key: WALLET_MARK })).value) return true;
+  return !!(await kvGet<number>('wallet:v', 0));
+}
+
+let marked = false;
+async function saveSettings(v: Settings) {
+  const w = await packWallet(v);
+  await Preferences.set({ key: KEY, value: JSON.stringify({ ...stripWallet(v), w }) });
+  if (!marked) {
+    marked = true;
+    await Preferences.set({ key: WALLET_MARK, value: '1' });
+    await kvSet('wallet:v', 1);
+  }
 }
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {

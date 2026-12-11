@@ -12,7 +12,7 @@ import { getText, putText, putChapters, listNames, type Chapter, type Story } fr
 import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
-import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
+import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, truncation, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
 import { remote } from './remote';
 import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
 
@@ -70,6 +70,7 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
     cancel,
     log,
     onProgress: (d, t) => onProgress?.(0.15 + 0.65 * (d / t)),
+    check: truncation, // từng phần: Gemini bỏ dở giữa chừng -> thử lại
   });
   // áp tu_cum_thay_the (giữ nguyên các cụm trong cum_ngoai_le)
   edited = new PostProcessor(cfg).applyLines(edited);
@@ -78,6 +79,9 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   edited = caseFix(edited);
   onProgress?.(0.82);
   edited = caseFix(await fixLeftovers(edited, cancel, log));
+  // soát lần cuối cả chương: bị cắt cụt thì không lưu (chương bị bỏ qua, thử lại sau)
+  const cut = truncation(lines, edited);
+  if (cut) throw new Error(cut);
   edited = checkHeading(edited, lines[0], ch);
   onProgress?.(0.95);
   const fixed = await saveEdited(story, ch, edited);

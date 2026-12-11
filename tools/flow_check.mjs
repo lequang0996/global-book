@@ -408,6 +408,14 @@ async function main() {
     await sleep(4000);
   }, { soft: true });
 
+  await step('Kim cương lưu dạng mã hoá (không có số dạng chữ trong Preferences)', async () => {
+    await ev(`${T}.patchSettings({stones:42});return 1`);
+    await sleep(1500);
+    const r = await ev(`const v=await ${T}.prefs('gb.settings.v1');const o=JSON.parse(v||'{}');return JSON.stringify({w:typeof o.w,stones:o.stones})`);
+    const o = JSON.parse(r || '{}');
+    if (o.w !== 'string' || o.stones !== undefined) fail(`Preferences: ${r}`);
+  });
+
   await step('Mở lại app sau khi dùng', async () => {
     adb('shell', 'am', 'force-stop', PKG);
     adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
@@ -415,7 +423,10 @@ async function main() {
     if (!(await waitFor(`return ${T}?.route().name==='hub'`, 30000))) fail('mở app không vào màn chọn chế độ');
     const n = await waitFor(`return ${T}?.stories().length`, 30000);
     if (!n) fail('thư viện trống sau khi mở lại');
-    return `${n} truyện trong thư viện`;
+    const st = await ev(`return ${T}.settings().stones`);
+    await ev(`${T}.patchSettings({stones:0});return 1`);
+    if (st !== 42) fail(`kim cương sau khi mở lại = ${st} (mong đợi 42: giải mã ví lỗi)`);
+    return `${n} truyện trong thư viện, kim cương giữ nguyên`;
   });
 }
 
