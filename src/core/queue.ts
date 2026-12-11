@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, listChapters, type Story } from './db';
 import { ChallengeError, bgPaused } from './web/webpage';
-import { editChapter, translateChapter, findEdited, syncUploads } from './editor';
+import { editChapter, translateChapter } from './editor';
 import { settings, translating, trKind, isPro } from './settings';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
@@ -170,15 +170,14 @@ export const canEditStory = (story: Story) => story.kind === 'web' || isPro();
 
 /**
  * Tự biên tập nền sau khi mở chương idx: cả truyện, bắt đầu từ chương đang đọc (rồi các chương trước đó).
- * Mỗi chương: có bản trên Drive thì lấy về, chưa có thì biên tập rồi tải lên (editChapter).
+ * Mỗi chương chưa có bản biên tập trên máy thì biên tập (editChapter); kết quả chỉ lưu trên máy.
  * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ).
  */
 export async function autoQueue(story: Story, idx: number) {
   if (!canEditStory(story)) return; // truyện nhập từ file: chỉ gói Pro được biên tập
-  if (!settings.value.geminiKeys.some((k) => k.trim())) return pullShared(story, idx); // chưa có API key -> chỉ lấy bản dùng chung
+  if (!settings.value.geminiKeys.some((k) => k.trim())) return; // chưa có API key: không biên tập
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
-  if (!translating()) void syncUploads(story, chs, log); // chương đã biên tập trên máy mà Drive chưa có
   const kind: Job['kind'] = translating() ? trKind() : 'edit';
   const at = Math.max(0, chs.findIndex((c) => c.idx === idx));
   const ordered = [...chs.slice(at), ...chs.slice(0, at)];
@@ -195,25 +194,3 @@ export async function autoQueue(story: Story, idx: number) {
   enqueue(jobs);
 }
 
-/**
- * Không có API key: chỉ lấy bản biên tập người khác đã đẩy lên Drive (chương đang đọc + 3 chương sau), không gọi Gemini.
- * (Có API key thì editChapter cũng kiểm tra Drive trước khi biên tập.)
- */
-const pulling = new Set<string>();
-async function pullShared(story: Story, idx: number) {
-  const chs = (await listChapters(story.id)).filter((c) => c.idx >= idx && c.idx <= idx + 3 && !c.edited && c.number);
-  for (const ch of chs) {
-    const k = `${story.id}|${ch.idx}`;
-    if (pulling.has(k)) continue;
-    pulling.add(k);
-    try {
-      if (await findEdited(story, ch, log)) {
-        const job: Job = { storyId: story.id, idx: ch.idx, kind: 'edit' };
-        doneJob.value = job;
-        doneTick.value++;
-      }
-    } finally {
-      pulling.delete(k);
-    }
-  }
-}

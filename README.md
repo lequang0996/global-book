@@ -32,7 +32,7 @@ Global Book là tủ sách thông minh dành cho người mê đọc truyện: n
 • Dọn rác bằng quy tắc regex, cụm từ thay thế và cụm từ ngoại lệ.
 • Viết hoa đầu câu và sau dấu chấm.
 • Bước kiểm tra tự động: câu tiếng Anh sót được dịch lại, chữ Hán sót được dịch theo nghĩa phù hợp nhất và bổ sung vào cụm từ thay thế.
-• Chương đã biên tập được chia sẻ trong thư viện chung, người sau đọc ngay không phải chờ.
+• Truyện, bản biên tập và bản dịch chỉ lưu trên máy của bạn, không tải lên máy chủ.
 
 🌍 ĐỌC BẰNG NGÔN NGỮ CỦA BẠN
 • Giao diện tiếng Việt và tiếng Anh.
@@ -91,7 +91,7 @@ Global Book is a smart bookshelf for story lovers: import files, read online, co
 • Clean-up with regex rules, replacement phrases and exception phrases.
 • Capitalisation at the start of sentences and after full stops.
 • Automatic quality check: leftover English sentences are re-translated; leftover Chinese is translated with the best-fitting meaning and added to the replacement list.
-• Edited chapters are shared in a common library, so the next reader gets them instantly.
+• Stories, edited chapters and translations stay on your device and are never uploaded.
 
 🌍 READ IN YOUR LANGUAGE
 • English and Vietnamese interface.

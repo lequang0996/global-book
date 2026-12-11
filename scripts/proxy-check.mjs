@@ -1,6 +1,6 @@
 // Kiểm tra máy chủ Apps Script (chạy trên GitHub Actions bằng secret GB_PROXY_URL / GB_PROXY_TOKEN; không in địa chỉ/token).
-// Đọc: manifest, config, findStory, getChapter. Ghi: putChapter rồi getChapter lại trong thư mục thử "_GB_SelfTest"
-// (thư mục Translated). configAppend gửi danh sách rỗng (không đổi file). Token sai phải bị từ chối.
+// Đọc: manifest, config. configAppend gửi danh sách rỗng (không đổi file). Token sai phải bị từ chối.
+// Truyện không còn gửi lên Drive: các action putChapter/getChapter/findStory phải bị từ chối (UNKNOWN_ACTION).
 const URL_ = process.env.GB_PROXY_URL;
 const TOKEN = process.env.GB_PROXY_TOKEN;
 if (!URL_ || !TOKEN) {
@@ -44,47 +44,10 @@ ok('configAppend (rỗng)', ca.ok && ca.data.added === 0, ca.ok ? '' : ca.error)
 const cx = await call('configAppend', { file: 'config.json', entries: [] });
 ok('configAppend chặn file không cho phép', !cx.ok && cx.error === 'FILE_NOT_ALLOWED', cx.error || '');
 
-const folder = '_GB_SelfTest';
-const stamp = new Date().toISOString();
-const text = `Chương 1: Kiểm tra\nBản kiểm tra tự động ${stamp}`;
-const p = await call('putChapter', { folder, key: folder, number: '1', title: 'Kiểm tra', text });
-ok('putChapter (ghi lên Drive)', p.ok, p.ok ? p.data.name : p.error);
-
-ok('lưu dạng EPUB (một file mỗi truyện)', p.ok && /\.epub$/i.test(p.data.name), p.ok ? p.data.name : '');
-
-const g = await call('getChapter', { folder, key: folder, number: '1' });
-ok('getChapter đọc lại đúng nội dung', g.ok && g.data && g.data.text === text, g.ok ? (g.data ? g.data.name : 'null') : g.error);
-
-// ghi đè chương 1 + thêm chương 2 có ký tự đặc biệt
-const text1 = `Chương 1: Kiểm tra (ghi đè)
-Đã ghi đè ${stamp}`;
-const text2 = `Chương 2: Ký tự <đặc biệt> & "trích dẫn"
-Dòng 2 ${stamp}`;
-const p1 = await call('putChapter', { folder, key: folder, number: '1', title: 'Kiểm tra', text: text1 });
-const p2 = await call('putChapter', { folder, key: folder, number: '2', title: 'Ký tự', text: text2 });
-const g1 = await call('getChapter', { folder, key: folder, number: '1' });
-const g2 = await call('getChapter', { folder, key: folder, number: '2' });
-ok('ghi đè chương đã có', p1.ok && g1.ok && g1.data && g1.data.text === text1, p1.error || g1.error || '');
-ok('chương có ký tự đặc biệt', p2.ok && g2.ok && g2.data && g2.data.text === text2, p2.error || g2.error || '');
-
-const f = await call('findStory', { folder, key: folder });
-ok('findStory', f.ok && f.data.folder === folder && f.data.chapters.length > 0, f.ok ? `${f.data.chapters.length} file` : f.error);
-
-const n = await call('getChapter', { folder, key: folder, number: '99999' });
-ok('getChapter chương không có -> null', n.ok && n.data === null, n.ok ? '' : n.error);
-
-const tr = await call('findStory', { folder: '', key: '' });
-ok('findStory rỗng -> không có', tr.ok && tr.data.folder === null);
-
-// mỗi nguồn một file: "<tên> - <nguồn>.epub"; dấu vân tay nguyên văn (sig) được lưu và trả lại
-const sfolder = `${folder} - Nguon`;
-const sig = 's1:' + '0123abcd'.repeat(64);
-const ps = await call('putChapter', { folder: `${sfolder} - sto9`, key: folder, source: 'sto9', number: '1', title: 'Nguồn', text: text1, sig });
-ok('putChapter theo nguồn -> file "… - sto9.epub"', ps.ok && /- sto9\.epub$/.test(ps.data?.name || ''), ps.ok ? ps.data.name : ps.error);
-const gs = await call('getChapter', { folder: `${sfolder} - sto9`, key: folder, source: 'sto9', number: '1' });
-ok('getChapter trả dấu vân tay nguyên văn', gs.ok && gs.data?.sig === sig, gs.ok ? (gs.data?.sig || 'không có sig').slice(0, 20) : gs.error);
-const go = await call('getChapter', { folder: `${sfolder} - 69shuba`, key: folder, source: '69shuba', number: '1' });
-ok('nguồn khác không đọc file của sto9', go.ok && (!go.data || !/- sto9\.epub$/.test(go.data.name)), go.ok ? (go.data ? go.data.name : 'null') : go.error);
+for (const a of ['putChapter', 'getChapter', 'findStory']) {
+  const r = await call(a, { folder: '_GB_SelfTest', key: '_GB_SelfTest', number: '1', title: 'x', text: 'x' });
+  ok(`${a} đã bỏ (không lưu truyện lên Drive)`, !r.ok && r.error === 'UNKNOWN_ACTION', r.ok ? 'vẫn chạy được' : r.error);
+}
 
 // Góp ý: gửi 1 email thật (kèm 1 ảnh nhỏ) đến chủ ứng dụng; quá 3000 từ phải bị từ chối
 if (process.env.GB_SKIP_FEEDBACK !== '1') {

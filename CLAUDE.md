@@ -37,15 +37,12 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   chưa có key / chưa dịch xong thì hiện bản tiếng Việt. Danh sách xoá bản dịch ghi rõ ngôn ngữ của từng bản.
   Tìm kiếm ở Đọc online khi đọc ngôn ngữ khác: từ khoá không dấu tiếng Việt được đổi sang chữ Hán bằng tên đã dịch + Gemini (`zhFromForeign`),
   từ khoá tiếng Việt vẫn dùng `zhQuery` (từ điển QT).
-- Bản dịch ngôn ngữ khác tiếng Việt và từ điển tên riêng của truyện chỉ lưu trên máy (IndexedDB), không tải lên Drive.
-  Chỉ bản biên tập tiếng Việt được tải lên thư mục Translated, lưu thành MỘT file EPUB mỗi truyện nằm thẳng trong Translated
-  (`Tên Trung - Tên Việt - <nguồn>.epub`, vd. `… - sto9.epub`, `… - 69shuba.epub`: mỗi nguồn một file, máy đọc nguồn nào lấy file nguồn đó;
-  truyện nhập từ file EPUB/TXT không đồng bộ Drive (`syncsDrive`): biên tập cần gói Pro (`canEditStory`), bản biên tập chỉ lưu trên máy; file cũ không ghi nguồn được nguồn ghi đầu tiên nhận và đổi tên; không có thư mục riêng; Apps Script thêm/ghi đè chương, thư mục riêng kiểu cũ tự gộp vào rồi bỏ;
-  dev dùng chung mã qua `scripts/gas-epub.mjs`, bản web dev chỉ ghi vào `.devdrive/` trên máy, không ghi lên Drive thật). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này" (Gemini, ghi đè lên Drive) và ở tab bản dịch "Dịch lại chương này" (ghi đè bản dịch trên máy).
-  Mỗi chương tải lên kèm dấu vân tay nguyên văn (`src/core/srcsig.ts`, lưu trong `gb.json` của EPUB, không hiện ở tiêu đề/nội dung);
-  máy lấy về chỉ dùng khi nguyên văn của mình giống ≥ 70% (cùng truyện ở nguồn khác có thể lệch chương), không thì biên tập riêng, không ghi đè Drive.
-  Chương trên Drive được khoá theo số chương; chương không có số (lời cảm tạ, thông báo…) có `number` rỗng, không đẩy/lấy từ Drive
-  và bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
+- **Truyện luôn nằm trên máy người dùng**: nguyên văn, bản biên tập, bản dịch, từ điển tên riêng chỉ lưu trong IndexedDB,
+  KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
+  bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (cụm thay thế ngắn), feedback.
+  Truyện nhập từ file EPUB/TXT: biên tập cần gói Pro (`canEditStory`). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này"
+  (Gemini, ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
+  bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
 - Biên tập (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
   mỗi phần ≥ 1500 từ. Model cố định theo thứ tự `MODEL_ORDER` (3.6 → 3 → 4 → 3.8, không có chọn model trong Cài đặt);
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại
@@ -57,8 +54,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
   Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
-- Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; mỗi chương có bản trên
-  Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
+- Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; chương chưa có
+  bản biên tập trên máy thì biên tập (chưa có API key thì không làm gì). Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
   (báo số chương đã tải, KHÔNG tự tải thêm).
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
@@ -110,7 +107,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - `src/workers/`: `resources.worker.ts` (nhập từ điển + model NER: analyzer.zip hoặc file rời), `lac.worker.ts` (suy luận LAC BiGRU-CRF)
 - `src/ui/`: Hub (màn chọn chế độ đọc, hiện đầu tiên mỗi lần mở app và khi bấm icon nhà: Tiểu thuyết = app hiện tại; Manga TTS, Đọc tài liệu & văn bản đang phát triển), App (rail ≥900px, tabbar dưới: Thư viện, Online, Cài đặt; Kim cương/Premium/Hướng dẫn/Đánh giá/Ứng dụng khác trong menu ở thanh trên), Library, Story, Reader, Settings, Premium, Onboarding (chọn ngôn ngữ, giới thiệu, hướng dẫn), kit, icons
 - `src/assets/default-config/`: cấu hình mặc định (bị ghi đè bởi bản trên Drive); `src/assets/pinyin.json`
-- `server/apps-script/`: proxy Drive + hướng dẫn cài đặt (`HUONG-DAN.md`)
+- `server/apps-script/`: proxy Drive (chỉ tài nguyên + cấu hình + góp ý, không có truyện) + hướng dẫn cài đặt (`HUONG-DAN.md`)
 - `docs/privacy-policy.html` (GitHub Pages; app không mở trình duyệt mà tải trang về, làm sạch, hiện ở trang `policy` (`src/ui/Policy.tsx`,
   `src/core/policy.ts`: địa chỉ niêm phong XOR, bản lưu mã hoá `vault.seal` ở kv `policy:v1`, không có mạng thì dùng bản đã lưu)), `store/` ảnh Play, `README.md` mô tả Play VI/EN (mỗi bản < 4000 ký tự)
 - Android: R8 + shrinkResources bật ở release; AdMob App ID qua `-PadmobAppId`; ký qua biến môi trường `GB_KEYSTORE_*`

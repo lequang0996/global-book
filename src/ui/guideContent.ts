@@ -82,7 +82,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Original: the Chinese text exactly as published.',
       'Convert: an instant, rough Vietnamese version made on your phone by a built-in dictionary. It works offline but reads like a word-for-word draft.',
-      'Edit: Google Gemini rewrites the Convert draft into smooth, natural Vietnamese. Edited chapters are shared, so if another reader has already edited a chapter you get it instantly.',
+      'Edit: Google Gemini rewrites the Convert draft into smooth, natural Vietnamese. Edited chapters are saved only on your device.',
       'Your language (English, Español, 日本語…): Gemini translates the edited Vietnamese version into the language you chose. This is the version you normally read. It is stored only on your device.',
     ],
   },

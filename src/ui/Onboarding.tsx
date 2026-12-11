@@ -9,7 +9,7 @@ export const GUIDE: { icon: IconName; t: Key; d: Key }[] = [
   { icon: 'plus', t: 'guide1t', d: 'guide1d' },
   { icon: 'book', t: 'guide2t', d: 'guide2d' },
   { icon: 'sparkles', t: 'guide3t', d: 'guide3d' },
-  { icon: 'cloud', t: 'guide4t', d: 'guide4d' },
+  { icon: 'shield', t: 'guide4t', d: 'guide4d' },
   { icon: 'userSearch', t: 'guide5t', d: 'guide5d' },
   { icon: 'speaker', t: 'guide6t', d: 'guide6d' },
   { icon: 'globe', t: 'guide7t', d: 'guide7d' },
