@@ -101,14 +101,15 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   nên các đoạn luôn cách nhau đúng một dòng.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
   App tự lấy dữ liệu từ trang (cách làm giống plugin vBook, nhưng viết trong app): mỗi trang một SiteAdapter trong `src/core/web/`
-  (hiện có `sto9Site.ts`, `shuba69Site.ts`, `twkanSite.ts`; phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);
+  (hiện có `sto9Site.ts`, `shuba69Site.ts`, `twkanSite.ts`, `ixdzsSite.ts` (ixdzs.tw phồn thể + ixdzs8.com giản thể, cùng mẫu trang); phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);
   link trang chưa có adapter thì báo chưa hỗ trợ. Adapter lo cả duyệt lẫn truyện trong thư viện (book/toc/chapter), `library.ts` gọi qua `siteFor(url)`.
-  Trang có Cloudflare (69shuba, twkan) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
+  Trang có Cloudflare (69shuba, twkan) và trang chặn yêu cầu không phải trình duyệt (ixdzs, trả 403; tải chương cách 2–4 giây) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
   thì hiện toàn màn hình để NGƯỜI DÙNG tự xác minh — khi đọc không tự hiện: trình đọc báo và có nút "Xác minh" (`interactive`),
   duyệt trang nguồn thì hiện;
   việc chạy nền (tải, biên tập, phân tích tên) gặp xác minh thì dừng (`ChallengeError`), tạm nghỉ 10 phút với trang đó. Không tự nhấp, không giả lập, không lách lớp kiểm tra.
   Hiển thị bằng giao diện app (lưới nguồn như tủ sách, tab/thể loại/tìm kiếm, chạm truyện -> chỉ nút "Thêm vào thư viện"),
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
+  Bản web dev không có WebView: thử adapter bằng HTML thật qua `window.__gbPageStub(url, opts)` (chỉ khi DEV, `webpage.ts`).
   Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
 - Tải tài nguyên (`syncResources` trong `resources.ts`): config và manifest hỏi cùng lúc; mọi file (từ điển + model NER) tải song song (`DL_PARALLEL` = 4,
   mỗi file Drive chờ 1–2 giây mới có byte đầu), nạp vào máy lần lượt khi tải xong; màn chờ/trang Tài nguyên/thư viện hiện "Đã tải x / y MB" (`resPercent`, `fmtMB`).

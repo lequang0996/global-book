@@ -341,8 +341,8 @@ async function main() {
   // Nguồn online: duyệt; nguồn đầu tiên trả được danh sách thì thêm truyện vào thư viện và đọc chương 1.
   // Trang đòi xác minh thì WebView hiện toàn màn hình: đóng bằng nút back (xác minh là việc của người dùng).
   let webId = null;
-  for (const [name, url, cf] of [['sto9', 'https://sto9.com/', false], ['69shuba', 'https://www.69shuba.com/', true], ['twkan', 'https://twkan.com/', true]]) {
-    await step(`Nguồn ${name}${cf ? ' (WebView ẩn, Cloudflare)' : ''}`, async () => {
+  for (const [name, url, cf] of [['sto9', 'https://sto9.com/', false], ['69shuba', 'https://www.69shuba.com/', true], ['twkan', 'https://twkan.com/', true], ['ixdzs', 'https://ixdzs.tw/', true], ['ixdzs8', 'https://ixdzs8.com/', true]]) {
+    await step(`Nguồn ${name}${cf ? ' (WebView ẩn)' : ''}`, async () => {
       const src = await ev(`const s=await ${T}.addSource('${url}');return s.id`);
       await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
       const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);

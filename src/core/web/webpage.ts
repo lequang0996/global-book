@@ -60,7 +60,12 @@ export const bgPaused = (url: string) => {
 };
 
 export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Document; url: string; closed: boolean }> {
-  if (!isNative) throw new NeedAppError();
+  if (!isNative) {
+    // chỉ bản web dev: kiểm thử adapter bằng HTML thật đưa vào qua window.__gbPageStub(url, opts) -> html
+    const stub = import.meta.env.DEV ? (window as any).__gbPageStub : undefined;
+    if (stub) return { doc: new DOMParser().parseFromString(await stub(url, o), 'text/html'), url, closed: false };
+    throw new NeedAppError();
+  }
   const host = new URL(url).host;
   const interactive = o.interactive !== false;
   if (!interactive && (pausedUntil.get(host) || 0) > Date.now()) throw new ChallengeError();
