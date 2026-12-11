@@ -13,7 +13,7 @@ import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
-import { resStatus, dictReady, lacReady, cfgSynced, syncResources } from '../core/resources';
+import { resStatus, dictReady, lacReady, cfgSynced, syncResources, resPercent, fmtMB } from '../core/resources';
 import { isNative } from '../core/platform';
 
 /** Hiện API key dạng che: 3 ký tự đầu … 3 ký tự cuối. */
@@ -365,7 +365,8 @@ export function ResourceCards() {
     { icon: 'userSearch', title: t('resLac'), desc: t('resLacSub'), ok: lacReady.value },
     { icon: 'settings', title: t('resConfig'), desc: t('resConfigSub'), ok: cfgOk },
   ];
-  const pct = Math.round(((st.done + st.progress) / Math.max(1, st.total)) * 100);
+  const pct = resPercent(st);
+  const dlDone = st.totalBytes > 0 && st.bytes >= st.totalBytes;
   return (
     <div class="res-cards">
       {rows.map((r) => (
@@ -386,12 +387,19 @@ export function ResourceCards() {
       {busy && (
         <div class="res-prog">
           <div class="row small">
-            <span class="grow ellipsis">{st.step && st.step !== 'manifest' ? t('resDownloading', { name: st.step, done: st.done + 1, total: st.total }) : t('resChecking')}</span>
+            <span class="grow ellipsis">
+              {st.state !== 'downloading' ? t('resChecking') : dlDone ? t('resInstalling', { done: Math.min(st.done + 1, st.total), total: st.total }) : t('resDownloadingAll')}
+            </span>
             <b>{st.state === 'downloading' ? pct : 0}%</b>
           </div>
           <div class="progress">
             <i style={{ width: `${st.state === 'downloading' ? pct : 4}%` }} />
           </div>
+          {st.state === 'downloading' && (
+            <div class="row tiny faint res-mb">
+              <span class="grow">{st.totalBytes > 0 ? t('resMb', { got: fmtMB(st.bytes), total: fmtMB(st.totalBytes) }) : t('resMbOnly', { got: fmtMB(st.bytes) })}</span>
+            </div>
+          )}
         </div>
       )}
       {st.state === 'error' && (

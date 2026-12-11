@@ -26,8 +26,21 @@ export interface ResStatus {
   done: number;
   total: number;
   error: string;
+  bytes: number; // số byte đã tải (mọi file đang tải song song)
+  totalBytes: number; // tổng dung lượng cần tải (0 = chưa biết)
 }
-export const resStatus = signal<ResStatus>({ state: 'idle', step: '', progress: 0, done: 0, total: 0, error: '' });
+export const resStatus = signal<ResStatus>({ state: 'idle', step: '', progress: 0, done: 0, total: 0, error: '', bytes: 0, totalBytes: 0 });
+
+/** % chung: tải về chiếm 70% (theo số byte), nạp vào máy 30% (theo số file đã nạp). */
+export function resPercent(st: ResStatus): number {
+  if (st.state !== 'downloading') return 0;
+  const dl = st.totalBytes > 0 ? Math.min(1, st.bytes / st.totalBytes) : 0;
+  const proc = Math.min(1, (st.done + st.progress) / Math.max(1, st.total));
+  return Math.round((dl * 0.7 + proc * 0.3) * 100);
+}
+
+/** Số MB, một chữ số thập phân. */
+export const fmtMB = (b: number) => (b / 1048576).toFixed(1);
 export const dictReady = signal(false);
 export const lacReady = signal(false);
 export const cfgSynced = signal(false);
@@ -116,15 +129,16 @@ function runWorker(msg: object, transfer: Transferable[], onProgress: (p: number
   });
 }
 
-/** Tải một file công khai trên Drive về bộ nhớ (native: tải bằng FileTransfer rồi đọc qua WebView). */
-async function download(file: RemoteFile, onProgress: (p: number) => void): Promise<ArrayBuffer> {
+/** Tải một file công khai trên Drive về bộ nhớ, báo số byte đã nhận (native: FileTransfer rồi đọc qua WebView). */
+async function download(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
   const url = driveDownloadUrl(file.id);
   if (isNative) {
     const path = `dl_${file.id}.bin`;
     const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+    // listener dùng chung cho mọi lượt tải: chỉ nhận sự kiện của đúng file này
     const h = await FileTransfer.addListener('progress', (s) => {
-      if (s.lengthComputable && s.contentLength) onProgress(s.bytes / s.contentLength);
-      else if (file.size) onProgress(Math.min(0.99, s.bytes / file.size));
+      if (s.url && s.url !== url) return;
+      onBytes(s.bytes, s.lengthComputable && s.contentLength ? s.contentLength : file.size || 0);
     });
     try {
       await FileTransfer.downloadFile({ url, path: uri, progress: true, readTimeout: 120000, connectTimeout: 30000 });
@@ -135,12 +149,58 @@ async function download(file: RemoteFile, onProgress: (p: number) => void): Prom
     const buf = await res.arrayBuffer();
     await Filesystem.deleteFile({ path, directory: Directory.Cache }).catch(() => {});
     if (buf.byteLength < 64 && file.size > 64) throw new Error('DOWNLOAD_FAILED');
+    onBytes(buf.byteLength, buf.byteLength);
     return buf;
   }
   const r = await fetch(url);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.arrayBuffer();
+  const total = Number(r.headers.get('content-length')) || file.size || 0;
+  if (!r.body) {
+    const b = await r.arrayBuffer();
+    onBytes(b.byteLength, b.byteLength);
+    return b;
+  }
+  const reader = r.body.getReader();
+  const parts: Uint8Array[] = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    onBytes(got, total);
+  }
+  const out = new Uint8Array(got);
+  let o = 0;
+  for (const part of parts) {
+    out.set(part, o);
+    o += part.length;
+  }
+  onBytes(got, got);
+  return out.buffer;
 }
+
+/** Chạy fn cho từng phần tử, tối đa `limit` cùng lúc; trả về promise của từng phần tử theo đúng thứ tự. */
+function startLimited<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R>[] {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const slot = async () => {
+    while (running >= limit) await new Promise<void>((r) => waiting.push(r));
+    running++;
+  };
+  return items.map(async (x) => {
+    await slot();
+    try {
+      return await fn(x);
+    } finally {
+      running--;
+      waiting.shift()?.();
+    }
+  });
+}
+
+/** Số file Drive tải cùng lúc: mỗi file mất 1–2 giây chờ máy chủ trả byte đầu tiên, tải lần lượt thì cộng dồn chỗ chờ này. */
+const DL_PARALLEL = 4;
 
 function setStatus(p: Partial<ResStatus>) {
   resStatus.value = { ...resStatus.value, ...p };
@@ -180,20 +240,22 @@ export async function syncResources(force = false): Promise<void> {
     setStatus({ state: essentialsReady() ? 'ready' : 'error', error: essentialsReady() ? '' : 'NO_PROXY' });
     return;
   }
-  setStatus({ state: 'checking', step: 'manifest', progress: 0, error: '' });
+  setStatus({ state: 'checking', step: 'manifest', progress: 0, error: '', bytes: 0, totalBytes: 0 });
   try {
-    // 1. cấu hình
-    try {
-      const cfg = await remote.config();
-      const files: Partial<Record<ConfigFile, string>> = {};
-      for (const f of CONFIG_FILES) if (typeof cfg.files[f] === 'string') files[f] = cfg.files[f];
-      await saveConfigFiles(files, cfg.version);
-      cfgSynced.value = true;
-    } catch {
-      /* dùng bản đã lưu */
-    }
-    // 2. từ điển + model
+    // 1. cấu hình + 2. danh sách từ điển/model: hỏi Apps Script cùng lúc (mỗi lệnh mất vài giây)
+    const cfgP = remote.config().then(
+      async (cfg) => {
+        const files: Partial<Record<ConfigFile, string>> = {};
+        for (const f of CONFIG_FILES) if (typeof cfg.files[f] === 'string') files[f] = cfg.files[f];
+        await saveConfigFiles(files, cfg.version);
+        cfgSynced.value = true;
+      },
+      () => {
+        /* dùng bản đã lưu */
+      },
+    );
     const man = await remote.manifest();
+    await cfgP;
     // dữ liệu tải từ bản cũ (chưa mã hoá) -> tải lại một lần để lưu dạng mã hoá
     const resealing = (await kvGet<number>('res:vault', 0)) !== VAULT_VER;
     if (resealing) force = true;
@@ -210,15 +272,27 @@ export async function syncResources(force = false): Promise<void> {
       await refreshReadyFlags();
       return;
     }
-    setStatus({ state: 'downloading', total, done: 0 });
-    // tải file nhỏ trước, VietPhrase cuối cùng
+    // file nhỏ trước, VietPhrase cuối cùng; mọi file (từ điển + model) tải song song, nạp vào máy lần lượt khi tải xong
     todo.sort((a, b) => a.size - b.size);
+    const jobs = [...todo, ...(needLac && lac ? lac.files : [])];
+    const got = new Map<string, number>();
+    const size = new Map<string, number>(jobs.map((f) => [f.id, f.size || 0]));
+    const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
+    setStatus({ state: 'downloading', total, done: 0, step: todo[0]?.name || 'NER', progress: 0, bytes: 0, totalBytes: sum(size) });
+    const bufs = startLimited(jobs, DL_PARALLEL, (f) =>
+      download(f, (n, t) => {
+        got.set(f.id, n);
+        if (t) size.set(f.id, t);
+        setStatus({ bytes: sum(got), totalBytes: sum(size) });
+      }),
+    );
+    bufs.forEach((p) => p.catch(() => {})); // lỗi được báo khi tới lượt nạp file đó
     let done = 0;
-    for (const f of todo) {
+    for (let i = 0; i < todo.length; i++) {
+      const f = todo[i];
       setStatus({ step: f.name, progress: 0, done });
-      const buf = await download(f, (p) => setStatus({ progress: p * 0.6 }));
-      setStatus({ step: f.name, progress: 0.6 });
-      await runWorker({ type: 'dict', table: dictTableFor(f.name), buf }, [buf], (p) => setStatus({ progress: 0.6 + p * 0.4 }));
+      const buf = await bufs[i];
+      await runWorker({ type: 'dict', table: dictTableFor(f.name), buf }, [buf], (p) => setStatus({ progress: p }));
       meta[f.name] = f.updated;
       await kvSet('res:dicts', meta);
       done++;
@@ -226,17 +300,12 @@ export async function syncResources(force = false): Promise<void> {
     dictStore.invalidate();
     if (needLac && lac) {
       setStatus({ step: 'NER', progress: 0, done });
-      const totalSize = lac.files.reduce((a, f) => a + (f.size || 1), 0) || 1;
-      let got = 0;
-      const bufs: Record<string, ArrayBuffer> = {};
-      for (const f of lac.files) {
-        const share = (f.size || 1) / totalSize;
-        bufs[f.name] = await download(f, (p) => setStatus({ step: f.name, progress: (got + p * share) * 0.8 }));
-        got += share;
-      }
-      const zip = lac.files.length === 1 && /\.zip$/i.test(lac.files[0].name) ? bufs[lac.files[0].name] : undefined;
-      const msg = zip ? { type: 'lac', buf: zip } : { type: 'lac', files: bufs };
-      await runWorker(msg, Object.values(bufs), () => {});
+      const lb = await Promise.all(bufs.slice(todo.length));
+      const files: Record<string, ArrayBuffer> = {};
+      lac.files.forEach((f, k) => (files[f.name] = lb[k]));
+      const zip = lac.files.length === 1 && /\.zip$/i.test(lac.files[0].name) ? lb[0] : undefined;
+      const msg = zip ? { type: 'lac', buf: zip } : { type: 'lac', files };
+      await runWorker(msg, lb, (p) => setStatus({ progress: p }));
       await kvSet('res:lac', lac.version);
       done++;
     }

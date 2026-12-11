@@ -8,7 +8,7 @@ import { Icon } from "./icons";
 import { Cover, go, goHub, Sheet, toast, pickFile } from "./kit";
 import { stories, importText, importEpub, importUrl } from "../core/library";
 import { settings } from "../core/settings";
-import { resStatus, dictReady } from "../core/resources";
+import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
 import { webBookKey } from "../core/web/sites";
 import { isNative } from "../core/platform";
 import { PLAY_LISTING_URL, DEVELOPER_URL } from "../core/env";
@@ -151,14 +151,13 @@ export const storyTitle = (s: Story) => tx(s.name, s.lang === 'zh' ? s.viName ||
 function ResourceBanner() {
   const st = resStatus.value;
   if (st.state !== "downloading") return null;
-  const pct = Math.round(
-    ((st.done + st.progress) / Math.max(1, st.total)) * 100,
-  );
+  const pct = resPercent(st);
   return (
     <div class="res-strip" role="status">
       <div class="spinner" />
       <span class="grow ellipsis small">
         {dictReady.value ? t("resUpdating") : t("resPreparing")} · {pct}%
+        {st.totalBytes > 0 && st.bytes < st.totalBytes ? ` · ${fmtMB(st.bytes)}/${fmtMB(st.totalBytes)} MB` : ""}
       </span>
       <div class="progress">
         <i style={{ width: `${pct}%` }} />

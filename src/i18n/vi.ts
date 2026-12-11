@@ -77,7 +77,10 @@ export const vi = {
   // tài nguyên
   resTitle: 'Tài nguyên dịch',
   resPreparing: 'Đang chuẩn bị từ điển lần đầu',
-  resDownloading: 'Đang tải {name} ({done}/{total})',
+  resDownloadingAll: 'Đang tải dữ liệu',
+  resInstalling: 'Đang cài dữ liệu vào máy ({done}/{total})',
+  resMb: 'Đã tải {got} / {total} MB',
+  resMbOnly: 'Đã tải {got} MB',
   resReady: 'Từ điển đã sẵn sàng',
   resMissing: 'Chưa có từ điển convert',
   resDownload: 'Tải từ điển',

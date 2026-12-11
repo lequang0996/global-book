@@ -15,7 +15,7 @@ import { settings, patchSettings, readingLang, translating, trKind, isPremium, c
 import { langInfo, READ_LANGS } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { setTheme, themeLabel } from './Unlock';
-import { dictReady, lacReady, resStatus } from '../core/resources';
+import { dictReady, lacReady, resStatus, resPercent, fmtMB } from '../core/resources';
 import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
@@ -399,7 +399,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           {resStatus.value.state === 'downloading' || resStatus.value.state === 'checking' ? (
             <>
               <div class="spinner" style={{ margin: '0 auto 12px' }} />
-              {t('rdDictLoading', { p: Math.round(((resStatus.value.done || 0) + (resStatus.value.progress || 0)) / Math.max(1, resStatus.value.total || 1) * 100) })}
+              {t('rdDictLoading', { p: resPercent(resStatus.value) })}
+              {resStatus.value.totalBytes > 0 && resStatus.value.bytes < resStatus.value.totalBytes && (
+                <div class="tiny faint">{t('resMb', { got: fmtMB(resStatus.value.bytes), total: fmtMB(resStatus.value.totalBytes) })}</div>
+              )}
             </>
           ) : (
             t('needDict')

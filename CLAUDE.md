@@ -48,7 +48,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại
   cho cả chương (5, 10, 15 s), hết lượt thì bỏ qua chương, máy đó không tự thử lại trong ngày (`failedToday` trong `queue.ts`).
   Các phần được ghép lại đúng vị trí dòng gốc. Sau biên tập áp `tu_cum_thay_the.json` nhưng giữ nguyên cụm trong `cum_ngoai_le.json`,
-  `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), sửa câu sót, rồi `checkHeading`.
+  `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), soát lỗi (`fixLeftovers`: dòng còn chữ Hán / câu tiếng Anh gửi Gemini sửa, chỉ dùng `TRANSLATE_MODELS`), rồi `checkHeading`.
 - Màn hình convert không có chạm vào chữ để tra/sửa (chỉ bôi đen để tra/xoá rác).
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
@@ -98,6 +98,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Hiển thị bằng giao diện app (lưới nguồn như tủ sách, tab/thể loại/tìm kiếm, chạm truyện -> chỉ nút "Thêm vào thư viện"),
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
   Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
+- Tải tài nguyên (`syncResources` trong `resources.ts`): config và manifest hỏi cùng lúc; mọi file (từ điển + model NER) tải song song (`DL_PARALLEL` = 4,
+  mỗi file Drive chờ 1–2 giây mới có byte đầu), nạp vào máy lần lượt khi tải xong; màn chờ/trang Tài nguyên/thư viện hiện "Đã tải x / y MB" (`resPercent`, `fmtMB`).
 - Dữ liệu tải về (từ điển QT, model NER) được mã hoá AES-GCM khi lưu (`src/core/vault.ts`: `seal`/`unseal*`, khoá dẫn xuất từ bí mật
   CỐ ĐỊNH trong `vault.ts`, không được đổi theo bản build, nếu không bản cập nhật không đọc được dữ liệu); mọi chỗ đọc phải giải mã;
   không giải mã được (`vaultOk`) thì app tự tải lại. Đổi định dạng thì tăng `VAULT_VER` trong `resources.ts` (app tải lại và mã hoá lại).

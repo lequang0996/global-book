@@ -115,6 +115,7 @@ export async function fixLeftovers(lines: string[], cancel: CancelToken, log: Lo
       json: true,
       cancel,
       log,
+      models: TRANSLATE_MODELS, // soát lỗi chỉ dùng 3.5 flash-lite → 3.1 flash-lite
       validate: (o) => {
         try {
           const j = JSON.parse(o);
