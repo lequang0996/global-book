@@ -79,7 +79,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `dlBonus` giữ tới khi dùng hết); hết lượt thì các truyện tạm dừng (`limit`), mua thêm / sang ngày mới thì tải tiếp. Hàng tải theo truyện:
   Free/Plus 1 truyện một lúc, Pro 3 (`dlParallel`), truyện khác chờ theo thứ tự; danh sách lưu kv `dl:queue`, mở lại app thì tải tiếp.
   Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi truyện 1 chương/giây
-  (trang có Cloudflare: ngẫu nhiên 3–5 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
+  (trang có Cloudflare: ngẫu nhiên 5–10 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
   trong mục lục; chương đọc (hoặc biên tập) vẫn được lưu luôn trên máy (`ensureSource` mặc định `save=true`, không tính lượt tải).
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Nhập truyện từ máy (EPUB/TXT): luôn chuẩn hoá đoạn (`cleanLines` trong `text.ts`): mỗi đoạn một dòng, bỏ ký tự vô hình / dòng trống,

@@ -1,7 +1,7 @@
 /**
  * Tải nguyên văn chương (truyện online) để đọc offline / xuất EPUB / phân tích tên — chỉ khi người dùng bấm "Tải xuống".
  * Hàng tải theo truyện: gói miễn phí / Plus tải 1 truyện một lúc (truyện khác chờ), Pro 3 truyện cùng lúc.
- * Mỗi truyện 1 luồng, 1 chương / giây (Cloudflare: ngẫu nhiên 3–5 giây); chương lỗi thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
+ * Mỗi truyện 1 luồng, 1 chương / giây (Cloudflare: ngẫu nhiên 5–10 giây); chương lỗi thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
  * Lượt tải mỗi ngày: miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương
  * (lượt mua giữ tới khi dùng hết). Hết lượt thì các truyện tạm dừng, mua thêm / sang ngày mới thì tải tiếp.
  * Danh sách truyện đang tải lưu trên máy (kv `dl:queue`), mở lại app thì tải tiếp.
@@ -45,12 +45,12 @@ const running = new Set<string>(); // truyện đang chạy
 const DELAY = 1000; // 1 chương / giây (trang không có Cloudflare)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Khoảng chờ trước chương tiếp theo: theo trang nguồn (Cloudflare: ngẫu nhiên 3–5 s), mặc định 1 s. */
+/** Khoảng chờ trước chương tiếp theo: theo trang nguồn (Cloudflare: ngẫu nhiên 5–10 s), mặc định 1 s. */
 export function chapterDelay(story: Story): number {
   const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
   return d ? Math.round(d[0] + Math.random() * (d[1] - d[0])) : DELAY;
 }
-/** Nhịp tải để hiện cho người dùng ("1" hoặc "3–5" giây). */
+/** Nhịp tải để hiện cho người dùng ("1" hoặc "5–10" giây). */
 export function chapterPace(story: Story): string {
   const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
   return d ? `${d[0] / 1000}–${d[1] / 1000}` : '1';
