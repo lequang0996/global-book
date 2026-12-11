@@ -490,7 +490,15 @@ public class WebPagePlugin extends Plugin {
                 hide();
                 CookieManager.getInstance().flush();
                 if (current == Job.this) current = null;
-                if (current == null && queue.isEmpty()) parkingVisible(false);
+                if (current == null && queue.isEmpty()) {
+                    parkingVisible(false);
+                    // hết việc: bỏ trang nguồn (script, quảng cáo, hiệu ứng của trang vẫn chạy và vẽ trong nền, trên BlueStacks
+                    // làm trình giả lập sập sau vài giây); cookie xác minh vẫn giữ trong CookieManager
+                    try {
+                        if (web != null) web.loadUrl("about:blank");
+                    } catch (Exception ignored) {
+                    }
+                }
                 next();
             });
         }

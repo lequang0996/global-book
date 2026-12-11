@@ -69,7 +69,7 @@ export const en: Record<keyof typeof vi, string> = {
   fetch: 'Get story',
   importing: 'Importing…',
   fetchingToc: 'Fetching table of contents…',
-  unsupportedUrl: 'This link is not supported yet (supported: sto9.com, 69shuba.com, twkan.com, ixdzs.tw, ixdzs8.com, sto55.com, xbanxia.com, ptwxz.com, lwxs.com, kanunu8.com, shubaow.net).',
+  unsupportedUrl: 'This link is not supported yet (supported: sto9.com, 69shuba.com, twkan.com, ixdzs.tw, ixdzs8.com, sto55.com, xbanxia.com, ptwxz.com, lwxs.com, kanunu8.com).',
   importFailed: 'Import failed: {e}',
   imported: 'Added “{name}”',
   searchStories: 'Search books…',
