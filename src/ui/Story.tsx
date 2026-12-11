@@ -1,3 +1,4 @@
+import { useSecureScreen } from '../core/guard';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -302,6 +303,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
 
 // ---------------------------------------------------------------- NER
 function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
+  useSecureScreen(); // không cho chụp / quay màn hình từ điển tên riêng của truyện
   const [names, setNames] = useState<StoryName[] | null>(null);
   const [q, setQ] = useState('');
   useEffect(() => {

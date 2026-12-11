@@ -10,6 +10,7 @@ import { PLAY_PRODUCTS } from './env';
 import { isNative } from './platform';
 import { patchSettings, settings, type Tier } from './settings';
 import { applyTier, suppressAppOpen } from './ads';
+import { verifiedSubs } from './guard';
 
 export const products = signal<Record<'plus' | 'pro', Product | null>>({ plus: null, pro: null });
 export const billingAvailable = signal(false);
@@ -49,7 +50,11 @@ export async function refreshEntitlements(): Promise<void> {
   try {
     const { purchases } = await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.SUBS, onlyCurrentEntitlements: true });
     const active = purchases.filter((p) => p.isActive !== false && p.purchaseState !== 'PENDING' && (!p.expirationDate || Date.parse(p.expirationDate) > Date.now()));
-    await setTier(tierFrom(active.map((p) => p.productIdentifier)));
+    let ids = active.map((p) => p.productIdentifier);
+    // chỉ tính giao dịch có chữ ký hợp lệ của Google Play (chống giả lập thanh toán); chưa cấu hình PLAY_LICENSE_KEY thì bỏ qua
+    const ok = ids.length ? await verifiedSubs() : null;
+    if (ok) ids = ids.filter((id) => ok.includes(id));
+    await setTier(tierFrom(ids));
   } catch {
     /* giữ trạng thái đã lưu (offline) */
   }

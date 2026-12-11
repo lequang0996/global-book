@@ -253,6 +253,24 @@ async function main() {
       }
     });
 
+    await step('Chặn chụp màn hình trong trình đọc (FLAG_SECURE), mở lại được sau khi thoát', async () => {
+      const secure = () => /FLAG_SECURE|\bSECURE\b/.test(adb('shell', 'dumpsys', 'window', 'windows').split('\n').filter((l) => /com\.fws\.globalbook|mAttrs|fl=/.test(l)).join(' '));
+      await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
+      await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
+      await sleep(1000);
+      const inReader = secure();
+      await ev(`${T}.back();return 1`);
+      await sleep(1500);
+      const after = secure();
+      if (!inReader) fail('trình đọc chưa bật FLAG_SECURE');
+      if (after) fail('thoát trình đọc vẫn còn FLAG_SECURE');
+    });
+
+    await step('Kiểm tra môi trường (root / hook / chữ ký app)', async () => {
+      const r = await ev(`return JSON.stringify(${T}.integrity())`);
+      return `kết quả: ${r} (bản APK thử không chặn kim cương thưởng)`;
+    }, { soft: true });
+
     await step('Nghe (TTS) trong trình đọc', async () => {
       await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
       await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);

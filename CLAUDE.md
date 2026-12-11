@@ -79,6 +79,12 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   mã hoá AES-GCM, khoá từ bí mật của app + mã riêng của máy (`gb.dev`); sửa / chép sang máy khác thì ví về mặc định. Số dạng chữ chỉ nhận
   một lần khi nâng cấp từ bản cũ (dấu `gb.wv` + kv `wallet:v`). File .gbk (thủ công và tự động) được gzip rồi `vault.seal`; file cũ chưa mã hoá
   vẫn khôi phục truyện nhưng bỏ các trường ví.
+  Android: khối ví mã hoá bằng khoá Android Keystore (`GuardPlugin.java` `seal/open`, tiền tố `k1:`, dấu `gb.wk`; đã dùng Keystore thì không nhận khối khoá JS).
+- Chống can thiệp (`GuardPlugin.java`, `src/core/guard.ts`): root / hook (Frida, Xposed…) / gỡ lỗi / app nhân bản / app bị ký lại (so `CERT_SHA256`
+  = khoá tải lên + biến `PLAY_CERT_SHA256`) -> tạm dừng kim cương thưởng (điểm danh, quảng cáo; `rewardsAllowed`), bản APK thử không chặn.
+  Gói Plus/Pro chỉ tính giao dịch có chữ ký hợp lệ (`subs`, khoá công khai `PLAY_LICENSE_KEY`). Hai biến đặt ở GitHub Variables/Secrets,
+  CI kiểm tra định dạng (bước "Anti-tamper config"); chưa có thì bỏ qua bước kiểm tra tương ứng.
+- Chặn chụp / quay màn hình (FLAG_SECURE, `useSecureScreen`): trình đọc, bảng phân tích tên (`NerSheet`), từ điển tên của truyện (`DictSheet`).
 - Tiền trong app là kim cương (không dùng chữ "linh thạch"). Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/5 phút; rewarded +5 kim cương, tối đa 10/ngày (chỉ tải khi bấm xem); xen kẽ (interstitial, secret `ADMOB_INTERSTITIAL`) mỗi 50 lần chuyển chương trong trình đọc (`onChapterChange`, không tính khi đang nghe TTS); nghe TTS (chạy cả nền) đủ 1 giờ thì khi app đang trên màn hình (hoặc lúc quay lại app) tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp; đang nghe thì quay lại app không hiện quảng cáo mở app (mỗi lần chỉ một quảng cáo toàn màn hình); không ở lần mở đầu tiên, cách quảng cáo toàn màn hình trước ≥ 4 phút; banner hiện sau quảng cáo mở app, các quảng cáo tải lần lượt không chồng nhau; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
 - Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
   gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.

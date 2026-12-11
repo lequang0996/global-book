@@ -6,6 +6,7 @@ import { settings } from '../core/settings';
 import { products, billingAvailable, buy, manage } from '../core/billing';
 import { watchRewarded, rewardsLeftToday, MAX_REWARDS_PER_DAY, REWARD_STONES } from '../core/ads';
 import { checkIn, checkedInToday, streak, CHECKIN_CYCLE } from '../core/stones';
+import { rewardsAllowed } from '../core/guard';
 import { isNative } from '../core/platform';
 
 function Perk({ icon, text }: { icon: IconName; text: string }) {
@@ -113,6 +114,7 @@ export function StonesPage() {
   const st = streak();
   const onCheckIn = () => {
     const r = checkIn();
+    if (r === 'blocked') return toast(t('rewardsBlocked'), 5000);
     if (!r) return;
     toast(r.bonus ? t('checkinBonus', { n: r.gained + r.bonus, b: r.bonus }) : t('checkinOk', { n: r.gained }), r.bonus ? 4500 : 2600);
   };
@@ -120,7 +122,7 @@ export function StonesPage() {
     setBusy(true);
     const r = await watchRewarded();
     setBusy(false);
-    toast(r === 'ok' ? t('watchOk', { n: REWARD_STONES }) : r === 'limit' ? t('watchLimit') : r === 'cancelled' ? t('watchCancelled') : t('watchUnavailable'));
+    toast(r === 'blocked' ? t('rewardsBlocked') : r === 'ok' ? t('watchOk', { n: REWARD_STONES }) : r === 'limit' ? t('watchLimit') : r === 'cancelled' ? t('watchCancelled') : t('watchUnavailable'));
   };
   return (
     <div class="page bg-stones">
@@ -136,6 +138,8 @@ export function StonesPage() {
             <div class="stone-l">{t('stonesBalance', { n: s.stones })}</div>
           </div>
         </div>
+
+        {!rewardsAllowed() && <div class="card small muted">{t('rewardsBlocked')}</div>}
 
         <div class="card stone-task">
           <div class="task-head">

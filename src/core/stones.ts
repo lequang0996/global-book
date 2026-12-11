@@ -4,6 +4,7 @@
  */
 import { settings, patchSettings } from './settings';
 import { todayKey } from './platform';
+import { rewardsAllowed } from './guard';
 
 export const CHECKIN_CYCLE = 30;
 export const CHECKIN_REWARD = 1;
@@ -23,8 +24,9 @@ export function streak(): number {
   return 0;
 }
 
-export function checkIn(): { gained: number; bonus: number } | null {
+export function checkIn(): { gained: number; bonus: number } | 'blocked' | null {
   if (checkedInToday()) return null;
+  if (!rewardsAllowed()) return 'blocked'; // thiết bị bị can thiệp: tạm dừng kim cương thưởng
   const s = settings.value;
   let n = (s.checkinDay === yesterday() ? s.checkinStreak : 0) + 1;
   let bonus = 0;

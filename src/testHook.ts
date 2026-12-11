@@ -10,6 +10,7 @@ import { setTtsListenForTest } from './core/ads';
 import { ttsState } from './core/tts';
 import { reportTarget, type ReportTarget } from './ui/Report';
 import { Preferences } from '@capacitor/preferences';
+import { integrity } from './core/guard';
 
 export function installTestHook() {
   (window as any).__gbTest = {
@@ -17,6 +18,7 @@ export function installTestHook() {
     route: () => stack.value[stack.value.length - 1],
     report: (v: ReportTarget | null) => (reportTarget.value = v),
     prefs: async (key: string) => (await Preferences.get({ key })).value,
+    integrity: () => integrity.value,
     settings: () => settings.value,
     patchSettings,
     stories: () => stories.value,

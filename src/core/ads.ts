@@ -13,6 +13,7 @@ import { AD_IDS, ADS_TEST } from './env';
 import { isNative, todayKey } from './platform';
 import { settings, patchSettings, isPremium } from './settings';
 import { ttsState, pause as ttsPause, resume as ttsResume } from './tts';
+import { rewardsAllowed } from './guard';
 
 /** Khoảng cách giữa hai lần tải quảng cáo (ms). */
 const AD_GAP = 2500;
@@ -258,7 +259,8 @@ export function rewardsLeftToday(): number {
 }
 
 /** Xem quảng cáo tặng thưởng: +5 kim cương, tối đa 10 lần/ngày. */
-export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 'cancelled'> {
+export async function watchRewarded(): Promise<'ok' | 'limit' | 'unavailable' | 'cancelled' | 'blocked'> {
+  if (!rewardsAllowed()) return 'blocked';
   if (rewardsLeftToday() <= 0) return 'limit';
   if (!isNative || !adsReady.value) return 'unavailable';
   suppressAppOpen(5 * 60_000);

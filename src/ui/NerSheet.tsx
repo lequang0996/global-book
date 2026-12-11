@@ -1,3 +1,4 @@
+import { useSecureScreen } from '../core/guard';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
@@ -16,6 +17,7 @@ const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('n
  * Tên được chọn lưu vào TỪ ĐIỂN RIÊNG của truyện (Hán Việt + pinyin không dấu cho ngôn ngữ khác).
  */
 export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }: { story: Story; onClose: () => void; positions?: number[]; autoRun?: boolean; onSaved?: () => void }) {
+  useSecureScreen(); // không cho chụp / quay màn hình danh sách tên của truyện
   const [prog, setProg] = useState<{ phase: string; done: number; total: number } | null>(null);
   const [res, setRes] = useState<NamesResult | null>(null);
   const [cands, setCands] = useState<NameCandidate[]>([]);

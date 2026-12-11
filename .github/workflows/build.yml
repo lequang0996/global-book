@@ -75,6 +75,37 @@ jobs:
       - name: Seal proxy address
         run: node scripts/seal.mjs
 
+      # Chống sửa app rồi ký lại + chống giả lập thanh toán (GuardPlugin.java). Cả hai chỉ bật khi đã có biến (Variables hoặc Secrets):
+      #  PLAY_CERT_SHA256: Play Console > Kiểm tra và phát hành > Thiết lập > Tính toàn vẹn của ứng dụng > Chứng chỉ khoá ký ứng dụng (SHA-256);
+      #                    ghép thêm SHA-256 của khoá tải lên lấy từ keystore (APK thử ký bằng khoá này).
+      #  PLAY_LICENSE_KEY: Play Console > Kiếm tiền bằng Play > Thiết lập kiếm tiền > Cấp phép (khoá công khai RSA, base64).
+      - name: Anti-tamper config
+        env:
+          PLAY_CERT_SHA256: ${{ vars.PLAY_CERT_SHA256 || secrets.PLAY_CERT_SHA256 }}
+          PLAY_LICENSE_KEY: ${{ vars.PLAY_LICENSE_KEY || secrets.PLAY_LICENSE_KEY }}
+        run: |
+          # giá trị sai định dạng thì dừng build (bật nhầm sẽ coi mọi người dùng tải từ Google Play là app bị sửa)
+          for c in $(echo "$PLAY_CERT_SHA256" | tr ',' ' '); do
+            h=$(echo "$c" | tr -d ':' | tr 'A-F' 'a-f')
+            echo "$h" | grep -qE '^[0-9a-f]{64}$' || { echo "::error::PLAY_CERT_SHA256 không phải SHA-256 (64 ký tự hex, có thể có dấu :)"; exit 1; }
+          done
+          if [ -n "$PLAY_LICENSE_KEY" ]; then
+            K=$(echo "$PLAY_LICENSE_KEY" | tr -d ' \n\r')
+            echo "$K" | base64 -d 2>/dev/null | openssl pkey -pubin -inform DER -noout 2>/dev/null \
+              || { echo "::error::PLAY_LICENSE_KEY không phải khoá công khai RSA (base64) lấy ở Play Console > Cấp phép"; exit 1; }
+            echo "GB_PLAY_LICENSE_KEY=$K" >> "$GITHUB_ENV"
+            echo "Kiểm tra chữ ký giao dịch mua: bật"
+          else
+            echo "::warning::Chưa có PLAY_LICENSE_KEY: app bỏ qua kiểm tra chữ ký giao dịch mua"
+          fi
+          if [ -n "$PLAY_CERT_SHA256" ] && [ "$GB_KEY_ALIAS" != "temp" ]; then
+            up=$(keytool -list -v -keystore "$GB_KEYSTORE_FILE" -storepass "$GB_KEYSTORE_PASSWORD" -alias "$GB_KEY_ALIAS" | grep -i "SHA256:" | head -1 | sed 's/.*SHA256: *//')
+            echo "GB_CERT_SHA256=$up,$PLAY_CERT_SHA256" >> "$GITHUB_ENV"
+            echo "Kiểm tra chữ ký app: bật"
+          else
+            echo "Kiểm tra chữ ký app: tắt (chưa có PLAY_CERT_SHA256 hoặc chưa có keystore thật)"
+          fi
+
       - name: Verify Apps Script proxy
         if: env.GB_PROXY_URL != ''
         run: |

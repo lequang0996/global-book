@@ -1,3 +1,4 @@
+import { useSecureScreen } from '../core/guard';
 import { onChapterChange } from '../core/ads';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
@@ -45,6 +46,7 @@ const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
 const gateGo = (_v: Tab) => void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
+  useSecureScreen(); // không cho chụp / quay màn hình nội dung chương
   const [story, setStory] = useState<Story | null>(null);
   const [chs, setChs] = useState<Chapter[]>([]);
   // đang nghe chính chương này (vd. TTS vừa tự sang chương, hoặc mở lại từ bong bóng) -> mở đúng chế độ xem đang đọc

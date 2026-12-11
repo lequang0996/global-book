@@ -24,6 +24,7 @@ import { refreshStories } from './core/library';
 import { refreshReadyFlags, syncResources, syncIfStale } from './core/resources';
 import { initAds } from './core/ads';
 import { initBilling } from './core/billing';
+import { checkIntegrity } from './core/guard';
 import { checkFlexibleUpdate } from './core/update';
 import { isNative } from './core/platform';
 
@@ -44,6 +45,7 @@ async function startServices() {
 
 async function boot() {
   await loadSettings();
+  void checkIntegrity();
   patchSettings({ launches: settings.value.launches + 1 });
   // cài lại app: Android đã khôi phục bản sao lưu tự động -> nạp lại dữ liệu
   await autoRestore();

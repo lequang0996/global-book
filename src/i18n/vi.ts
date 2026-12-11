@@ -268,6 +268,7 @@ export const vi = {
   stonesBalance: 'Bạn có {n} kim cương',
   watchAd: 'Xem quảng cáo +{n} kim cương',
   watchLeft: 'Còn {n}/{m} lượt hôm nay',
+  rewardsBlocked: 'Thiết bị có dấu hiệu bị can thiệp (root, công cụ hook, app nhân bản hoặc app đã bị sửa): tạm dừng nhận kim cương thưởng. Đọc truyện và mua gói vẫn bình thường.',
   watchLimit: 'Đã hết lượt hôm nay, quay lại vào ngày mai nhé.',
   watchOk: '+{n} kim cương!',
   watchUnavailable: 'Chưa có quảng cáo, vui lòng thử lại sau.',

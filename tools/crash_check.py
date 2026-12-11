@@ -48,7 +48,7 @@ TEST_PUBLISHER = "3940256099942544"  # publisher id test công khai của Google
 TEST_APP_ID = f"ca-app-pub-{TEST_PUBLISHER}~3347511713"
 TEST_UNIT = f"ca-app-pub-{TEST_PUBLISHER}/"
 # Lớp của app mà Capacitor/Android tìm theo tên.
-MUST_KEEP = [f"{PKG}.MainActivity", f"{PKG}.ReaderAudioPlugin", f"{PKG}.WebPagePlugin", f"{PKG}.ReaderAudioService"]
+MUST_KEEP = [f"{PKG}.MainActivity", f"{PKG}.ReaderAudioPlugin", f"{PKG}.WebPagePlugin", f"{PKG}.GuardPlugin", f"{PKG}.ReaderAudioService"]
 
 problems: list[str] = []
 warnings: list[str] = []

@@ -259,6 +259,7 @@ export const en: Record<keyof typeof vi, string> = {
   stonesBalance: 'You have {n} diamonds',
   watchAd: 'Watch an ad for +{n} diamonds',
   watchLeft: '{n}/{m} left today',
+  rewardsBlocked: 'This device shows signs of tampering (root, hooking tools, a cloned app or a modified app): diamond rewards are paused. Reading and subscriptions work as usual.',
   watchLimit: 'Daily limit reached. Come back tomorrow.',
   watchOk: '+{n} diamonds!',
   watchUnavailable: 'No ad available right now, please try later.',
