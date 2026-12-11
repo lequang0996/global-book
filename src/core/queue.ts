@@ -126,7 +126,7 @@ async function work() {
       // bản dịch mà chương đã có bản biên tập: không cần phân tích tên lại (đỡ chờ), dịch luôn
       const skipNer = job.kind !== 'edit' && !!(await getText(story.id, ch.idx, 'edit'));
       if (story.lang === 'zh' && !skipNer) {
-        await ensureSource(story, ch).catch(() => {});
+        await ensureSource(story, ch, true, false, true).catch(() => {});
         const n = await autoNames(story, [ch.idx]);
         if (n) log(`NER +${n}`);
       }

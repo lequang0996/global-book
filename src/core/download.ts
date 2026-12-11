@@ -182,7 +182,7 @@ async function fetchOne(story: Story, ch: Chapter): Promise<boolean> {
   const key = `${story.id}|${ch.idx}`;
   active.add(key);
   try {
-    return (await ensureSource(story, ch, true)).length > 0;
+    return (await ensureSource(story, ch, true, false, true)).length > 0;
   } catch (e) {
     if (e instanceof ChallengeError) throw e; // trang đòi xác minh: dừng lượt tải của truyện này
     return false;

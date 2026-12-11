@@ -106,7 +106,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Trang có Cloudflare (69shuba, twkan) và trang chặn yêu cầu không phải trình duyệt (ixdzs, sto55, trả 403; tải chương cách 2–4 giây) đọc bằng WebView thật (`web/webpage.ts` + `WebPagePlugin.java`, chỉ Android): chạy ẩn, khi trang đòi xác minh
   thì hiện toàn màn hình để NGƯỜI DÙNG tự xác minh — khi đọc không tự hiện: trình đọc báo và có nút "Xác minh" (`interactive`),
   duyệt trang nguồn thì hiện;
-  việc chạy nền (tải, biên tập, phân tích tên) gặp xác minh thì dừng (`ChallengeError`), tạm nghỉ 10 phút với trang đó. Không tự nhấp, không giả lập, không lách lớp kiểm tra.
+  việc chạy nền (tải, biên tập, phân tích tên) gặp xác minh thì dừng (`ChallengeError`), tạm nghỉ 10 phút với trang đó. WebView mở từng trang một; chương lấy cho việc nền (`ensureSource(..., background)`, `markBackground`) xếp sau mọi trang người dùng đang chờ. Không tự nhấp, không giả lập, không lách lớp kiểm tra.
   Hiển thị bằng giao diện app (lưới nguồn như tủ sách, tab/thể loại/tìm kiếm, chạm truyện -> chỉ nút "Thêm vào thư viện"),
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
   Bản web dev không có WebView: thử adapter bằng HTML thật qua `window.__gbPageStub(url, opts)` (chỉ khi DEV, `webpage.ts`).

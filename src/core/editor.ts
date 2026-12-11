@@ -50,7 +50,7 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   }
   const cfg = appConfig.value;
   onProgress?.(0.05);
-  const src = await ensureSource(story, ch);
+  const src = await ensureSource(story, ch, true, false, !force); // tự biên tập nền: xếp sau thao tác của người dùng
   let lines: string[];
   let names: NamesMatcher | null = null; // tên riêng (Names + tên riêng của truyện) có trong chương, giữ chữ hoa
   if (story.lang === 'zh') {

@@ -146,7 +146,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         // chương đang đọc + chương tiếp theo
         const pos = chs.findIndex((c) => c.idx === here.idx);
         const two = chs.slice(pos, pos + 2);
-        for (const c of two) await ensureSource(story, c).catch(() => {});
+        // chương đang đọc: dùng chung lượt tải của trình đọc; chương sau: việc nền (không chen trước thao tác của người dùng)
+        for (const c of two) await ensureSource(story, c, true, false, c.idx !== here.idx).catch(() => {});
         await reconvert(await autoNames(story, two.map((c) => c.idx)));
       })();
     }

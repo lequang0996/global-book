@@ -19,6 +19,7 @@ interface WebPagePlugin {
     timeout?: number;
     quietTimeout?: number;
     interactive?: boolean;
+    background?: boolean;
   }): Promise<{ html: string; url: string; shown: boolean; closed: boolean; challenge?: boolean }>;
 }
 const WebPage = registerPlugin<WebPagePlugin>('WebPage');
@@ -39,6 +40,17 @@ export interface PageOpts {
   interactive?: boolean;
   /** tên miền bên thứ ba được phép tải (mặc định WebView ẩn chặn hết tài nguyên ngoài trang, gồm quảng cáo) */
   allow?: string[];
+}
+
+/**
+ * Chương đang được lấy cho việc nền (tự biên tập, tải chương, phân tích tên chương sau): WebView chỉ mở từng trang một,
+ * việc nền xếp sau mọi trang người dùng đang chờ (duyệt nguồn, tìm kiếm, mở truyện, đọc chương).
+ */
+const bgUrls = new Map<string, number>();
+export function markBackground(url: string, on: boolean) {
+  const n = (bgUrls.get(url) || 0) + (on ? 1 : -1);
+  if (n > 0) bgUrls.set(url, n);
+  else bgUrls.delete(url);
 }
 
 /** Trang đòi xác minh mà đang chạy nền (hoặc người dùng vừa bấm Đóng): tạm dừng việc nền với trang đó. */
@@ -69,7 +81,7 @@ export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Do
   const host = new URL(url).host;
   const interactive = o.interactive !== false;
   if (!interactive && (pausedUntil.get(host) || 0) > Date.now()) throw new ChallengeError();
-  const r = await WebPage.load({ ...o, interactive, url, hint: t('onlineVerifyHint'), close: t('close') });
+  const r = await WebPage.load({ ...o, interactive, background: bgUrls.has(url), url, hint: t('onlineVerifyHint'), close: t('close') });
   // gặp xác minh khi chạy nền, hoặc người dùng không xác minh mà bấm Đóng -> 10 phút không chạy nền với trang này
   if (r.challenge || r.closed) pausedUntil.set(host, Date.now() + PAUSE_MS);
   else if (r.shown) pausedUntil.delete(host);

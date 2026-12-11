@@ -7,6 +7,7 @@ import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines } from './text';
 import { parseEpub } from './epub';
 import { siteFor, webBookKey } from './web/sites';
+import { markBackground } from './web/webpage';
 import { JunkCleaner } from './postprocess';
 import { t } from '../i18n';
 import { engine, toSimplified, type LineResult } from './qt/engine';
@@ -241,7 +242,7 @@ async function fetchSource(story: Story, ch: Chapter, interactive: boolean): Pro
 }
 
 /** Lấy nguyên văn chương; chương online lấy về được lưu luôn trên máy (tải chương miễn phí), save=false chỉ giữ tạm. */
-export async function ensureSource(story: Story, ch: Chapter, save = true, interactive = false): Promise<string[]> {
+export async function ensureSource(story: Story, ch: Chapter, save = true, interactive = false, background = false): Promise<string[]> {
   const have = await getText(story.id, ch.idx, 'src');
   if (have && have.length) return have;
   if (story.kind !== 'web' || !ch.url) return have || [];
@@ -252,7 +253,12 @@ export async function ensureSource(story: Story, ch: Chapter, save = true, inter
     const fk = `${k}|${interactive ? 1 : 0}`;
     let p = fetching.get(fk);
     if (!p) {
-      p = fetchSource(story, ch, interactive).finally(() => fetching.delete(fk));
+      const url = ch.url;
+      if (background) markBackground(url, true);
+      p = fetchSource(story, ch, interactive).finally(() => {
+        fetching.delete(fk);
+        if (background) markBackground(url, false);
+      });
       fetching.set(fk, p);
     }
     lines = await p;

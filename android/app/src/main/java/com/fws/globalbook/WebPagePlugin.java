@@ -41,7 +41,8 @@ import org.json.JSONObject;
  * {@code ready} (CSS) thì trả về HTML.
  * Nếu bước kiểm tra vẫn chưa qua sau {@link #SILENT_MS} (nghĩa là site đòi người thật bấm), WebView được HIỆN toàn màn hình
  * để NGƯỜI DÙNG tự xác minh; app không tự nhấp hay giả lập chạm gì. Xác minh xong (trang có {@code ready}) thì tự ẩn và trả HTML.
- * Bấm Đóng / Back: trả HTML hiện có với closed=true. Mỗi lần một trang; yêu cầu sau xếp hàng. Cookie giữ trong CookieManager.
+ * Bấm Đóng / Back: trả HTML hiện có với closed=true. Mỗi lần một trang; yêu cầu sau xếp hàng, việc nền (background) xếp sau
+ * trang người dùng đang chờ. Cookie giữ trong CookieManager.
  */
 @CapacitorPlugin(name = "WebPage")
 public class WebPagePlugin extends Plugin {
@@ -104,7 +105,16 @@ public class WebPagePlugin extends Plugin {
             return;
         }
         main.post(() -> {
-            queue.add(new Job(call, url));
+            Job job = new Job(call, url);
+            if (job.background) queue.addLast(job);
+            else {
+                // trang người dùng đang chờ (duyệt nguồn, tìm kiếm, mở truyện, đọc chương) chen lên trước mọi việc nền
+                // (tự biên tập, tải chương, phân tích tên chương sau), sau các trang người dùng đã xin trước đó
+                java.util.ArrayDeque<Job> rest = new java.util.ArrayDeque<>();
+                while (!queue.isEmpty() && queue.peekLast().background) rest.addFirst(queue.pollLast());
+                queue.addLast(job);
+                queue.addAll(rest);
+            }
             next();
         });
     }
@@ -314,6 +324,7 @@ public class WebPagePlugin extends Plugin {
         final PluginCall call;
         final String url, ready, hint, closeLabel;
         final int timeout, quiet;
+        final boolean background; // việc nền: xếp sau trang người dùng đang chờ
         final boolean interactive; // false: việc chạy nền -> gặp trang xác minh thì trả về ngay (challenge=true), không hiện lên
         boolean finished = false, shown = false;
         long startedAt, cfSince = 0;
@@ -328,6 +339,7 @@ public class WebPagePlugin extends Plugin {
             this.timeout = call.getInt("timeout", 180000);
             this.quiet = call.getInt("quietTimeout", 25000);
             this.interactive = call.getBoolean("interactive", true);
+            this.background = call.getBoolean("background", false);
         }
 
         /** Giới hạn cứng phía Java, không phụ thuộc vào callback của evaluateJavascript (callback không về thì hàng đợi kẹt mãi). */
