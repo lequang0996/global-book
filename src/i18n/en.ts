@@ -369,6 +369,8 @@ export const en: Record<keyof typeof vi, string> = {
   darkPlusOnly: 'Dark theme is available with Plus or Pro.',
   dictLoading: 'Dictionaries are still downloading. Try again in a few minutes.',
   plusF4: 'Export EPUB / name list: 5 times a month',
+  plusF7: 'Download 500 chapters a day (free plan: 100)',
+  proF4: 'Unlimited chapter downloads, 3 stories at a time',
   planBest: 'Best',
   navStones: 'Diamonds',
   checkinTitle: 'Daily check-in',

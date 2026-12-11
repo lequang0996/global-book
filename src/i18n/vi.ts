@@ -381,6 +381,8 @@ export const vi = {
   darkPlusOnly: 'Giao diện tối dành cho gói Plus hoặc Pro.',
   dictLoading: 'Từ điển đang được tải về máy, thử lại sau ít phút.',
   plusF4: 'Xuất EPUB / danh sách tên: 5 lần mỗi tháng',
+  plusF7: 'Tải 500 chương mỗi ngày (gói miễn phí: 100)',
+  proF4: 'Tải chương không giới hạn, 3 truyện cùng lúc',
   planBest: 'Nổi bật',
   navStones: 'Kim cương',
   checkinTitle: 'Điểm danh mỗi ngày',

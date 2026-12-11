@@ -60,6 +60,7 @@ export function PremiumPage() {
             <ul class="perks">
               <Perk icon="shield" text={t('plusF1')} />
               <Perk icon="moon" text={t('plusF5')} />
+              <Perk icon="download" text={t('plusF7')} />
               <Perk icon="book" text={t('plusF4')} />
               <Perk icon="cloud" text={t('plusF6')} />
               <Perk icon="star" text={t('plusF2')} />
@@ -83,6 +84,7 @@ export function PremiumPage() {
             </div>
             <ul class="perks">
               <Perk icon="check" text={t('proF1')} />
+              <Perk icon="download" text={t('proF4')} />
               <Perk icon="book" text={t('proF2')} />
             </ul>
             <button class="btn btn-gold btn-block" disabled={s.tier === 'pro' || !!busy} onClick={() => onBuy('pro')}>
