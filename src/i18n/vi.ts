@@ -498,6 +498,7 @@ export const vi = {
   onlineSourceRemoveAsk: 'Xoá nguồn {name}? Truyện đã thêm vào thư viện vẫn giữ nguyên.',
   onlineSourceRemoved: 'Đã xoá nguồn {name}',
   onlineAddSourceSub: 'Dán link trang truyện',
+  onlineSourceNote: 'Chỉ hỗ trợ một số trang web truyện Trung Quốc. Mọi người nên dùng sto9.com.',
   onlineSourceHint: 'Dán link trang nguồn, ví dụ https://sto9.com/. Nội dung được lấy từ trang và dịch bằng bộ QT trên máy.',
   onlineSourceBadUrl: 'Link không hợp lệ.',
   onlineSourceUnsupported: 'Ứng dụng chưa hỗ trợ lấy nội dung từ trang này.',

@@ -98,6 +98,9 @@ function SourcesPage() {
           <span>{t('onlineSources')}</span>
           <span class="faint small">{list.length || ''}</span>
         </div>
+        <div class="src-note">
+          <Icon name="help" size={16} /> <span>{t('onlineSourceNote')}</span>
+        </div>
         <div class="shelf">
           <button class="book add-tile" onClick={() => setAdding(true)}>
             <span class="add-cover">
@@ -157,6 +160,12 @@ function AddSourceSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={() => !busy && onClose()} title={t('onlineAddSource')}>
       <p class="small faint" style={{ marginTop: '0px' }}>{t('onlineSourceHint')}</p>
+      <div class="src-note">
+        <Icon name="help" size={16} /> <span>{t('onlineSourceNote')}</span>
+        <button class="btn btn-sm btn-soft" onClick={() => setLink('https://sto9.com/')}>
+          sto9.com
+        </button>
+      </div>
       <div class="row" style={{ gap: '8px' }}>
         <input
           class="input grow"

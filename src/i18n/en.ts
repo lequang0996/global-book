@@ -486,6 +486,7 @@ export const en: Record<keyof typeof vi, string> = {
   onlineSourceRemoveAsk: 'Remove source {name}? Stories already in your library are kept.',
   onlineSourceRemoved: 'Removed source {name}',
   onlineAddSourceSub: 'Paste a website link',
+  onlineSourceNote: 'Only some Chinese novel sites are supported. We recommend sto9.com.',
   onlineSourceHint: 'Paste the link of a source website, e.g. https://sto9.com/. Content is taken from the site and translated with the on-device QT converter.',
   onlineSourceBadUrl: 'Invalid link.',
   onlineSourceUnsupported: 'The app cannot read content from this site yet.',
