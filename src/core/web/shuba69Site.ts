@@ -5,11 +5,11 @@
  *   Truyện   : /book/{id}.htm (og:novel:*)      Mục lục: /book/{id}/ (<li data-num>)      Chương: /txt/{id}/{cid}
  *   Tìm kiếm : POST /modules/article/search.php searchkey=(GBK)&searchtype=all; trang có thể đòi Turnstile -> người dùng tự xác minh
  */
-import type { BookInfo } from '../sto9';
 import { chapterLines } from '../sto9';
-import { detailFromMeta, introText, meta, parseNewnavList, parseToc } from './jieqi';
+import { detailFromMeta, meta, parseNewnavList, parseToc } from './jieqi';
 import { loadPage } from './webpage';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteItem, SiteTab } from './sites';
 
 const BASE = 'https://www.69shuba.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?69shuba\.[a-z]+/i;
@@ -38,40 +38,21 @@ const GENRES: [number, string][] = [
 
 const list = (doc: Document): SiteItem[] => parseNewnavList(doc, BASE, BOOK_RE, coverFromId, bookUrl);
 
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
-  if (!meta(doc, 'og:novel:book_name')) throw new Error('NO_INFO');
-  return { id, doc };
-}
-
-async function toc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await loadPage(`${BASE}/book/${id}/`, { ready: '#catalog li, .foot' });
-  return parseToc(doc, BASE, new RegExp(`/txt/${id}/\\d+`));
-}
-
-export const shuba69Site: SiteAdapter = {
+export const shuba69Site = makeSite({
   id: '69shuba',
-  label: '69shuba',
-  match: (url) => HOST_RE.test(url),
+  host: HOST_RE,
   dlDelay: [5000, 10000], // Cloudflare: 1 chương mỗi 5–10 giây (ngẫu nhiên), tải 1 chương/giây bị bắt xác minh sau ~20 chương
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map(([c, zh]) => ({ title: zh, input: `/novels/monthvisit_${c}_0_1.htm` }));
-  },
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map(([c, zh]) => ({ title: zh, input: `/novels/monthvisit_${c}_0_1.htm` })),
   async list(input, page) {
     const url = new URL(input, BASE).toString().replace(/_(\d+)\.htm$/, `_${page}.htm`);
     const items = list((await loadPage(url, { ready: READY_PAGE })).doc);
     return { items, next: items.length >= PAGE_SIZE ? String(page + 1) : '' };
   },
-  async search(query, page) {
-    const q = query.trim();
-    if (!q || page > 1) return { items: [], next: '' };
+  async search(q, page) {
+    if (page > 1) return { items: [], next: '' };
     const r = await loadPage(`${BASE}/modules/article/search.php`, {
       method: 'POST',
       form: { searchkey: q, searchtype: 'all' },
@@ -87,25 +68,18 @@ export const shuba69Site: SiteAdapter = {
     if (id && name) return { items: [{ name, link: bookUrl(id), cover: meta(r.doc, 'og:image') || coverFromId(id), author: meta(r.doc, 'og:novel:author') }], next: '' };
     return { items: list(r.doc), next: '' };
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    const chapters = await toc(url).then((x) => x.length).catch(() => 0);
-    return { ...detailFromMeta(doc, bookUrl(id), coverFromId(id)), chapters };
+  async bookDoc(id) {
+    const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
+    if (!meta(doc, 'og:novel:book_name')) throw new Error('NO_INFO');
+    return doc;
   },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = detailFromMeta(doc, bookUrl(id), coverFromId(id));
-    const items = await toc(url);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
-  },
-  toc,
-  async intro(url) {
-    return introText((await bookDoc(url)).doc);
+  info: (doc, id) => detailFromMeta(doc, bookUrl(id), coverFromId(id)),
+  async toc(id) {
+    const { doc } = await loadPage(`${BASE}/book/${id}/`, { ready: '#catalog li, .foot' });
+    return parseToc(doc, BASE, new RegExp(`/txt/${id}/\\d+`));
   },
   async chapter(url, title, strip, interactive) {
-    const { doc } = await loadPage(url, { ready: '.txtnav', interactive: !!interactive });
+    const { doc } = await loadPage(url, { ready: '.txtnav', interactive });
     return chapterLines(doc, title, strip);
   },
-};
+});

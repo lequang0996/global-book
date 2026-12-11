@@ -6,11 +6,11 @@
  *   Truyện   : /book/{id}.html (og:novel:*)      Mục lục đầy đủ: /ajax_novels/chapterlist/{id}.html (<li data-num>)
  *   Chương   : /txt/{id}/{cid}      Tìm kiếm: /search/{từ khoá}/{trang}.html
  */
-import type { BookInfo } from '../sto9';
 import { chapterLines } from '../sto9';
-import { clean, detailFromMeta, introText, meta, parseNewnavList, parseToc } from './jieqi';
+import { detailFromMeta, hasNextArrow, meta, parseNewnavList, parseToc } from './jieqi';
 import { loadPage } from './webpage';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteItem, SiteTab } from './sites';
 
 const BASE = 'https://twkan.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?twkan\.com/i;
@@ -38,78 +38,39 @@ const GENRES = ['玄幻奇幻', '武俠仙俠', '現代都市', '歷史軍事', 
 
 const list = (doc: Document): SiteItem[] => parseNewnavList(doc, BASE, BOOK_RE, coverFromId, bookUrl);
 
-/** Phân trang "<< 1 2 3 > >>": có trang sau trang này không (link ">"/">>" trỏ tới số trang lớn hơn). */
-function hasNext(doc: Document, page: number, re: RegExp): boolean {
-  let next = false;
-  doc.querySelectorAll('a[href]').forEach((a) => {
-    const t = clean(a.textContent);
-    if (t !== '>' && t !== '>>') return;
-    const n = parseInt(re.exec(a.getAttribute('href') || '')?.[1] || '', 10);
-    if (n > page) next = true;
-  });
-  return next;
-}
-
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
-  if (!meta(doc, 'og:novel:book_name')) throw new Error('NO_INFO');
-  return { id, doc };
-}
-
-async function toc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const chapRe = new RegExp(`/txt/${id}/\\d+`);
-  // trang mục lục chỉ có vài chục chương đầu/cuối, phần còn lại trang tự nạp từ địa chỉ ajax này
-  const { doc } = await loadPage(`${BASE}/ajax_novels/chapterlist/${id}.html`, { ready: 'li[data-num]' });
-  const items = parseToc(doc, BASE, chapRe);
-  if (items.length) return items;
-  return parseToc((await loadPage(`${BASE}/book/${id}/index.html`, { ready: READY_PAGE })).doc, BASE, chapRe);
-}
-
-export const twkanSite: SiteAdapter = {
+export const twkanSite = makeSite({
   id: 'twkan',
-  label: 'twkan',
-  match: (url) => HOST_RE.test(url),
+  host: HOST_RE,
   dlDelay: [5000, 10000], // Cloudflare: 1 chương mỗi 5–10 giây (ngẫu nhiên), tải 1 chương/giây bị bắt xác minh sau ~20 chương
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map((zh, i) => ({ title: zh, input: `/novels/class/${i + 1}_1.html` }));
-  },
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map((zh, i) => ({ title: zh, input: `/novels/class/${i + 1}_1.html` })),
   async list(input, page) {
     const url = new URL(input, BASE).toString().replace(/_(\d+)\.html$/, `_${page}.html`);
     const { doc } = await loadPage(url, { ready: READY_PAGE });
-    return { items: list(doc), next: hasNext(doc, page, /_(\d+)\.html/) ? String(page + 1) : '' };
+    return { items: list(doc), next: hasNextArrow(doc, page, /_(\d+)\.html/) ? String(page + 1) : '' };
   },
-  async search(query, page) {
-    const q = query.trim();
-    if (!q) return { items: [], next: '' };
+  async search(q, page) {
     const { doc } = await loadPage(`${BASE}/search/${encodeURIComponent(q)}/${page}.html`, { ready: READY_PAGE });
-    return { items: list(doc), next: hasNext(doc, page, /\/(\d+)\.html/) ? String(page + 1) : '' };
+    return { items: list(doc), next: hasNextArrow(doc, page, /\/(\d+)\.html/) ? String(page + 1) : '' };
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    const chapters = await toc(url).then((x) => x.length).catch(() => 0);
-    return { ...detailFromMeta(doc, bookUrl(id), coverFromId(id)), chapters };
+  async bookDoc(id) {
+    const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
+    if (!meta(doc, 'og:novel:book_name')) throw new Error('NO_INFO');
+    return doc;
   },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = detailFromMeta(doc, bookUrl(id), coverFromId(id));
-    const items = await toc(url);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
-  },
-  toc,
-  async intro(url) {
-    return introText((await bookDoc(url)).doc);
+  info: (doc, id) => detailFromMeta(doc, bookUrl(id), coverFromId(id)),
+  async toc(id) {
+    const chapRe = new RegExp(`/txt/${id}/\\d+`);
+    // trang mục lục chỉ có vài chục chương đầu/cuối, phần còn lại trang tự nạp từ địa chỉ ajax này
+    const { doc } = await loadPage(`${BASE}/ajax_novels/chapterlist/${id}.html`, { ready: 'li[data-num]' });
+    const items = parseToc(doc, BASE, chapRe);
+    if (items.length) return items;
+    return parseToc((await loadPage(`${BASE}/book/${id}/index.html`, { ready: READY_PAGE })).doc, BASE, chapRe);
   },
   async chapter(url, title, strip, interactive) {
-    const { doc } = await loadPage(url, { ready: '.txtnav', interactive: !!interactive });
+    const { doc } = await loadPage(url, { ready: '.txtnav', interactive });
     return chapterLines(doc, title, (l) => AD_LINE.test(l) || strip(l));
   },
-};
+});

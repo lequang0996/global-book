@@ -7,11 +7,11 @@
  *   Truyện   : /book/{id}/ (h1.booktitle, .booktag, p.bookintro)   Mục lục đủ: /book/{id}/ajax_index.html (<dd><a>)
  *   Chương   : /book/{id}/{cid}.html (div.readcotent, đoạn ngăn bằng <br>)
  */
-import type { BookInfo, TocItem } from '../sto9';
 import { chapterLines } from '../sto9';
-import { absUrl, blockText, clean, elementDoc, hasNextPage } from './jieqi';
+import { absUrl, blockText, clean, elementDoc, hasNextPage, itemsOf, tocLinks } from './jieqi';
 import { loadPage } from './webpage';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteTab } from './sites';
 
 const BASE = 'https://sto55.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?sto55\.com/i;
@@ -39,113 +39,66 @@ const RANKS: SiteTab[] = [
 ];
 const GENRES = ['玄幻奇幻', '武俠仙俠', '現代都市', '歷史軍事', '科幻小說', '遊戲競技', '恐怖靈異', '言情小說', '其他類型'];
 
-function list(doc: Document): SiteItem[] {
-  const out: SiteItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('.bookinfo').forEach((box) => {
+const list = (doc: Document) =>
+  itemsOf(doc.querySelectorAll('.bookinfo'), (box) => {
     const a = box.querySelector('.bookname a[href]');
     const id = idOf(a?.getAttribute('href') || '');
-    if (!id || seen.has(id)) return;
-    seen.add(id);
-    out.push({
+    if (!id) return null;
+    return {
       name: clean(a?.textContent),
       link: bookUrl(id),
       cover: coverFromId(id),
-      author: clean(box.querySelector('.author')?.textContent).replace(/^作者[：:]\s*/, '') || undefined,
-      latest: clean(box.querySelector('.cat a')?.textContent) || undefined,
-    });
+      author: clean(box.querySelector('.author')?.textContent).replace(/^作者[：:]\s*/, ''),
+      latest: clean(box.querySelector('.cat a')?.textContent),
+    };
   });
-  return out;
-}
 
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
-  if (!doc.querySelector(READY_BOOK)) throw new Error('NO_INFO');
-  return { id, doc };
-}
-
-function intro(doc: Document): string {
-  return blockText(doc.querySelector('p.bookintro'));
-}
-
-function info(doc: Document, id: string) {
-  const tags = [...doc.querySelectorAll('.booktag span')].map((s) => clean(s.textContent));
-  return {
-    name: clean(doc.querySelector(READY_BOOK)?.textContent),
-    url: bookUrl(id),
-    author: clean(doc.querySelector('.bookinfo a[href*="/author/"]')?.textContent),
-    cover: absUrl(doc.querySelector('.bookcover img')?.getAttribute('src') || '', BASE) || coverFromId(id),
-    intro: intro(doc),
-    category: tags[0] || '',
-    status: tags.find((s) => /連載|完[結本]|连载|完结/.test(s)) || '',
-    updated: clean(doc.querySelector('.booktime')?.textContent).replace(/^更新時間[：:]\s*/, ''),
-  };
-}
-
-async function toc(url: string): Promise<TocItem[]> {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const chapRe = new RegExp(`/book/${id}/\\d+\\.html`);
-  // trang truyện chỉ hiện ~40 chương; "點擊顯示全部章節" mở trang mục lục đầy đủ này
-  const { doc } = await loadPage(`${BASE}/book/${id}/ajax_index.html`, { ready: 'dd a' });
-  const items: TocItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('dd a[href]').forEach((a) => {
-    const href = absUrl(a.getAttribute('href') || '', BASE);
-    if (!chapRe.test(href) || seen.has(href)) return;
-    seen.add(href);
-    items.push({ title: clean(a.textContent), url: href });
-  });
-  return items;
-}
-
-export const sto55Site: SiteAdapter = {
+export const sto55Site = makeSite({
   id: 'sto55',
-  label: 'sto55',
-  match: (url) => HOST_RE.test(url),
+  host: HOST_RE,
   dlDelay: [2000, 4000],
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map((g, i) => ({ title: g, input: `/class_${i + 1}_1.html` }));
-  },
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map((g, i) => ({ title: g, input: `/class_${i + 1}_1.html` })),
   async list(input, page) {
-    const url = new URL(input.replace(/_\d+\.html$/, `_${page}.html`), BASE).toString();
-    const { doc } = await loadPage(url, { ready: READY_PAGE });
+    const { doc } = await loadPage(new URL(input.replace(/_\d+\.html$/, `_${page}.html`), BASE).toString(), { ready: READY_PAGE });
     return { items: list(doc), next: hasNextPage(doc, page, /_(\d+)\.html/) ? String(page + 1) : '' };
   },
-  async search(query, page) {
-    const q = query.trim();
-    if (!q) return { items: [], next: '' };
+  async search(q, page) {
     const { doc } = await loadPage(`${BASE}/search/${encodeURIComponent(q)}/${page}.html`, { ready: READY_PAGE });
     return { items: list(doc), next: hasNextPage(doc, page, /\/search\/[^/]+\/(\d+)\.html/) ? String(page + 1) : '' };
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    const chapters = await toc(url).then((x) => x.length).catch(() => 0);
-    return { ...info(doc, id), chapters };
+  async bookDoc(id) {
+    const { doc } = await loadPage(bookUrl(id), { ready: READY_BOOK });
+    if (!doc.querySelector(READY_BOOK)) throw new Error('NO_INFO');
+    return doc;
   },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = info(doc, id);
-    const items = await toc(url);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
+  info(doc, id) {
+    const tags = [...doc.querySelectorAll('.booktag span')].map((s) => clean(s.textContent));
+    return {
+      name: clean(doc.querySelector(READY_BOOK)?.textContent),
+      url: bookUrl(id),
+      author: clean(doc.querySelector('.bookinfo a[href*="/author/"]')?.textContent),
+      cover: absUrl(doc.querySelector('.bookcover img')?.getAttribute('src') || '', BASE) || coverFromId(id),
+      intro: blockText(doc.querySelector('p.bookintro')),
+      category: tags[0] || '',
+      status: tags.find((s) => /連載|完[結本]|连载|完结/.test(s)) || '',
+      updated: clean(doc.querySelector('.booktime')?.textContent).replace(/^更新時間[：:]\s*/, ''),
+    };
   },
-  toc,
-  async intro(url) {
-    return intro((await bookDoc(url)).doc);
+  async toc(id) {
+    const chapRe = new RegExp(`/book/${id}/\\d+\\.html`);
+    // trang truyện chỉ hiện ~40 chương; "點擊顯示全部章節" mở trang mục lục đầy đủ này
+    const { doc } = await loadPage(`${BASE}/book/${id}/ajax_index.html`, { ready: 'dd a' });
+    return tocLinks(doc.querySelectorAll('dd a[href]'), BASE, (h) => chapRe.test(h));
   },
   async chapter(url, title, strip, interactive) {
-    const { doc } = await loadPage(url, { ready: READY_CHAPTER, interactive: !!interactive });
+    const { doc } = await loadPage(url, { ready: READY_CHAPTER, interactive });
     const box = doc.querySelector(READY_CHAPTER);
     if (!box) throw new Error('NO_CHAPTER');
     const walker = doc.createTreeWalker(box, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.textContent) n.textContent = n.textContent.replace(AD_PHRASE, '');
     return chapterLines(elementDoc(box), title, (l) => AD_LINE.test(l) || strip(l));
   },
-};
+});

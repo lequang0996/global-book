@@ -6,12 +6,12 @@
  *   Truyện   : /bookinfo/{a}/{id}.html (a = id/1000; h1, 作 者：, 内容简介：)   Mục lục: /html/{a}/{id}/ (li a[href=N.html])
  *   Chương   : /html/{a}/{id}/{cid}.html (chữ nằm thẳng trong <body> sau thẻ H1)
  */
-import type { BookInfo, TocItem } from '../sto9';
 import { chapterLines } from '../sto9';
-import { absUrl, clean, elementDoc, hasNextPage, parseHtml } from './jieqi';
+import { clean, elementDoc, hasNextPage, itemsOf, labeled, parseHtml, tocLinks } from './jieqi';
 import { fetchDoc } from './fetchDoc';
 import { gbkEncode } from './gbk';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteTab } from './sites';
 
 const BASE = 'https://www.piaotia.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?(?:ptwxz|piaotia)\.(?:com|net)/i;
@@ -34,39 +34,17 @@ const bookUrl = (id: string) => `${BASE}/bookinfo/${dir(id)}/${id}.html`;
 const tocUrl = (id: string) => `${BASE}/html/${dir(id)}/${id}/`;
 const coverFromId = (id: string) => `${BASE}/files/article/image/${dir(id)}/${id}/${id}s.jpg`;
 
-function list(doc: Document): SiteItem[] {
-  const out: SiteItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('tr').forEach((tr) => {
+const list = (doc: Document) =>
+  itemsOf(doc.querySelectorAll('tr'), (tr) => {
     const td = tr.querySelectorAll('td');
     const a = td[0]?.querySelector('a[href*="bookinfo"]');
     const id = idOf(a?.getAttribute('href') || '');
-    if (!id || seen.has(id)) return;
-    seen.add(id);
-    out.push({
-      name: clean(a?.textContent),
-      link: bookUrl(id),
-      cover: coverFromId(id),
-      latest: clean(td[1]?.textContent) || undefined,
-      author: clean(td[2]?.textContent) || undefined,
-    });
+    if (!id) return null;
+    return { name: clean(a?.textContent), link: bookUrl(id), cover: coverFromId(id), latest: clean(td[1]?.textContent), author: clean(td[2]?.textContent) };
   });
-  return out;
-}
 
-/** Ô "作 者：…" trong bảng thông tin. */
-const field = (doc: Document, label: RegExp) => {
-  const td = [...doc.querySelectorAll('td')].find((x) => x.children.length === 0 && label.test(clean(x.textContent).replace(/\s/g, '')));
-  return clean(td?.textContent).replace(/\s/g, '').replace(label, '').replace(/^[：:]/, '');
-};
-
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await fetchDoc(bookUrl(id), { charset: CS });
-  if (!doc.querySelector('h1')) throw new Error('NO_INFO');
-  return { id, doc };
-}
+/** Ô lá trong bảng thông tin ("作&nbsp;&nbsp;者：…"). */
+const cells = (doc: Document) => [...doc.querySelectorAll('td')].filter((x) => x.children.length === 0);
 
 function intro(doc: Document): string {
   const hot = [...doc.querySelectorAll('span.hottext')].find((s) => /内容简介/.test(s.textContent || ''));
@@ -94,50 +72,28 @@ function info(doc: Document, id: string) {
   return {
     name: clean(doc.querySelector('h1')?.textContent),
     url: bookUrl(id),
-    author: field(doc, /^作者/),
+    author: labeled(cells(doc), /^作者/),
     cover: coverFromId(id),
     intro: intro(doc),
-    category: field(doc, /^类别/),
-    status: field(doc, /^文章状态/),
-    updated: field(doc, /^最后更新/),
+    category: labeled(cells(doc), /^类别/),
+    status: labeled(cells(doc), /^文章状态/),
+    updated: labeled(cells(doc), /^最后更新/),
   };
 }
 
-async function toc(url: string): Promise<TocItem[]> {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const base = tocUrl(id);
-  const { doc } = await fetchDoc(base, { charset: CS });
-  const items: TocItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('li a[href]').forEach((a) => {
-    const h = a.getAttribute('href') || '';
-    if (!/^\d+\.html$/.test(h)) return;
-    const href = absUrl(h, base);
-    if (seen.has(href)) return;
-    seen.add(href);
-    items.push({ title: clean(a.textContent), url: href });
-  });
-  return items;
-}
-
-export const piaotiaSite: SiteAdapter = {
+export const piaotiaSite = makeSite({
   id: 'piaotia',
-  label: 'piaotia',
-  match: (url) => HOST_RE.test(url),
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map((g, i) => ({ title: g, input: `/booksort${i + 1}/0/1.html` }));
-  },
+  host: HOST_RE,
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map((g, i) => ({ title: g, input: `/booksort${i + 1}/0/1.html` })),
   async list(input, page) {
     const { doc } = await fetchDoc(new URL(input.replace(/\/\d+\.html$/, `/${page}.html`), BASE).toString(), { charset: CS });
     return { items: list(doc), next: hasNextPage(doc, page, /\/0\/(\d+)\.html/) ? String(page + 1) : '' };
   },
-  async search(query, page) {
-    const q = query.trim();
-    if (!q || page > 1) return { items: [], next: '' };
+  async search(q, page) {
+    if (page > 1) return { items: [], next: '' };
     const r = await fetchDoc(`${BASE}/modules/article/search.php`, {
       charset: CS,
       form: { searchtype: 'articlename', searchkey: gbkEncode(q), Submit: gbkEncode(' 搜 索 ') },
@@ -150,22 +106,16 @@ export const piaotiaSite: SiteAdapter = {
     }
     return { items: list(r.doc), next: '' };
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    const chapters = await toc(url).then((x) => x.length).catch(() => 0);
-    return { ...info(doc, id), chapters };
+  async bookDoc(id) {
+    const { doc } = await fetchDoc(bookUrl(id), { charset: CS });
+    if (!doc.querySelector('h1')) throw new Error('NO_INFO');
+    return doc;
   },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = info(doc, id);
-    const items = await toc(url);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
-  },
-  toc,
-  async intro(url) {
-    return intro((await bookDoc(url)).doc);
+  info,
+  async toc(id) {
+    const base = tocUrl(id);
+    const { doc } = await fetchDoc(base, { charset: CS });
+    return tocLinks(doc.querySelectorAll('li a[href]'), base, (_, raw) => /^\d+\.html$/.test(raw));
   },
   async chapter(url, title, strip) {
     const { doc } = await fetchDoc(url, { charset: CS });
@@ -175,4 +125,4 @@ export const piaotiaSite: SiteAdapter = {
     if (!(body.textContent || '').trim()) throw new Error('NO_CHAPTER');
     return chapterLines(elementDoc(body), title, (l) => AD_LINE.test(l) || strip(l));
   },
-};
+});

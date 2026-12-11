@@ -135,3 +135,56 @@ export function blockText(el: Element | null | undefined): string {
     .filter(Boolean)
     .join('\n');
 }
+
+/** Phân trang "<< 1 2 3 > >>": chỉ xét link ">" / ">>"; ">>" (trang cuối) quyết định nếu có. */
+export function hasNextArrow(doc: Document, page: number, re: RegExp): boolean {
+  let last = 0;
+  let next = false;
+  doc.querySelectorAll('a[href]').forEach((a) => {
+    const t = clean(a.textContent);
+    if (t !== '>' && t !== '>>') return;
+    const n = parseInt(re.exec(a.getAttribute('href') || '')?.[1] || '', 10);
+    if (!n) return;
+    if (t === '>>') last = n;
+    else if (n > page) next = true;
+  });
+  return last ? page < last : next;
+}
+
+/** Giá trị sau dấu hai chấm của ô có nhãn khớp `label` ("作&nbsp;&nbsp;者：射洪市", "作者︰…", "最后更新：(2022-…)"). */
+export function labeled(nodes: Iterable<Element>, label: RegExp): string {
+  for (const e of nodes) {
+    const t = clean(e.textContent);
+    if (!label.test(t.replace(/\s/g, ''))) continue;
+    const i = t.search(/[：:︰]/);
+    return (i >= 0 ? t.slice(i + 1) : '').trim().replace(/^\((.*)\)$/, '$1');
+  }
+  return '';
+}
+
+/** Danh sách link (mục lục) theo thứ tự trên trang, bỏ trùng; `test` nhận href gốc và href tuyệt đối. */
+export function tocLinks(nodes: Iterable<Element>, base: string, test: (href: string, raw: string) => boolean): TocItem[] {
+  const items: TocItem[] = [];
+  const seen = new Set<string>();
+  for (const a of nodes) {
+    const raw = a.getAttribute('href') || '';
+    const href = absUrl(raw, base);
+    if (!raw || !test(href, raw) || seen.has(href)) continue;
+    seen.add(href);
+    items.push({ title: clean(a.getAttribute('title') || a.textContent), url: href });
+  }
+  return items;
+}
+
+/** Mỗi phần tử của danh sách truyện -> một truyện (hoặc null); bỏ truyện trùng link và truyện không có tên. */
+export function itemsOf(nodes: Iterable<Element>, one: (e: Element) => SiteItem | null): SiteItem[] {
+  const out: SiteItem[] = [];
+  const seen = new Set<string>();
+  for (const e of nodes) {
+    const it = one(e);
+    if (!it || !it.name || seen.has(it.link)) continue;
+    seen.add(it.link);
+    out.push({ ...it, author: it.author || undefined, latest: it.latest || undefined });
+  }
+  return out;
+}

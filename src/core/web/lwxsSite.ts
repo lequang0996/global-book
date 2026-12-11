@@ -5,11 +5,11 @@
  *   Truyện   : /info-{id}.html (h1.f21h, em 作者, .intro)   Mục lục: /shu/{id}/ (#list dl: dt "最新章节" rồi dt "正文" -> các dd sau đó)
  *   Chương   : /shu/{id}/{cid}.html (#content <p>)
  */
-import type { BookInfo, TocItem } from '../sto9';
 import { chapterLines } from '../sto9';
-import { absUrl, blockText, clean, elementDoc, hasNextPage, imgSrc } from './jieqi';
+import { blockText, clean, elementDoc, hasNextPage, imgSrc, itemsOf, labeled, tocLinks } from './jieqi';
 import { fetchDoc } from './fetchDoc';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteTab } from './sites';
 
 const BASE = 'https://www.ilwxs.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?i?lwxs\.(?:com|net|la|cc)/i;
@@ -27,93 +27,28 @@ const GENRES = ['玄幻魔法', '武侠修真', '都市言情', '历史军事', 
 const idOf = (url: string) => /\/info-(\d+)\.html/.exec(url)?.[1] || /\/shu\/(\d+)(?:\/|$)/.exec(url)?.[1] || null;
 const bookUrl = (id: string) => `${BASE}/info-${id}.html`;
 
-function list(doc: Document): SiteItem[] {
-  const out: SiteItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('#alistbox').forEach((box) => {
+const list = (doc: Document) =>
+  itemsOf(doc.querySelectorAll('#alistbox'), (box) => {
     const a = box.querySelector('.title h2 a') || box.querySelector('a[href*="info-"]');
     const id = idOf(a?.getAttribute('href') || '') || idOf(box.querySelector('a[href*="info-"]')?.getAttribute('href') || '');
-    if (!id || seen.has(id)) return;
-    seen.add(id);
-    out.push({
+    if (!id) return null;
+    return {
       name: clean(a?.textContent || box.querySelector('img')?.getAttribute('alt')),
       link: bookUrl(id),
       cover: imgSrc(box.querySelector('img'), BASE),
-      author: clean(box.querySelector('.title span')?.textContent).replace(/^作者[：:]\s*/, '') || undefined,
-      latest: clean(box.querySelector('.sys a')?.textContent) || undefined,
-    });
+      author: clean(box.querySelector('.title span')?.textContent).replace(/^作者[：:]\s*/, ''),
+      latest: clean(box.querySelector('.sys a')?.textContent),
+    };
   });
-  return out;
-}
 
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await fetchDoc(bookUrl(id));
-  if (!doc.querySelector('h1')) throw new Error('NO_INFO');
-  return { id, doc };
-}
-
-function intro(doc: Document): string {
-  return blockText(doc.querySelector('.box_info .intro, .intro'))
-    .split('\n')
-    .filter((l) => !/^关于.*[：:]$/.test(l)) // dòng "关于{tên}："
-    .join('\n');
-}
-
-const field = (doc: Document, label: RegExp) => {
-  const td = [...doc.querySelectorAll('.box_info td')].find((x) => label.test(clean(x.textContent)));
-  return clean(td?.textContent).replace(label, '').replace(/^[：:]\s*/, '').replace(/^\((.*)\)$/, '$1');
-};
-
-function info(doc: Document, id: string) {
-  const h1 = doc.querySelector('h1')?.cloneNode(true) as Element | undefined;
-  const author = clean(h1?.querySelector('em a, em')?.textContent).replace(/^作者[：:]\s*/, '');
-  h1?.querySelector('em')?.remove();
-  return {
-    name: clean(h1?.textContent),
-    url: bookUrl(id),
-    author,
-    cover: imgSrc(doc.querySelector('.box_info img, .pic img, img[alt]'), BASE),
-    intro: intro(doc),
-    category: field(doc, /^小说分类/),
-    status: field(doc, /^小说状态/),
-    updated: field(doc, /^最后更新|^更新时间/),
-  };
-}
-
-async function toc(url: string): Promise<TocItem[]> {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await fetchDoc(`${BASE}/shu/${id}/`);
-  const chapRe = new RegExp(`/shu/${id}/\\d+\\.html`);
-  const kids = [...doc.querySelectorAll('#list dl > *')];
-  // khối đầu là "最新章节" (vài chương mới nhất, lặp lại); mục lục thật bắt đầu sau dt thứ hai ("正文")
-  const dts = kids.map((e, i) => (e.tagName === 'DT' ? i : -1)).filter((i) => i >= 0);
-  const from = dts.length > 1 ? dts[1] : 0;
-  const items: TocItem[] = [];
-  const seen = new Set<string>();
-  kids.slice(from).forEach((e) => {
-    const a = e.querySelector('a[href]');
-    const href = absUrl(a?.getAttribute('href') || '', BASE);
-    if (!a || !chapRe.test(href) || seen.has(href)) return;
-    seen.add(href);
-    items.push({ title: clean(a.textContent), url: href });
-  });
-  return items;
-}
-
-export const lwxsSite: SiteAdapter = {
+export const lwxsSite = makeSite({
   id: 'lwxs',
-  label: 'lwxs',
-  match: (url) => HOST_RE.test(url),
+  host: HOST_RE,
   noSearch: true,
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map((g, i) => ({ title: g, input: `/leibie${i + 1}_1.html` }));
-  },
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map((g, i) => ({ title: g, input: `/leibie${i + 1}_1.html` })),
   async list(input, page) {
     let url: string;
     let re: RegExp;
@@ -127,25 +62,38 @@ export const lwxsSite: SiteAdapter = {
     const { doc } = await fetchDoc(url);
     return { items: list(doc), next: hasNextPage(doc, page, re) ? String(page + 1) : '' };
   },
-  async search() {
-    return { items: [], next: '' };
+  async bookDoc(id) {
+    const { doc } = await fetchDoc(bookUrl(id));
+    if (!doc.querySelector('h1')) throw new Error('NO_INFO');
+    return doc;
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    const chapters = await toc(url).then((x) => x.length).catch(() => 0);
-    return { ...info(doc, id), chapters };
+  info(doc, id) {
+    const h1 = doc.querySelector('h1')?.cloneNode(true) as Element | undefined;
+    const author = clean(h1?.querySelector('em a, em')?.textContent).replace(/^作者[：:]\s*/, '');
+    h1?.querySelector('em')?.remove();
+    const tds = doc.querySelectorAll('.box_info td');
+    return {
+      name: clean(h1?.textContent),
+      url: bookUrl(id),
+      author,
+      cover: imgSrc(doc.querySelector('.box_info img, .pic img, img[alt]'), BASE),
+      intro: blockText(doc.querySelector('.box_info .intro, .intro'))
+        .split('\n')
+        .filter((l) => !/^关于.*[：:]$/.test(l)) // dòng "关于{tên}："
+        .join('\n'),
+      category: labeled(tds, /^小说分类/),
+      status: labeled(tds, /^小说状态/),
+      updated: labeled(tds, /^最后更新|^更新时间/),
+    };
   },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = info(doc, id);
-    const items = await toc(url);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
-  },
-  toc,
-  async intro(url) {
-    return intro((await bookDoc(url)).doc);
+  async toc(id) {
+    const { doc } = await fetchDoc(`${BASE}/shu/${id}/`);
+    const chapRe = new RegExp(`/shu/${id}/\\d+\\.html`);
+    const kids = [...doc.querySelectorAll('#list dl > *')];
+    // khối đầu là "最新章节" (vài chương mới nhất, lặp lại); mục lục thật bắt đầu sau dt thứ hai ("正文")
+    const dts = kids.map((e, i) => (e.tagName === 'DT' ? i : -1)).filter((i) => i >= 0);
+    const links = kids.slice(dts.length > 1 ? dts[1] : 0).map((e) => e.querySelector('a[href]')).filter((a): a is Element => !!a);
+    return tocLinks(links, BASE, (h) => chapRe.test(h));
   },
   async chapter(url, title, strip) {
     const { doc } = await fetchDoc(url);
@@ -153,4 +101,4 @@ export const lwxsSite: SiteAdapter = {
     if (!box) throw new Error('NO_CHAPTER');
     return chapterLines(elementDoc(box, '.bottem,.bottem1,.bottem2'), title, (l) => AD_LINE.test(l) || strip(l));
   },
-};
+});

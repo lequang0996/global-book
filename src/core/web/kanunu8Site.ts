@@ -7,11 +7,11 @@
  *   Danh sách: /hot.html (nổi bật), /book8/ (mới cập nhật), thể loại /files/{loại}/ (trang sau theo link "下一页":
  *              2.html, 8-2.html hay list-2.html tuỳ thể loại)
  */
-import type { BookInfo, TocItem } from '../sto9';
 import { chapterLines } from '../sto9';
-import { absUrl, clean, elementDoc, imgSrc, meta } from './jieqi';
+import { absUrl, clean, elementDoc, imgSrc, itemsOf, meta, tocLinks } from './jieqi';
 import { fetchDoc } from './fetchDoc';
-import type { SiteAdapter, SiteItem, SiteTab } from './sites';
+import { makeSite } from './makeSite';
+import type { SiteTab } from './sites';
 
 const BASE = 'https://www.kanunu8.com';
 const HOST_RE = /^https?:\/\/(?:www\.|m\.)?kanunu8\.com/i;
@@ -60,18 +60,15 @@ const bookUrl = (id: string) => `${BASE}/${id}`;
 /** mẫu link trang sau của từng danh sách ("8-{p}.html"), lấy từ link "下一页" của trang đầu */
 const pager = new Map<string, string>();
 
-function list(doc: Document): SiteItem[] {
-  const out: SiteItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('a[href]').forEach((a) => {
-    if (a.closest('.nav-top, .nav, .header, .footer')) return;
+const list = (doc: Document) =>
+  itemsOf(doc.querySelectorAll('a[href]'), (a) => {
+    if (a.closest('.nav-top, .nav, .header, .footer')) return null;
     const href = a.getAttribute('href') || '';
-    if (/^https?:/i.test(href) && !HOST_RE.test(href)) return;
+    if (/^https?:/i.test(href) && !HOST_RE.test(href)) return null;
     const id = idOf(href);
+    if (!id) return null;
     let name = clean(a.querySelector('h1,h2,h3,h4')?.textContent || a.getAttribute('title') || a.textContent);
-    if (!id || !name || seen.has(id)) return;
-    seen.add(id);
-    let author = clean(a.querySelector('span, p')?.textContent) || undefined;
+    let author = clean(a.querySelector('span, p')?.textContent);
     if (author && name.endsWith(author)) name = name.slice(0, -author.length).trim();
     // danh sách thể loại kiểu cũ ghi "tác giả: tên truyện"
     const m = !author && /^(.{1,30}?)[:：]\s*(.+)$/.exec(name);
@@ -79,17 +76,8 @@ function list(doc: Document): SiteItem[] {
       author = m[1].trim();
       name = m[2].trim();
     }
-    out.push({ name, link: bookUrl(id), cover: imgSrc(a.querySelector('img'), BASE), author });
+    return { name, link: bookUrl(id), cover: imgSrc(a.querySelector('img'), BASE), author };
   });
-  return out;
-}
-
-async function bookDoc(url: string) {
-  const id = idOf(url);
-  if (!id) throw new Error('NO_BOOK');
-  const { doc } = await fetchDoc(bookUrl(id), { charset: CS });
-  return { id, doc };
-}
 
 /** Tên / tác giả lấy từ <title>: "尚公主 - 小说在线阅读 - 伊人睽睽 - 努努书坊" hoặc "无证之罪 by 紫金陈 - 小说在线阅读 - 努努书坊". */
 function titleParts(doc: Document): { name: string; author: string } {
@@ -120,36 +108,14 @@ function info(doc: Document, id: string) {
   };
 }
 
-function tocOf(doc: Document, id: string): TocItem[] {
-  const base = bookUrl(id);
-  // kiểu cũ ("…/3095.html"): chương nằm trong một thư mục số bên cạnh ("3095/" hay "1726/", không luôn trùng tên file);
-  // kiểu mới và kiểu số: "N.html" cùng thư mục
-  const old = id.endsWith('.html') && !id.endsWith('/index.html');
-  const re = old ? /^\d+\/\d+\.html$/ : /^\d+\.html$/;
-  const items: TocItem[] = [];
-  const seen = new Set<string>();
-  doc.querySelectorAll('a[href]').forEach((a) => {
-    const h = a.getAttribute('href') || '';
-    if (!re.test(h)) return;
-    const href = absUrl(h, base);
-    if (seen.has(href)) return;
-    seen.add(href);
-    items.push({ title: clean(a.textContent), url: href });
-  });
-  return items;
-}
-
-export const kanunu8Site: SiteAdapter = {
+export const kanunu8Site = makeSite({
   id: 'kanunu8',
-  label: 'kanunu8',
-  match: (url) => HOST_RE.test(url),
+  host: HOST_RE,
   noSearch: true,
-  async tabs() {
-    return RANKS;
-  },
-  async genres() {
-    return GENRES.map(([title, input]) => ({ title, input }));
-  },
+  idOf,
+  bookUrl,
+  tabs: RANKS,
+  genres: GENRES.map(([title, input]) => ({ title, input })),
   async list(input, page) {
     const first = new URL(input, BASE).toString();
     let url = first;
@@ -165,27 +131,15 @@ export const kanunu8Site: SiteAdapter = {
     const last = parseInt(/(\d+)\.html$/.exec(links.find((a) => clean(a.textContent) === '末页')?.getAttribute('href') || '')?.[1] || '0', 10);
     return { items: list(doc), next: pager.has(input) && page < last ? String(page + 1) : '' };
   },
-  async search() {
-    return { items: [], next: '' };
+  async bookDoc(id) {
+    return (await fetchDoc(bookUrl(id), { charset: CS })).doc;
   },
-  async detail(url) {
-    const { id, doc } = await bookDoc(url);
-    return { ...info(doc, id), chapters: tocOf(doc, id).length };
-  },
-  bookId: (url) => (HOST_RE.test(url.trim()) ? idOf(url) : null),
-  async book(url): Promise<BookInfo> {
-    const { id, doc } = await bookDoc(url);
-    const d = info(doc, id);
-    const items = tocOf(doc, id);
-    if (!items.length) throw new Error('NO_TOC');
-    return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc: items };
-  },
-  async toc(url) {
-    const { id, doc } = await bookDoc(url);
-    return tocOf(doc, id);
-  },
-  async intro(url) {
-    return intro((await bookDoc(url)).doc);
+  info,
+  async toc(id, book) {
+    // kiểu cũ ("…/3095.html"): chương nằm trong một thư mục số bên cạnh ("3095/" hay "1726/", không luôn trùng tên file);
+    // kiểu mới và kiểu số: "N.html" cùng thư mục
+    const re = id.endsWith('.html') && !id.endsWith('/index.html') ? /^\d+\/\d+\.html$/ : /^\d+\.html$/;
+    return tocLinks((await book()).querySelectorAll('a[href]'), bookUrl(id), (_, raw) => re.test(raw));
   },
   async chapter(url, title, strip) {
     const { doc } = await fetchDoc(url, { charset: CS });
@@ -204,4 +158,4 @@ export const kanunu8Site: SiteAdapter = {
     if (!best) throw new Error('NO_CHAPTER');
     return chapterLines(elementDoc(best), title, (l) => AD_LINE.test(l) || strip(l));
   },
-};
+});
