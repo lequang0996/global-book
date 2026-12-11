@@ -114,7 +114,7 @@ export const GUIDE_EN: GuideSection[] = [
       'Online tab: tap "+" and paste the link of a supported novel website. The site appears as a tile; open it to browse its tabs and genres or search.',
       'Story titles and blurbs on these pages are shown in Vietnamese (made by the Convert dictionary). You can search in Vietnamese or Chinese.',
       'Tap a story, then "Add to library".',
-      'You can also tap "+" in the Library to import your own EPUB/TXT file. Editing or translating imported files needs the Pro plan; online stories are free.',
+      'You can also tap "+" in the Library to import your own EPUB/TXT file. Imported files can be edited and translated for free, just like online stories.',
     ],
   },
   {
@@ -153,7 +153,7 @@ export const GUIDE_EN: GuideSection[] = [
     title: 'Diamonds & Premium',
     steps: [
       'Earn diamonds by watching an ad (up to 10 a day) and by checking in daily. Diamonds pay for extra EPUB/name exports.',
-      'Premium Plus and Pro remove all ads and unlock dark mode and backups. Pro also lets you edit and translate imported EPUB/TXT files.',
+      'Premium Plus and Pro remove all ads and unlock dark mode and backups.',
     ],
   },
   {

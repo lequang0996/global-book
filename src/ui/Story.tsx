@@ -3,13 +3,13 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askPro, askGeminiKey } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64 } from '../core/epubWrite';
-import { enqueue, doneTick, canEditStory, dropStory } from '../core/queue';
+import { enqueue, doneTick, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings } from '../core/settings';
 import { langInfo } from '../core/langs';
@@ -81,7 +81,6 @@ export function StoryPage({ id }: { id: string }) {
     else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
   };
   const onEditAll = async () => {
-    if (!canEditStory(story)) return void askPro(t('fileEditPro'), t('seePro')); // truyện nhập từ file: gói Pro
     if (!settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;

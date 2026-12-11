@@ -3,14 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askPro, askGeminiKey } from './kit';
+import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askGeminiKey } from './kit';
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
-import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt, canEditStory } from '../core/queue';
+import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt } from '../core/queue';
 import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
 import { tx } from '../core/metaTr';
@@ -39,11 +39,9 @@ let pendingAutoPlay = false;
 
 const hasGeminiKey = () => settings.value.geminiKeys.some((k) => k.trim());
 /** Tab Biên tập / Bản dịch: cần API key; truyện nhập từ file còn cần gói Pro. */
-let gateStory: Story | null = null;
-const gateWhy = (v: Tab): '' | 'key' | 'pro' =>
-  v !== 'edit' && v !== 'tr' ? '' : gateStory && !canEditStory(gateStory) ? 'pro' : !hasGeminiKey() ? 'key' : '';
+const gateWhy = (v: Tab): '' | 'key' => (v !== 'edit' && v !== 'tr' ? '' : !hasGeminiKey() ? 'key' : '');
 const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
-const gateGo = (v: Tab) => (gateWhy(v) === 'pro' ? void askPro(t('fileEditPro'), t('seePro')) : void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey')));
+const gateGo = (_v: Tab) => void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
   const [story, setStory] = useState<Story | null>(null);
@@ -90,7 +88,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     (async () => {
       const st = await getStory(id);
       if (!st || !alive) return;
-      gateStory = st;
       setStory(st);
       setChs(await listChapters(id));
     })();

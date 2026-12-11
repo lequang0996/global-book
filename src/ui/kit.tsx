@@ -206,10 +206,6 @@ interface ConfirmState {
   resolve: (v: boolean) => void;
 }
 const confirmState = signal<ConfirmState | null>(null);
-/** Truyện nhập từ file: biên tập là quyền lợi gói Pro -> giải thích rồi mới mở trang Premium. */
-export async function askPro(text: string, okText: string) {
-  if (await confirmBox(text, { okText })) go({ name: 'premium' });
-}
 /** Biên tập / dịch cần API key Gemini: giải thích rồi mới chuyển đến ô nhập key trong Cài đặt. */
 export async function askGeminiKey(text: string, okText: string) {
   if (await confirmBox(text, { okText })) go({ name: 'settings', focus: 'gemini' });

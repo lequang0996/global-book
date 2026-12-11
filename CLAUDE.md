@@ -40,7 +40,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - **Truyện luôn nằm trên máy người dùng**: nguyên văn, bản biên tập, bản dịch, từ điển tên riêng chỉ lưu trong IndexedDB,
   KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
   bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (cụm thay thế ngắn), feedback.
-  Truyện nhập từ file EPUB/TXT: biên tập cần gói Pro (`canEditStory`). Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này"
+  Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này"
   (Gemini, ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
   bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
 - Biên tập (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
@@ -59,7 +59,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
   (báo số chương đã tải, KHÔNG tự tải thêm).
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
-  trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ). Truyện nhập từ file khi chưa có gói Pro: hộp thoại giải thích quyền lợi Pro (`askPro`) rồi mới mở Premium.
+  trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ).
 - Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
   email liên hệ tuỳ chọn; gửi qua action `feedback` của Apps Script (MailApp) đến Script Property `FEEDBACK_EMAIL` hoặc tài khoản chạy script,
   mỗi máy 5 lần/giờ. Không ghi email nhận góp ý vào repo/app. Bản web dev chỉ ghi vào `.devdrive/feedback/`. flow_check không bấm gửi.
