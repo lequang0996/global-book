@@ -36,6 +36,31 @@ const RANK: Record<string, number> = { name: 0, pronoun: 1, vp: 1 };
 export async function zhQuery(query: string): Promise<string[]> {
   const q = query.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!q || HAN.test(q)) return [query.trim()];
+  // tên đã hiện trên màn hình (bảng xếp hạng, kết quả trước…) mà bản dịch khớp từ khoá: dùng đúng chữ Hán của tên đó
+  // (từ điển có nhiều chữ cùng âm: "mãng hoang" -> 漭肓 thay vì 莽荒 của "Mãng hoang kỷ" 莽荒纪)
+  const seen = fromSeen(q);
+  const dict = await zhFromDict(q, query);
+  return [...new Set([...seen, ...dict])].slice(0, 4);
+}
+
+/** Cụm chữ Hán trong các tên đã dịch (bộ nhớ tạm) có phần dịch khớp từ khoá; tối đa 2. */
+function fromSeen(q: string): string[] {
+  const want = q.split(' ');
+  const out: string[] = [];
+  for (const [zh, vi] of memo) {
+    if (out.length >= 2) break;
+    const words = vi.normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const at = words.findIndex((_, i) => want.every((w, k) => words[i + k] === w));
+    if (at < 0) continue;
+    // tên Hán Việt thường một chữ một âm tiết: lấy đúng phần chữ Hán của từ khoá, lệch thì dùng cả tên
+    const han = [...zh].filter((c) => HAN.test(c));
+    const part = han.length === words.length ? han.slice(at, at + want.length).join('') : zh.trim();
+    if (part && !out.includes(part)) out.push(part);
+  }
+  return out;
+}
+
+async function zhFromDict(q: string, query: string): Promise<string[]> {
   const hit = zhMemo.get(q);
   if (hit !== undefined) return hit;
   if (!(await dictStore.ready())) return [query.trim()];
