@@ -4,7 +4,7 @@
  *   Kiểu số  : /book{n}/{số}/index.html, /tuili/{số}/index.html (mục lục: a[href=N.html]), chương /book{n}/{số}/{N}.html
  *   Kiểu mới : /book5/{tên}/ (mục lục: li a[href=N.html]), chương /book5/{tên}/{N}.html (#neirong p)
  *   Kiểu cũ  : /files/{loại}/{yyyymm}/{n}.html (mục lục: a[href={n}/N.html]), chương /files/{loại}/{yyyymm}/{n}/{N}.html (một <p> trong bảng)
- *   Danh sách: /hot.html (nổi bật), /book5/ (mới cập nhật), /tj.html (đề cử), thể loại /files/{loại}/ (trang sau theo link "下一页":
+ *   Danh sách: /hot.html (nổi bật), /book8/ (mới cập nhật), thể loại /files/{loại}/ (trang sau theo link "下一页":
  *              2.html, 8-2.html hay list-2.html tuỳ thể loại)
  */
 import type { BookInfo, TocItem } from '../sto9';
@@ -20,8 +20,8 @@ const AD_LINE = /努努书坊|努努書坊|kanunu8/i;
 
 const RANKS: SiteTab[] = [
   { title: '热门点击', input: '/hot.html' },
-  { title: '最新更新', input: '/book5/' },
-  { title: '本站推荐', input: '/tj.html' },
+  // "最新更新" của trang chủ chuyển dần sang thư mục mới (book5 -> book8); trang đề cử /tj.html, /tj2.html của trang đã 404
+  { title: '最新更新', input: '/book8/' },
 ];
 const GENRES: [string, string][] = [
   ['国内作家', '/files/chinese/'],
