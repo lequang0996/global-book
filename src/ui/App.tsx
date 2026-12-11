@@ -12,6 +12,7 @@ import { essentialsReady } from '../core/resources';
 import { PremiumPage, StonesPage } from './Premium';
 import { GuidePage, LanguagePicker, Intro } from './Onboarding';
 import { HubPage } from './Hub';
+import { PolicyPage } from './Policy';
 import { OnlinePage } from './Online';
 import { settings } from '../core/settings';
 import { current, queue } from '../core/queue';
@@ -44,6 +45,9 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
     case 'guide':
       page = <GuidePage />;
       break;
+    case 'policy':
+      page = <PolicyPage />;
+      break;
     case 'stones':
       page = <StonesPage />;
       break;
@@ -61,7 +65,7 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
     { name: 'library' as const, icon: 'library' as const, label: t('navLibrary') },
     { name: 'settings' as const, icon: 'settings' as const, label: t('navSettings') },
   ];
-  const activeTab = r.name === 'story' || r.name === 'stones' || r.name === 'premium' ? 'library' : r.name === 'resources' || r.name === 'guide' ? 'settings' : r.name;
+  const activeTab = r.name === 'story' || r.name === 'stones' || r.name === 'premium' ? 'library' : r.name === 'resources' || r.name === 'guide' || r.name === 'policy' ? 'settings' : r.name;
 
   return (
     <div class="shell">

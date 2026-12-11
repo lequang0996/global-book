@@ -14,6 +14,7 @@ export type Route =
   | { name: 'settings'; focus?: 'gemini' }
   | { name: 'premium' }
   | { name: 'guide' }
+  | { name: 'policy' }
   | { name: 'stones' }
   | { name: 'resources' }
   | { name: 'online'; source?: string };

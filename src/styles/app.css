@@ -4229,3 +4229,51 @@ input[type='range'] {
 .dl-row.stopped small {
   color: var(--danger);
 }
+
+.policy {
+  line-height: 1.65;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.policy h1 {
+  font-size: 22px;
+  margin: 0 0 10px;
+}
+.policy h2 {
+  font-size: 17px;
+  margin: 22px 0 8px;
+}
+.policy p,
+.policy ul,
+.policy ol {
+  margin: 0 0 10px;
+}
+.policy ul,
+.policy ol {
+  padding-left: 20px;
+}
+.policy li {
+  margin-bottom: 4px;
+}
+.policy a {
+  color: var(--accent, #2b59c3);
+  text-decoration: underline;
+}
+.policy table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 14px;
+  font-size: 13.5px;
+  display: block;
+  overflow-x: auto;
+}
+.policy th,
+.policy td {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.policy th {
+  background: var(--surface);
+}

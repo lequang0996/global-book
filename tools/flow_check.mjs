@@ -353,6 +353,14 @@ async function main() {
     }, { soft: true });
   }
 
+  await step('Chính sách quyền riêng tư hiện trong app', async () => {
+    await ev(`${T}.go({name:'policy'});return 1`);
+    const n = await waitFor(`const a=document.querySelector('.policy');return a&&a.innerText.length>500?a.querySelectorAll('h2').length:null`, 30000, 1000);
+    await ev(`${T}.back();return 1`);
+    if (!n) return warn('không tải được nội dung chính sách (mạng của máy ảo?)');
+    return `${n} mục`;
+  }, { soft: true });
+
   await step('Menu Tải xuống: lượt tải trong ngày + danh sách truyện', async () => {
     await ev(`${T}.goTab({name:'library'});return 1`);
     await sleep(1200);

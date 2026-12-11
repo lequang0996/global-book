@@ -12,7 +12,7 @@ import { storyTitle } from './Library';
 import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
-import { APP_VERSION, PRIVACY_URL, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
+import { APP_VERSION, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
 import { resStatus, dictReady, lacReady, cfgSynced, syncResources } from '../core/resources';
 import { isNative } from '../core/platform';
 
@@ -259,7 +259,7 @@ export function SettingsPage() {
           <Item icon="crown" tone="gold" title={t('navPremium')} onClick={() => go({ name: 'premium' })} />
           <Item icon="help" title={t('navGuide')} onClick={() => go({ name: 'guide' })} />
           {isNative && privacyOptionsRequired.value && <Item icon="shield" tone="teal" title={t('adPrivacy')} onClick={() => void showPrivacyOptions()} />}
-          <Item icon="shield" title={t('privacyPolicy')} onClick={() => window.open(PRIVACY_URL, '_system')} />
+          <Item icon="shield" title={t('privacyPolicy')} onClick={() => go({ name: 'policy' })} />
           <Item icon="star" tone="gold" title={t('rateApp')} desc={t('rateAppSub')} onClick={() => window.open(PLAY_LISTING_URL, '_system')} />
           <Item icon="grid" title={t('moreApps')} desc="FWs Studio" onClick={() => window.open(DEVELOPER_URL, '_system')} />
         </div>

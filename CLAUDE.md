@@ -111,7 +111,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - `src/ui/`: Hub (màn chọn chế độ đọc, hiện đầu tiên mỗi lần mở app và khi bấm icon nhà: Tiểu thuyết = app hiện tại; Manga TTS, Đọc tài liệu & văn bản đang phát triển), App (rail ≥900px, tabbar dưới: Thư viện, Online, Cài đặt; Kim cương/Premium/Hướng dẫn/Đánh giá/Ứng dụng khác trong menu ở thanh trên), Library, Story, Reader, Settings, Premium, Onboarding (chọn ngôn ngữ, giới thiệu, hướng dẫn), kit, icons
 - `src/assets/default-config/`: cấu hình mặc định (bị ghi đè bởi bản trên Drive); `src/assets/pinyin.json`
 - `server/apps-script/`: proxy Drive + hướng dẫn cài đặt (`HUONG-DAN.md`)
-- `docs/privacy-policy.html` (GitHub Pages), `store/` ảnh Play, `README.md` mô tả Play VI/EN (mỗi bản < 4000 ký tự)
+- `docs/privacy-policy.html` (GitHub Pages; app không mở trình duyệt mà tải trang về, làm sạch, hiện ở trang `policy` (`src/ui/Policy.tsx`,
+  `src/core/policy.ts`: địa chỉ niêm phong XOR, bản lưu mã hoá `vault.seal` ở kv `policy:v1`, không có mạng thì dùng bản đã lưu)), `store/` ảnh Play, `README.md` mô tả Play VI/EN (mỗi bản < 4000 ký tự)
 - Android: R8 + shrinkResources bật ở release; AdMob App ID qua `-PadmobAppId`; ký qua biến môi trường `GB_KEYSTORE_*`
   hoặc `android/keystore.properties`; `-PgbVersionCode`/`-PgbVersionName`.
 
