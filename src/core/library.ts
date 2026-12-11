@@ -4,7 +4,7 @@ import {
   getText, listChapters, listStories, putChapters, putStory, putText, getStory, type Chapter, type Story, type Lang,
 } from './db';
 import { appConfig } from './config';
-import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading } from './text';
+import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines } from './text';
 import { parseEpub } from './epub';
 import { siteFor, webBookKey } from './web/sites';
 import { JunkCleaner } from './postprocess';
@@ -134,7 +134,8 @@ async function saveImported(story: Story, items: { num: string; title: string; l
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
     chs.push(chapterFrom(story.id, i, it.num, it.title));
-    await putText(story.id, i, 'src', cl.apply(it.lines));
+    // truyện nhập từ máy: luôn chuẩn hoá đoạn (mỗi đoạn một dòng, bỏ dòng trống / chỉ có ký tự vô hình)
+    await putText(story.id, i, 'src', cleanLines(cl.apply(cleanLines(it.lines))));
   }
   story.chapterCount = chs.length;
   if (story.lang === 'zh') story.viName = await viOf(story.name);

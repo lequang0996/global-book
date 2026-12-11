@@ -16,7 +16,8 @@ import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
 import { unlockExport, exportsLeft } from './Unlock';
-import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace } from '../core/download';
+import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace, dlQuota } from '../core/download';
+import { dlStateText, DlQuotaCard } from './Downloads';
 import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
@@ -62,15 +63,22 @@ export function StoryPage({ id }: { id: string }) {
       setBusy('');
     }
   };
-  // phân tích tên cả truyện: chỉ dùng chương đã tải; đồng thời bắt đầu tải toàn bộ truyện (1 chương / giây, miễn phí)
-  const onNerAll = async () => {
+  // phân tích tên cả truyện: chỉ dùng chương đã tải (không tự tải; muốn đủ thì bấm Tải xuống)
+  const onNerAll = () => {
     if (story.kind === 'web') {
-      const missing = chs.filter((c) => !isDownloaded(c));
-      if (missing.length) {
-        if (await confirmBox(t('nerAllNote', { n: missing.length, s: chapterPace(story) }), { okText: t('dlAll') })) downloadChapters(story, missing);
-      }
+      const have = chs.filter((c) => isDownloaded(c)).length;
+      if (have < chs.length) toast(t('nerOnlyDownloaded', { n: have, total: chs.length }), 4500);
     }
     setSheet('ner');
+  };
+  // tải xuống cả truyện: theo lượt tải trong ngày của gói, truyện khác đang tải thì vào hàng đợi
+  const onDownload = () => {
+    const missing = chs.filter((c) => !isDownloaded(c));
+    if (!missing.length) return toast(t('dlAllDone', { n: chs.length }));
+    const r = downloadChapters(story, missing);
+    if (!r.added) return toast(t('dlAlready'));
+    if (dlQuota().left <= 0) toast(t('dlAddedLimit', { n: r.added }), 4000);
+    else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
   };
   const onEditAll = async () => {
     if (!canEditStory(story)) return void askPro(t('fileEditPro'), t('seePro')); // truyện nhập từ file: gói Pro
@@ -137,6 +145,16 @@ export function StoryPage({ id }: { id: string }) {
               {story.kind === 'web' && (
                 <button class="action" onClick={onCheckNew} disabled={!!busy}>
                   {busy === 'new' ? <div class="spinner" /> : <Icon name="refresh" size={20} />} {t('checkNew')}
+                </button>
+              )}
+              {story.kind === 'web' && (
+                <button class="action" onClick={onDownload}>
+                  <Icon name="download" size={20} /> {t('dlStory')}
+                  {dlJobs.value[story.id] && dlJobs.value[story.id].state !== 'done' && (
+                    <span class="badge" style={{ marginLeft: 'auto' }}>
+                      {dlJobs.value[story.id].done}/{dlJobs.value[story.id].total}
+                    </span>
+                  )}
                 </button>
               )}
               {story.lang === 'zh' && (
@@ -209,20 +227,23 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   void dlDone.value; // cập nhật khi có chương tải xong
   return (
     <div class="chl">
-      {web && job?.running && (
-        <div class="dl-card">
-          <div class="dl-ic">
-            <Icon name="download" size={20} />
-          </div>
-          <div class="grow" style={{ minWidth: '0px' }}>
-            <b>{t('dlRunning', { a: job.done, b: job.total })}</b>
-            <div class="progress" style={{ marginTop: '6px' }}>
-              <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
+      {web && job && job.state !== 'done' && (
+        <div class="dl-card col">
+          <div class="row" style={{ gap: '12px', width: '100%' }}>
+            <div class="dl-ic">
+              <Icon name="download" size={20} />
             </div>
+            <div class="grow" style={{ minWidth: '0px' }}>
+              <b>{dlStateText(job)}</b>
+              <div class="progress" style={{ marginTop: '6px' }}>
+                <i style={{ width: `${Math.round((job.done / Math.max(1, job.total)) * 100)}%` }} />
+              </div>
+            </div>
+            <button class="btn btn-sm btn-ghost" onClick={() => cancelDownload(story.id)}>
+              {t('dlCancel')}
+            </button>
           </div>
-          <button class="btn btn-sm btn-ghost" onClick={() => cancelDownload(story.id)}>
-            {t('dlCancel')}
-          </button>
+          {job.state === 'limit' && <DlQuotaCard />}
         </div>
       )}
       <div class="search chl-search">

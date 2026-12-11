@@ -38,6 +38,9 @@ export interface Settings {
   checkinStreak: number; // số ngày điểm danh liên tiếp trong chu kỳ 30 ngày
   exportMonth: string; // tháng (yyyy-mm) của bộ đếm lượt xuất EPUB / danh sách tên
   exportCount: number; // số lượt xuất đã dùng trong tháng đó
+  dlDay: string; // ngày (yyyy-mm-dd) của bộ đếm lượt tải chương
+  dlCount: number; // số chương đã tải trong ngày đó
+  dlBonus: number; // lượt tải đã mua bằng kim cương còn lại
 }
 
 export const DEFAULTS: Settings = {
@@ -71,6 +74,9 @@ export const DEFAULTS: Settings = {
   checkinStreak: 0,
   exportMonth: '',
   exportCount: 0,
+  dlDay: '',
+  dlCount: 0,
+  dlBonus: 0,
 };
 
 const KEY = 'gb.settings.v1';

@@ -1,5 +1,6 @@
 import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
+import { DownloadsSheet, dlActiveCount } from "./Downloads";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { t } from "../i18n";
@@ -38,6 +39,7 @@ export function HomeHeader() {
     );
   }, [open]);
   const [fb, setFb] = useState(false);
+  const [dl, setDl] = useState(false);
   const pick = (name: "stones" | "premium") => (setOpen(false), go({ name }));
   return (
     <>
@@ -79,6 +81,13 @@ export function HomeHeader() {
                 {s.tier !== "free" && (
                   <b class="hd-val">{s.tier === "pro" ? "Pro" : "Plus"}</b>
                 )}
+              </button>
+              <button role="menuitem" onClick={() => (setOpen(false), setDl(true))}>
+                <span class="hd-ic">
+                  <Icon name="download" size={18} />
+                </span>
+                <span class="grow">{t("dlNav")}</span>
+                {dlActiveCount() > 0 && <b class="hd-val">{dlActiveCount()}</b>}
               </button>
               <i class="hd-sep" />
               <button
@@ -131,6 +140,7 @@ export function HomeHeader() {
         </div>
       </header>
       {fb && <FeedbackSheet onClose={() => setFb(false)} />}
+      {dl && <DownloadsSheet onClose={() => setDl(false)} />}
     </>
   );
 }

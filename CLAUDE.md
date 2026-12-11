@@ -59,8 +59,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe và Xoá rác.
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; mỗi chương có bản trên
   Drive thì lấy về, chưa có thì biên tập rồi tải lên. Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
-- Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện: báo chỉ chạy trên chương đã tải, bắt đầu tải
-  toàn bộ truyện (1 chương/giây; trang có Cloudflare 3–5 giây ngẫu nhiên) rồi phân tích các chương đã có.
+- Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
+  (báo số chương đã tải, KHÔNG tự tải thêm).
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ). Truyện nhập từ file khi chưa có gói Pro: hộp thoại giải thích quyền lợi Pro (`askPro`) rồi mới mở Premium.
 - Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
@@ -77,9 +77,16 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
   gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
-- Tải chương (`src/core/download.ts`): miễn phí với mọi gói, 1 chương/giây (trang có Cloudflare: ngẫu nhiên 3–5 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có thẻ "Tải tất cả" hay nút tải
-  từng chương trong mục lục; chương đọc (hoặc biên tập) được lưu luôn trên máy (`ensureSource` mặc định `save=true`), tải cả truyện qua nút Phân tích tên.
+- Tải chương (`src/core/download.ts`, `src/ui/Downloads.tsx`): chỉ tải khi người dùng bấm "Tải xuống" ở trang truyện (truyện online).
+  Lượt tải mỗi ngày (`DL_LIMIT`): miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương (`buyDownloads`,
+  `dlBonus` giữ tới khi dùng hết); hết lượt thì các truyện tạm dừng (`limit`), mua thêm / sang ngày mới thì tải tiếp. Hàng tải theo truyện:
+  Free/Plus 1 truyện một lúc, Pro 3 (`dlParallel`), truyện khác chờ theo thứ tự; danh sách lưu kv `dl:queue`, mở lại app thì tải tiếp.
+  Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi truyện 1 chương/giây
+  (trang có Cloudflare: ngẫu nhiên 3–5 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
+  trong mục lục; chương đọc (hoặc biên tập) vẫn được lưu luôn trên máy (`ensureSource` mặc định `save=true`, không tính lượt tải).
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
+- Nhập truyện từ máy (EPUB/TXT): luôn chuẩn hoá đoạn (`cleanLines` trong `text.ts`): mỗi đoạn một dòng, bỏ ký tự vô hình / dòng trống,
+  nên các đoạn luôn cách nhau đúng một dòng.
 - Đọc online: nguồn là TRANG WEB người dùng thêm bằng link (ban đầu rỗng, lưu IndexedDB `online:sources`, `src/core/web/sources.ts`).
   App tự lấy dữ liệu từ trang (cách làm giống plugin vBook, nhưng viết trong app): mỗi trang một SiteAdapter trong `src/core/web/`
   (hiện có `sto9Site.ts`, `shuba69Site.ts`, `twkanSite.ts`; phần chung của mẫu trang trong `jieqi.ts`; thêm trang mới = viết adapter + thêm vào `ADAPTERS` ở `sites.ts`);

@@ -346,12 +346,25 @@ async function main() {
       adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
       await sleep(3000);
       if (!(await connect())) fail('mất kết nối WebView sau khi trở lại');
-      const j = await waitFor(`const j=${T}.dlJobs()['${webId}'];return j&&!j.running?j:null`, 120000, 2000);
+      const j = await waitFor(`const j=${T}.dlJobs()['${webId}'];return j&&j.state!=='running'&&j.state!=='queued'?j:null`, 120000, 2000);
       if (!j) return warn(`tải ${n} chương chưa xong sau 2 phút: ${JSON.stringify(await ev(`return ${T}.dlJobs()['${webId}']||null`))}`);
       if (!j.done) return warn(`không tải được chương nào (${j.failed} lỗi: trang đòi xác minh hoặc chặn máy ảo)`);
       return `${j.done}/${j.total} chương tải xong` + (j.failed ? `, ${j.failed} lỗi` : '');
     }, { soft: true });
   }
+
+  await step('Menu Tải xuống: lượt tải trong ngày + danh sách truyện', async () => {
+    await ev(`${T}.goTab({name:'library'});return 1`);
+    await sleep(1200);
+    const opened = await ev(`const b=document.querySelector('.hd-menu-btn,[aria-haspopup]');if(!b)return false;b.click();return true`);
+    if (!opened) return warn('không thấy nút menu ở thanh trên');
+    await sleep(600);
+    if (!(await clickText('/^Tải xuống/'))) return warn('menu không có mục Tải xuống');
+    const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/Lượt tải hôm nay|Gói Pro/.test(s.innerText)?s.innerText.slice(0,160):null`, 8000, 500);
+    if (!txt) return warn('màn Tải xuống không hiện lượt tải');
+    await ev(`document.querySelector('.sheet-x')?.click();return 1`);
+    return txt.replace(/\n/g, ' | ');
+  }, { soft: true });
 
   await step('Quảng cáo tặng thưởng (test)', async () => {
     await ev(`${T}.goTab({name:'stones'});return 1`);

@@ -45,7 +45,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện tải cả truyện (1 chương/giây) rồi phân tích các chương đã có.',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (1 chương/giây): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
   },
   {
     icon: 'speaker',
@@ -131,10 +131,12 @@ export const GUIDE_EN: GuideSection[] = [
   },
   {
     icon: 'userSearch',
-    title: 'Names and downloading a whole story',
+    title: 'Names and downloads',
     steps: [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
-      'On a story page, "Analyze names (NER)" downloads the whole story (about one chapter per second, slower on protected sites) and analyses the downloaded chapters. Downloaded chapters can be read offline and exported as EPUB.',
+      'On a story page, "Analyze names (NER)" analyses the chapters already downloaded to your device.',
+      '"Download" on a story page saves the whole story (about one chapter per second, slower on protected sites). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
+      'Menu → Downloads lists the stories downloading and waiting. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],
   },
   {

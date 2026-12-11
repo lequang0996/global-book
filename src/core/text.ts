@@ -104,10 +104,18 @@ export interface RawChapter {
 const MAX_HEADING_LEN = 120;
 const FALLBACK_PART_LINES = 1500;
 
+/** Ký tự vô hình (khoảng trắng không độ rộng, BOM, gạch nối mềm…) và các loại khoảng trắng đặc biệt. */
+const INVISIBLE = /[\u200b-\u200d\u2060-\u2064\ufeff\u00ad\u180e]/g;
+const ODD_SPACE = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
+
+/**
+ * Mỗi đoạn một dòng, các đoạn cách nhau đúng một dòng khi hiển thị: bỏ ký tự vô hình, đổi khoảng trắng đặc biệt
+ * thành dấu cách, cắt hai đầu, bỏ dòng trống (nhiều dòng trống liền nhau giữa hai đoạn chỉ còn một khoảng cách).
+ */
 export function cleanLines(lines: string[]): string[] {
   const out: string[] = [];
   for (let l of lines) {
-    l = l.replace(/　/g, ' ').trim();
+    l = l.replace(INVISIBLE, '').replace(ODD_SPACE, ' ').trim();
     if (l) out.push(l);
   }
   return out;
