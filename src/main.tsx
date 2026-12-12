@@ -37,10 +37,12 @@ let servicesStarted = false;
 async function startServices() {
   if (servicesStarted) return;
   servicesStarted = true;
-  await initAds();
+  // từ điển + model tải ngay, không chờ quảng cáo: khởi động quảng cáo (UMP, AdMob, banner) có thể treo khi mạng chặn
+  // quảng cáo, trước đây làm màn "Đang chuẩn bị dữ liệu" đứng mãi ở "Chưa có" mà không báo lỗi
+  void syncResources();
   void initBilling();
   void checkFlexibleUpdate();
-  void syncResources();
+  await initAds();
 }
 
 async function boot() {
