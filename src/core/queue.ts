@@ -9,6 +9,7 @@ import { ChallengeError, bgPaused } from './web/webpage';
 import { editChapter, translateChapter } from './editor';
 import { settings, translating, trKind, needsGemini } from './settings';
 import { mtReady } from './resources';
+import { mtParallel } from './mt/hachimi';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
@@ -77,8 +78,8 @@ export const queue = signal<Job[]>([]);
 /** Các chương đang biên tập (tối đa MAX_PARALLEL cùng lúc). */
 export const active = signal<JobState[]>([]);
 export const current = computed<JobState | null>(() => active.value[0] ?? null);
-/** số chương chạy cùng lúc: Gemini 2 lệnh; HachimiMT chạy trên máy nên mỗi lần một chương */
-const maxParallel = () => (translating() ? 2 : 1);
+/** số chương chạy cùng lúc: Gemini 2 lệnh; HachimiMT theo cấu hình máy (`mtParallel`: 1–3 luồng) */
+export const maxParallel = () => (translating() ? 2 : mtParallel());
 export const logLines = signal<string[]>([]);
 export const lastError = signal<string>('');
 /** Chương gặp lỗi ("storyId|idx"); rỗng = lỗi chung (hết quota, chưa có key…) hiện ở mọi chương. */
@@ -162,8 +163,13 @@ function pump() {
 async function work() {
   const my = cancel;
   while (queue.value.length && !my.cancelled) {
-    const [job, ...rest] = queue.value;
-    queue.value = rest;
+    // ưu tiên truyện chưa có chương nào đang chạy (nhiều luồng thì mỗi luồng một truyện, giống Tải xuống);
+    // chương người dùng đang đọc được xếp lên đầu hàng nên vẫn làm trước
+    const busy = new Set(active.value.map((a) => a.storyId));
+    const free = queue.value.findIndex((j) => !busy.has(j.storyId));
+    const pickAt = !queue.value[0].user || free < 0 ? 0 : free; // chương đang đọc / tự biên tập nền (không phải user) luôn làm trước
+    const job = queue.value[pickAt];
+    queue.value = queue.value.filter((_, i) => i !== pickAt);
     if (!job.force && (await done(job))) continue;
     const story = await getStory(job.storyId);
     const ch = await getChapter(job.storyId, job.idx);

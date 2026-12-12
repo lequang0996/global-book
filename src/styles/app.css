@@ -4433,3 +4433,8 @@ input[type='range'] {
 .mt-spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mt-spec ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.5}
 @media (max-width:420px){.mt-spec-grid{grid-template-columns:1fr}}
+
+/* mục Biên tập: thẻ HachimiMT nền xanh chữ trắng */
+.ed-engine{background:#1E4FA3;color:#fff;border-color:transparent}
+.ed-engine .tiny{color:rgba(255,255,255,.88)}
+.ed-engine .ed-par{font-weight:600;color:#fff}

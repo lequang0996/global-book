@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { stories } from '../core/library';
 import { translating } from '../core/settings';
 import { mtReady } from '../core/resources';
-import { editStats, editPending, editEta, cancelEdit, clearEditFinished, active, lastError } from '../core/queue';
+import { editStats, editPending, editEta, cancelEdit, clearEditFinished, active, lastError, maxParallel } from '../core/queue';
 import { storyTitle } from './Library';
 import { fmtDuration } from './Downloads';
 
@@ -17,12 +17,13 @@ export function EditsSheet({ onClose }: { onClose: () => void }) {
   const finished = rows.some((r) => !editPending(r.storyId));
   return (
     <Sheet onClose={onClose} title={t('edNav')}>
-      <div class="dlq col">
+      <div class="dlq col ed-engine">
         <div class="row" style={{ gap: '8px' }}>
           <Icon name="sparkles" size={18} />
           <b class="grow">{translating() ? t('edEngineGemini') : t('edEngineMt')}</b>
         </div>
-        <div class="tiny faint">{translating() ? t('edNoteGemini') : mtReady.value ? t('edNoteMt') : t('mtMissing')}</div>
+        <div class="tiny">{translating() ? t('edNoteGemini') : mtReady.value ? t('edNoteMt') : t('mtMissing')}</div>
+        {!translating() && <div class="tiny ed-par">{t('edParallel', { n: maxParallel() })}</div>}
       </div>
       {lastError.value && <div class="small" style={{ color: 'var(--danger)', margin: '10px 2px 0' }}>{lastError.value}</div>}
       {rows.length === 0 ? (

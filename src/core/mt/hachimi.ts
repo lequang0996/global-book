@@ -5,6 +5,7 @@
  */
 import MtWorker from '../../workers/mt.worker?worker';
 import { toSimplified } from '../qt/engine';
+import { isNative } from '../platform';
 import type { StoryName } from '../db';
 
 const POOL: [string, string][] = [
@@ -22,48 +23,74 @@ const POOL: [string, string][] = [
 /** câu dài hơn thì chia theo dấu kết câu (model học trên câu ngắn) */
 const MAX_SEG = 120;
 
-let worker: Worker | null = null;
-let seq = 0;
-const pending = new Map<number, { resolve: (v: string[]) => void; reject: (e: Error) => void; progress?: (p: number) => void }>();
+/**
+ * Số luồng HachimiMT chạy cùng lúc (mỗi luồng một worker, chiếm một nhân CPU và ~300 MB RAM).
+ * Điện thoại (app Android) luôn 1 truyện một lúc (đỡ nóng máy, hao pin, bị Android đóng app).
+ * Bản web trên máy tính theo cấu hình: RAM ≥ 8 GB và ≥ 8 nhân -> 3; RAM ≥ 6 GB và ≥ 6 nhân -> 2; còn lại 1 (Chrome báo RAM tối đa 8).
+ */
+export function mtParallel(): number {
+  if (isNative) return 1;
+  const mem = (navigator as any).deviceMemory as number | undefined;
+  const cores = navigator.hardwareConcurrency || 4;
+  if (!mem) return cores >= 8 ? 2 : 1;
+  if (mem >= 8 && cores >= 8) return 3;
+  if (mem >= 6 && cores >= 6) return 2;
+  return 1;
+}
 
-function getWorker(): Worker {
-  if (worker) return worker;
-  worker = new MtWorker();
-  worker.onmessage = (e: MessageEvent) => {
+interface Slot {
+  w: Worker;
+  busy: number;
+}
+const slots: Slot[] = [];
+let seq = 0;
+const pending = new Map<number, { slot: Slot; resolve: (v: string[]) => void; reject: (e: Error) => void; progress?: (p: number) => void }>();
+
+function newSlot(): Slot {
+  const slot: Slot = { w: new MtWorker(), busy: 0 };
+  slot.w.onmessage = (e: MessageEvent) => {
     const d = e.data;
     const p = pending.get(d.id);
     if (!p) return;
     if (d.type === 'progress') p.progress?.(d.p);
     else {
       pending.delete(d.id);
+      slot.busy--;
       if (d.type === 'done') p.resolve(d.out);
       else p.reject(new Error(d.message));
     }
   };
-  worker.onerror = (e) => {
-    for (const p of pending.values()) p.reject(new Error(e.message || 'MT_WORKER'));
-    pending.clear();
-    worker?.terminate();
-    worker = null;
+  slot.w.onerror = (e) => {
+    for (const [id, p] of pending) if (p.slot === slot) (p.reject(new Error(e.message || 'MT_WORKER')), pending.delete(id));
+    slot.w.terminate();
+    slots.splice(slots.indexOf(slot), 1);
   };
-  return worker;
+  slots.push(slot);
+  return slot;
 }
 
-function call(segs: string[], progress?: (p: number) => void): Promise<string[]> {
+/** Worker rảnh nhất; đang bận hết mà chưa đủ số luồng của máy thì mở thêm. */
+function pick(): Slot {
+  const free = [...slots].sort((x, y) => x.busy - y.busy)[0];
+  if (free && (free.busy === 0 || slots.length >= mtParallel())) return free;
+  return newSlot();
+}
+
+function send(type: 'translate' | 'warm', segs: string[], progress?: (p: number) => void): Promise<string[]> {
   const id = ++seq;
+  const slot = pick();
+  slot.busy++;
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, progress });
-    getWorker().postMessage({ type: 'translate', id, segs });
+    pending.set(id, { slot, resolve, reject, progress });
+    slot.w.postMessage({ type, id, segs });
   });
 }
+
+const call = (segs: string[], progress?: (p: number) => void) => send('translate', segs, progress);
 
 /** Nạp model sẵn (lần đầu mất vài giây). */
 export function warmMt(): Promise<unknown> {
-  const id = ++seq;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    getWorker().postMessage({ type: 'warm', id });
-  });
+  return send('warm', []);
 }
 
 function splitLong(line: string): string[] {
