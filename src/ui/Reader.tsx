@@ -64,7 +64,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [err, setErr] = useState('');
   const [needVerify, setNeedVerify] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk' | 'lang'>('');
+  const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk' | 'fixes' | 'lang'>('');
   const [fix, setFix] = useState<{ from: string; to: string } | null>(null);
   const [find, setFind] = useState<string | null>(null);
   const [findAt, setFindAt] = useState(0);
@@ -639,6 +639,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                   <Icon name="userSearch" />
                 </button>
               )}
+              {canEdit(story) && (
+                <button class="icon-btn plain" onClick={() => setSheet('fixes')} aria-label={t('rdFixes')} title={t('rdFixes')}>
+                  <Icon name="pen" />
+                </button>
+              )}
               <button class="icon-btn plain" onClick={() => setSheet('junk')} aria-label={t('rdJunk')} title={t('rdJunk')}>
                 <Icon name="eraser" />
               </button>
@@ -849,7 +854,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       )}
       {fix && (
         <Sheet onClose={() => setFix(null)} title={t('fixTitle')}>
-          <p class="small muted" style={{ marginTop: '0' }}>
+          <div class="fix-sheet">
+          <p class="small muted" style={{ margin: '0' }}>
             {t('fixHint')}
           </p>
           <div class="field">
@@ -871,6 +877,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           >
             <Icon name="check" size={18} /> {t('fixSave')}
           </button>
+          </div>
         </Sheet>
       )}
       {sheet === 'junk' && (
@@ -899,7 +906,13 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               </div>
             ))}
           </div>
-          <div class="set-label" style={{ marginTop: '16px' }}>{t('fixListTitle')}</div>
+        </Sheet>
+      )}
+      {sheet === 'fixes' && (
+        <Sheet onClose={() => setSheet('')} title={t('fixListTitle')}>
+          <p class="small muted" style={{ marginTop: '0' }}>
+            {t('fixListHint')}
+          </p>
           {!localFix.value.length && <div class="empty small">{t('fixListEmpty')}</div>}
           <div class="junk-list">
             {localFix.value.map((f, i) => (

@@ -41,7 +41,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
   bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (chỉ `regex_rules.json`), feedback.
   Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Văn bản chỉ sửa tay bằng "Sửa" (bôi đen ở tab Biên tập; `localFix`,
-  blob `local:fix` trong `config.ts`: thay cụm chữ cho MỌI chương khi hiển thị / nghe, chỉ lưu trên máy, xem / xoá trong bảng xoá rác của trình đọc),
+  blob `local:fix` trong `config.ts`: thay cụm chữ cho MỌI chương khi hiển thị / nghe, chỉ lưu trên máy, xem / xoá ở nút "Chữ đã sửa" (bút chì) trên thanh trên của trình đọc),
   ngoài ra có "Biên tập lại chương này" (ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
   bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
 - Biên tập truyện Trung (đọc tiếng Việt và cả bước tiếng Việt trước khi dịch): HachimiMT trên máy (`src/core/mt/hachimi.ts`,
@@ -71,7 +71,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   vẫn lưu nguyên trên máy, xoá rác từ tab này đổi đoạn bôi đen về đúng chữ gốc như tab Convert.
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
-  Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
+  Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), chữ đã sửa (chỉ truyện Trung), quản lý xoá rác riêng.
   Thanh bôi đen ở tab Biên tập có Sửa, Nghe, Báo cáo và Xoá rác; tab Dịch có Nghe, Báo cáo và Xoá rác.
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): chỉ chương đang đọc + 2 chương tiếp theo
   (`AUTO_AHEAD`), và 2 chương sau chỉ khi đã tải (không tự tải thêm để biên tập); chương chưa có bản biên tập trên máy thì biên tập

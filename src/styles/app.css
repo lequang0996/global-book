@@ -4437,3 +4437,7 @@ input[type='range'] {
 /* mục Biên tập: thẻ HachimiMT nền xanh chữ trắng */
 .ed-engine{background:#1E4FA3;color:#fff;border-color:transparent}
 .ed-engine .tiny{color:rgba(255,255,255,.88)}
+.fix-sheet{display:flex;flex-direction:column;gap:16px}
+.fix-sheet .field{display:flex;flex-direction:column;gap:8px;margin:0}
+.fix-sheet .field label{font-weight:700;font-size:13px}
+.fix-sheet .btn{margin-top:4px}
