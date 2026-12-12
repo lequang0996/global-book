@@ -126,7 +126,6 @@ export const en: Record<keyof typeof vi, string> = {
   fixListEmpty: 'No fixes yet. Select text in the Edited tab and tap "Fix".',
   fixRemoved: 'Fix removed',
   edNav: 'Editing',
-  edParallel: 'Editing {n} stories at a time (phones always 1; the web version on a computer depends on RAM and CPU cores)',
   edEngineMt: 'On-device editing with HachimiMT',
   edEngineGemini: 'Translating with Gemini (your API key)',
   edNoteMt: 'Runs on your phone: no internet, no API key, no overload errors. Slower phones take longer and get warmer.',

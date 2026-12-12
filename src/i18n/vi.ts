@@ -129,7 +129,6 @@ export const vi = {
   fixListEmpty: 'Chưa sửa chữ nào. Bôi đen ở tab Biên tập rồi bấm "Sửa".',
   fixRemoved: 'Đã bỏ mục sửa',
   edNav: 'Biên tập',
-  edParallel: 'Biên tập {n} truyện cùng lúc (điện thoại luôn 1 truyện; bản web trên máy tính theo RAM và số nhân CPU)',
   edEngineMt: 'Biên tập trên máy bằng HachimiMT',
   edEngineGemini: 'Dịch bằng Gemini (API key của bạn)',
   edNoteMt: 'Chạy ngay trên điện thoại, không cần mạng hay API key, không bị quá tải. Máy yếu sẽ chậm hơn và nóng hơn.',
