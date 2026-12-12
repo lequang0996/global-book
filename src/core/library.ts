@@ -7,6 +7,7 @@ import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines } from './text';
 import { parseEpub } from './epub';
 import { siteFor, webBookKey } from './web/sites';
+import { settings } from './settings';
 import { markBackground } from './web/webpage';
 import { JunkCleaner } from './postprocess';
 import { t } from '../i18n';
@@ -283,6 +284,9 @@ export function sourceHeading(story: Story, ch: Chapter): string {
 }
 
 /** Convert một chương: dòng đầu là tiêu đề "Chương X: ..." đã chuẩn hoá. */
+/** Sắp lại trật tự câu cho truyện: nút trên thanh trình đọc (theo truyện), chưa bấm thì theo Cài đặt. */
+export const reorderOn = (story: Story) => story.reorder ?? settings.value.qtReorder !== false;
+
 export async function convertChapter(story: Story, ch: Chapter): Promise<LineResult[]> {
   const body = junk().apply(await ensureSource(story, ch));
   if (story.lang !== 'zh') {
@@ -290,7 +294,7 @@ export async function convertChapter(story: Story, ch: Chapter): Promise<LineRes
     return [head, ...body].map((t) => ({ src: t, text: t, tokens: [] }));
   }
   const names = await dictStore.storyNames(story.id);
-  const res = await engine.translateLines([sourceHeading(story, ch), ...body], names);
+  const res = await engine.translateLines([sourceHeading(story, ch), ...body], names, { reorder: reorderOn(story) });
   if (res.length) {
     const h = parseHeading(res[0].text);
     const viTitle = h ? h.title : res[0].text;

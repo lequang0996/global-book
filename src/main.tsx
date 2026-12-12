@@ -82,6 +82,8 @@ async function boot() {
   } else {
     // bản web: giữ màn hình sáng bằng Screen Wake Lock nếu trình duyệt hỗ trợ
     void KeepAwake.keepAwake().catch(() => {});
+    // bản web: xin lưu trữ bền (truyện, từ điển, cài đặt, API key) để trình duyệt không tự xoá khi thiếu dung lượng
+    void navigator.storage?.persist?.().catch(() => false);
   }
   if (settings.value.uiLang) void startServices();
 }

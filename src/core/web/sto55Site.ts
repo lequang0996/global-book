@@ -56,7 +56,6 @@ const list = (doc: Document) =>
 export const sto55Site = makeSite({
   id: 'sto55',
   host: HOST_RE,
-  dlDelay: [2000, 4000],
   idOf,
   bookUrl,
   tabs: RANKS,

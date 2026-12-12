@@ -11,6 +11,7 @@ import { Converter } from 'opencc-js/t2cn';
 import { cnToArabic, NUM_CLASS } from '../text';
 import { dictStore, firstMeaning, splitEntry, LEX_CHARS } from './dict';
 import type { StoryName } from '../db';
+import { reorderLine } from './reorder';
 
 const LEX_RUN = new RegExp(`[${LEX_CHARS}·・]+`, 'g');
 const LEX_ONE = new RegExp(`[${LEX_CHARS}·・]`);
@@ -390,7 +391,7 @@ export class QTEngine {
   }
 
   /** Dịch thô danh sách dòng. */
-  async translateLines(lines: string[], storyNames?: Map<string, StoryName>): Promise<LineResult[]> {
+  async translateLines(lines: string[], storyNames?: Map<string, StoryName>, opts: { reorder?: boolean } = {}): Promise<LineResult[]> {
     const srcs = lines.map((l) => (this.simp ? toSimplified(l) : l));
     const lex = await this.buildLex(srcs, storyNames);
     let active: Rule[] | null = null;
@@ -401,7 +402,8 @@ export class QTEngine {
         res.push({ src, text: '', tokens: [] });
         continue;
       }
-      const toks = this.tokenize(src, lex, active);
+      let toks = this.tokenize(src, lex, active);
+      if (opts.reorder) toks = reorderLine(src, toks); // sắp lại trật tự câu (reorder.ts), chỉ cho nội dung chương
       const [text, tokens] = assemble(toks, true, true);
       res.push({ src, text, tokens });
     }

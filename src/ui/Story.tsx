@@ -9,7 +9,7 @@ import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
-import { buildEpub, bytesToBase64 } from '../core/epubWrite';
+import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings } from '../core/settings';
@@ -424,7 +424,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
           author: story.author,
           lang: 'vi',
           intro: (story.lang === 'zh' && story.viIntro) || story.intro || '',
-          cover: story.cover.startsWith('data:') ? story.cover : '',
+          cover: story.cover.startsWith('data:') ? await compactCover(story.cover) : '',
         },
         chapters,
       );

@@ -266,6 +266,25 @@ async function main() {
       if (after) fail('thoát trình đọc vẫn còn FLAG_SECURE');
     });
 
+    await step('Sắp lại trật tự câu: nút trên thanh trình đọc (tắt rồi bật lại, chương vẫn hiện đủ)', async () => {
+      await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
+      await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
+      await ev(`document.querySelector('.reader-body')?.click();return 1`);
+      await sleep(800);
+      const sel = `document.querySelector('.rd-top button[aria-pressed]')`;
+      const before = await ev(`return ${sel}?.getAttribute('aria-pressed')||''`);
+      if (!before) return fail('không thấy nút sắp lại trật tự câu trên thanh trình đọc');
+      for (let k = 0; k < 2; k++) {
+        await ev(`${sel}?.click();return 1`);
+        await sleep(2500);
+        const n = await ev(`return document.querySelectorAll('.reader-body p[data-line]').length`);
+        if (n <= 5) fail(`chương còn ${n} đoạn sau khi bấm nút sắp câu`);
+      }
+      const after = await ev(`return ${sel}?.getAttribute('aria-pressed')||''`);
+      if (after !== before) fail(`nút sắp câu không về trạng thái cũ (${before} -> ${after})`);
+      await ev(`${T}.back();return 1`);
+    });
+
     await step('Kiểm tra môi trường (root / hook / chữ ký app)', async () => {
       const r = await ev(`return JSON.stringify(${T}.integrity())`);
       return `kết quả: ${r} (bản APK thử không chặn kim cương thưởng)`;

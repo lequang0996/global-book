@@ -10,7 +10,7 @@ import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
 import { getStory, listChapters, getText, putNames, type Chapter, type Story } from '../core/db';
 import { ChallengeError } from '../core/web/webpage';
-import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable } from '../core/library';
+import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, reorderOn } from '../core/library';
 import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt } from '../core/queue';
 import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
@@ -376,6 +376,20 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
   };
 
+  /** Bật/tắt sắp lại trật tự câu cho cả truyện (bản convert), convert lại chương đang mở, giữ vị trí đọc. */
+  const toggleReorder = async () => {
+    if (!story) return;
+    const on = !reorderOn(story);
+    const s = await touchStory(story, { reorder: on });
+    setStory(s);
+    toast(t(on ? 'rdReorderOn' : 'rdReorderOff'));
+    if (!ch || !dictReady.value) return;
+    const keep = bodyRef.current?.scrollTop ?? 0;
+    const convert = await convertChapter(s, ch);
+    setContent((c) => ({ ...c, convert }));
+    requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
+  };
+
   const requestJob = (kind: 'edit' | `tr:${string}`, force = false) => {
     if (gateWhy(kind === 'edit' ? 'edit' : 'tr')) return gateGo(kind === 'edit' ? 'edit' : 'tr');
     lastError.value = '';
@@ -599,6 +613,17 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                 <Icon name="close" />
               </button>
               <div class="grow" />
+              {story.lang === 'zh' && (
+                <button
+                  class={`icon-btn plain${reorderOn(story) ? ' on' : ''}`}
+                  aria-pressed={reorderOn(story)}
+                  onClick={() => void toggleReorder()}
+                  aria-label={t('rdReorder')}
+                  title={t('rdReorder')}
+                >
+                  <Icon name="reorder" />
+                </button>
+              )}
               <button class="icon-btn plain" onClick={() => (setChrome(false), setFindAt(0), setFind(find ?? ''))} aria-label={t('rdFind')} title={t('rdFind')}>
                 <Icon name="search" />
               </button>

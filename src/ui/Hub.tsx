@@ -1,4 +1,5 @@
 /** Màn chọn chế độ đọc: hiện đầu tiên mỗi lần mở app và khi bấm icon nhà. Tiểu thuyết = app hiện tại; hai chế độ kia đang phát triển. */
+import { TierBadge } from './TierBadge';
 import { t } from '../i18n';
 import { Icon, Logo, type IconName } from './icons';
 import { goTab, toast } from './kit';
@@ -19,6 +20,7 @@ export function HubPage() {
           <Logo size={56} />
           <small>{greeting()}</small>
           <h1>{t('hubTitle')}</h1>
+          <TierBadge />
         </header>
         <div class="hub-list">
           {MODES.map((m) => (

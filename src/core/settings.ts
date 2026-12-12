@@ -9,6 +9,7 @@ export type Tier = 'free' | 'plus' | 'pro';
 
 export interface Settings {
   uiLang: UiLang | null; // null = chưa chọn -> hiện popup chọn ngôn ngữ
+  qtReorder?: boolean; // convert: sắp lại trật tự câu (qt/reorder.ts, thử nghiệm); mặc định bật
   theme: Theme;
   readLang: string; // ngôn ngữ đọc (mã trong READ_LANGS); 'auto' = theo ngôn ngữ giao diện
   fontSize: number;

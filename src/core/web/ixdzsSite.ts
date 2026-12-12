@@ -71,7 +71,6 @@ function makeIxdzs(o: { id: string; base: string; host: RegExp; simplified: bool
   return makeSite({
     id: o.id,
     host: o.host,
-    dlDelay: [2000, 4000], // đọc qua WebView: chậm hơn trang thường để không bị chặn khi tải nhiều chương
     idOf,
     bookUrl,
     tabs: RANKS,

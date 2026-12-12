@@ -156,6 +156,13 @@ export function SettingsPage() {
             <span class="grow">{t('paper')}</span>
             <Switch on={s.paper} onChange={(v) => patchSettings({ paper: v })} />
           </div>
+          <div class="row">
+            <span class="grow">
+              {t('qtReorder')}
+              <small class="faint" style={{ display: 'block' }}>{t('qtReorderSub')}</small>
+            </span>
+            <Switch on={s.qtReorder !== false} onChange={(v) => patchSettings({ qtReorder: v })} />
+          </div>
         </div>
 
         <div class="set-label">{t('secEditing')}</div>

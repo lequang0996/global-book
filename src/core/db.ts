@@ -22,6 +22,7 @@ export interface Story {
   chapterCount: number;
   editedCount: number;
   dlUnlocked?: boolean; // gói miễn phí đã trả kim cương để tải truyện này
+  reorder?: boolean; // convert: sắp lại trật tự câu cho truyện này (nút trên thanh trình đọc); chưa đặt = theo Cài đặt
 }
 
 export interface Chapter {

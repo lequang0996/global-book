@@ -19,6 +19,12 @@ const P: Record<string, JSX.Element> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  reorder: (
+    <>
+      <path d="M4 8h12M13 4.5 16.5 8 13 11.5" />
+      <path d="M20 16H8m3-3.5L7.5 16l3.5 3.5" />
+    </>
+  ),
   home: (
     <>
       <path d="M3.5 10.5 12 3.5l8.5 7" />

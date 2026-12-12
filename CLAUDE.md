@@ -56,8 +56,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
   Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe, Báo cáo và Xoá rác.
-- Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): luôn cả truyện, bắt đầu từ chương đang đọc; chương chưa có
-  bản biên tập trên máy thì biên tập (chưa có API key thì không làm gì). Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
+- Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): chỉ chương đang đọc + 2 chương tiếp theo
+  (`AUTO_AHEAD`), và 2 chương sau chỉ khi đã tải (không tự tải thêm để biên tập); chương chưa có bản biên tập trên máy thì biên tập
+  (chưa có API key thì không làm gì). Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
   (báo số chương đã tải, KHÔNG tự tải thêm).
 - Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
@@ -86,6 +87,14 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   CI kiểm tra định dạng (bước "Anti-tamper config"); chưa có thì bỏ qua bước kiểm tra tương ứng.
 - Chặn chụp / quay màn hình (FLAG_SECURE, `useSecureScreen`): trình đọc, bảng phân tích tên (`NerSheet`), từ điển tên của truyện (`DictSheet`).
 - Tiền trong app là kim cương (không dùng chữ "linh thạch"). Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/5 phút; rewarded +5 kim cương, tối đa 10/ngày (chỉ tải khi bấm xem); xen kẽ (interstitial, secret `ADMOB_INTERSTITIAL`) mỗi 50 lần chuyển chương trong trình đọc (`onChapterChange`, không tính khi đang nghe TTS); nghe TTS (chạy cả nền) đủ 1 giờ thì khi app đang trên màn hình (hoặc lúc quay lại app) tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp; đang nghe thì quay lại app không hiện quảng cáo mở app (mỗi lần chỉ một quảng cáo toàn màn hình); không ở lần mở đầu tiên, cách quảng cáo toàn màn hình trước ≥ 4 phút; banner hiện sau quảng cáo mở app, các quảng cáo tải lần lượt không chồng nhau; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
+- File EPUB xuất ra (`epubWrite.ts`) phải nhẹ nhất: gộp 20 chương mỗi file xhtml (`PER_FILE`, giảm ~24% so với mỗi chương một file),
+  nén mức 9, ảnh bìa thu về ≤ 600×900 JPEG (`compactCover`); mục lục trỏ `pN.xhtml#cK`, mỗi chương sang trang mới.
+- Sắp lại trật tự câu của bản convert (thử nghiệm, KHÔNG dùng AI, `src/core/qt/reorder.ts`, gọi trong `translateLines(…, { reorder })`
+  chỉ từ `convertChapter`): đổi chỗ token theo mẫu chữ Hán (在X里 → ở trong X, A的B → B của A, 比, 向X走去, …的时候, 像X一样).
+  Bật/tắt chung ở Cài đặt (`qtReorder`, mặc định bật) và theo từng truyện bằng nút trên thanh trình đọc (`story.reorder`, `reorderOn`);
+  áp dụng cả cho EPUB (phần convert). Đã thử dùng từ loại của LAC để chặn đảo sai nhưng chặn nhầm nhiều nên bỏ: không dùng LAC ở đây.
+- Gói Plus/Pro có huy hiệu PLUS/PRO trên thanh trên (thư viện, màn chọn chế độ; `TierBadge.tsx`). Bản web dev (`npm run dev`) chạy gói Pro
+  (`initBilling`); bản web xin `navigator.storage.persist()` để trình duyệt không tự xoá dữ liệu.
 - Xuất EPUB / xuất danh sách tên (tính chung, `unlockExport` trong `src/ui/Unlock.tsx`): Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí);
   gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
@@ -93,8 +102,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Lượt tải mỗi ngày (`DL_LIMIT`): miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương (`buyDownloads`,
   `dlBonus` giữ tới khi dùng hết); hết lượt thì các truyện tạm dừng (`limit`), mua thêm / sang ngày mới thì tải tiếp. Hàng tải theo truyện:
   Free/Plus 1 truyện một lúc, Pro 3 (`dlParallel`), truyện khác chờ theo thứ tự; danh sách lưu kv `dl:queue`, mở lại app thì tải tiếp.
-  Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi truyện 1 chương/giây
-  (trang có Cloudflare: ngẫu nhiên 5–10 giây, `dlDelay` của adapter), chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
+  Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi chương cách nhau ngẫu nhiên 5–10 giây
+  cho mọi nguồn (`DELAY` trong `download.ts`; adapter có thể đặt `dlDelay` riêng, hiện không trang nào đặt); dòng trạng thái có ước lượng
+  thời gian còn lại (`dlEta`: tốc độ đo được sau ≥ 3 chương, chưa đủ thì khoảng chờ trung bình + 2 giây); chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
   trong mục lục; chương đọc (hoặc biên tập) vẫn được lưu luôn trên máy (`ensureSource` mặc định `save=true`, không tính lượt tải).
   Xuất EPUB và phân tích/xuất tên chỉ dùng chương đã tải, không tự tải thêm.
 - Nhập truyện từ máy (EPUB/TXT): luôn chuẩn hoá đoạn (`cleanLines` trong `text.ts`): mỗi đoạn một dòng, bỏ ký tự vô hình / dòng trống,

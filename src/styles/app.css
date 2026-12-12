@@ -4182,6 +4182,18 @@ input[type='range'] {
   background: var(--surface);
   border: 1px solid var(--line);
 }
+.dlq.dlq-pro {
+  /* thẻ gói Pro: nền xanh, chữ trắng (cùng kiểu thẻ "Gói của bạn" trong Cài đặt), cả giao diện sáng lẫn tối */
+  color: #fff;
+  font-weight: 600;
+  border-color: rgba(232, 194, 122, 0.5);
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(232, 194, 122, 0.28), transparent 60%),
+    linear-gradient(150deg, #1c3462, #0c1830);
+}
+.dlq.dlq-pro svg {
+  color: #e8c27a;
+}
 .dlq.col {
   flex-direction: column;
   align-items: stretch;
@@ -4306,3 +4318,90 @@ input[type='range'] {
 .rp-opt.on { border-color: var(--accent, #c79a3b); background: var(--accent-soft, rgba(199,154,59,.12)); }
 .rp-dot { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid currentColor; opacity: .55; }
 .rp-opt.on .rp-dot { opacity: 1; border-color: var(--accent, #c79a3b); box-shadow: inset 0 0 0 3px var(--bg, #fff); background: var(--accent, #c79a3b); }
+
+/* huy hiệu gói Premium trên thanh trên (TierBadge.tsx) */
+.tier-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 26px;
+  padding: 0 11px 0 4px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  overflow: hidden;
+  vertical-align: middle;
+  transition: transform 0.15s;
+}
+.tier-badge:active {
+  transform: scale(0.94);
+}
+.tier-badge .tb-ic {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+}
+.tier-badge.sm {
+  height: 22px;
+  padding: 0 9px 0 3px;
+  font-size: 10px;
+}
+.tier-badge.sm .tb-ic {
+  width: 16px;
+  height: 16px;
+}
+.tier-badge.pro {
+  color: #3d2a06;
+  background: linear-gradient(135deg, #fbe7b0 0%, #e8c27a 38%, #c8963e 70%, #f3d792 100%);
+  border: 1px solid rgba(255, 236, 190, 0.9);
+  box-shadow: 0 4px 14px rgba(200, 150, 62, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.tier-badge.pro .tb-ic {
+  color: #fff6dc;
+  background: linear-gradient(160deg, #6b4a12, #3d2a06);
+}
+.tier-badge.plus {
+  color: #e9eef8;
+  background: linear-gradient(135deg, #2a4a86 0%, #1c3462 55%, #0c1830 100%);
+  border: 1px solid rgba(196, 210, 235, 0.75);
+  box-shadow: 0 4px 14px rgba(12, 24, 48, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.tier-badge.plus .tb-ic {
+  color: #1c3462;
+  background: linear-gradient(160deg, #ffffff, #c4d2eb);
+}
+/* vệt sáng lướt qua (Pro), tắt khi người dùng chọn giảm chuyển động */
+.tier-badge.pro::after {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px -40%;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: skewX(-18deg);
+  animation: tb-shine 4.5s ease-in-out infinite;
+}
+@keyframes tb-shine {
+  0%, 62% { left: -40%; }
+  100% { left: 130%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tier-badge.pro::after { animation: none; display: none; }
+}
+.ph-t .title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ph-t .title-row h1 {
+  min-width: 0;
+}
+.hub-head .tier-badge {
+  margin-top: 6px;
+}

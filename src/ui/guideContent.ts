@@ -33,7 +33,7 @@ export const GUIDE_VI: GuideSection[] = [
     title: 'Convert, biên tập và nguyên văn',
     steps: [
       'Convert: bộ từ điển trên máy dịch thô tức thì, không cần mạng.',
-      'Biên tập: Gemini sửa bản convert thành văn mượt (cần API key Gemini trong Cài đặt). Khi bạn đọc, app tự biên tập cả truyện bắt đầu từ chương đang đọc; chương đã có người biên tập thì lấy về ngay.',
+      'Biên tập: Gemini sửa bản convert thành văn mượt (cần API key Gemini trong Cài đặt). Khi bạn đọc, app tự biên tập chương đang đọc và 2 chương tiếp theo (chương đã tải); chương đã có người biên tập thì lấy về ngay.',
       'Đổi giữa Nguyên văn / Convert / Biên tập bằng nút ở góc trên của trình đọc.',
     ],
   },
@@ -45,7 +45,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (1 chương/giây): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (mỗi chương 5–10 giây, có ước lượng thời gian tải xong): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
   },
   {
     icon: 'speaker',
@@ -123,7 +123,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Open the story and tap a chapter. The reader opens in your language.',
       'The first time a chapter is opened, Gemini first edits it in Vietnamese (skipped if someone already did) and then translates it. This usually takes 1–2 minutes; you can read the Convert version meanwhile.',
-      'While you read, the app keeps editing and translating the next chapters in the background, starting from the chapter you are on, so the following chapters are ready when you get there.',
+      'While you read, the app edits and translates the chapter you are on and the next 2 chapters in the background (only chapters already downloaded), so they are ready when you get there.',
       'Not happy with a chapter? Use "Re-edit this chapter" in the reader.',
       'Some websites protect their pages with a human check. If the reader shows "Verify", tap it and complete the check yourself; background work on that site pauses until you do.',
       'Translations take space on your device. Remove them in Settings → Delete saved translations.',
@@ -135,7 +135,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
       'On a story page, "Analyze names (NER)" analyses the chapters already downloaded to your device.',
-      '"Download" on a story page saves the whole story (about one chapter per second, slower on protected sites). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
+      '"Download" on a story page saves the whole story (one chapter every 5–10 seconds; the Downloads list shows about how long is left). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
       'Menu → Downloads lists the stories downloading and waiting. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],
   },

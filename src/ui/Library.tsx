@@ -1,3 +1,4 @@
+import { TierBadge } from "./TierBadge";
 import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
 import { DownloadsSheet, dlActiveCount } from "./Downloads";
@@ -49,7 +50,10 @@ export function HomeHeader() {
         </button>
         <div class="ph-t">
           <small>{greeting()}</small>
-          <h1>{t("appName")}</h1>
+          <div class="title-row">
+            <h1>{t("appName")}</h1>
+            <TierBadge />
+          </div>
         </div>
         <div class="hd-menu">
           <button

@@ -28,7 +28,11 @@ async function setTier(t: Tier) {
 }
 
 export async function initBilling(): Promise<void> {
-  if (!isNative) return;
+  if (!isNative) {
+    // bản web dev (npm run dev) dùng gói Pro để thử mọi tính năng; bản build web/app không có
+    if (import.meta.env.DEV) await setTier('pro');
+    return;
+  }
   try {
     const { isBillingSupported } = await NativePurchases.isBillingSupported();
     billingAvailable.value = isBillingSupported;

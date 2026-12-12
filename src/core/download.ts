@@ -24,6 +24,9 @@ export interface DlJob {
   state: DlState;
   /** lúc thêm vào hàng (thứ tự chờ) */
   at: number;
+  /** lượt chạy hiện tại: bắt đầu lúc nào, khi đó đã xong bao nhiêu chương (để đo tốc độ thật) */
+  runAt?: number;
+  runDone?: number;
 }
 
 /** Tiến độ theo truyện. */
@@ -42,18 +45,35 @@ const storyOf = new Map<string, Story>();
 const cancelled = new Set<string>();
 const active = new Set<string>(); // `${storyId}|${idx}` đang tải
 const running = new Set<string>(); // truyện đang chạy
-const DELAY = 1000; // 1 chương / giây (trang không có Cloudflare)
+const DELAY: [number, number] = [5000, 10000]; // mọi nguồn: 1 chương mỗi 5–10 giây (ngẫu nhiên), adapter có thể đặt riêng (dlDelay)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Khoảng chờ trước chương tiếp theo: theo trang nguồn (Cloudflare: ngẫu nhiên 5–10 s), mặc định 1 s. */
+const delayOf = (story: Story): [number, number] => (story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined) || DELAY;
+/** Khoảng chờ trước chương tiếp theo: ngẫu nhiên trong khoảng của trang nguồn, mặc định 5–10 s. */
 export function chapterDelay(story: Story): number {
-  const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
-  return d ? Math.round(d[0] + Math.random() * (d[1] - d[0])) : DELAY;
+  const d = delayOf(story);
+  return Math.round(d[0] + Math.random() * (d[1] - d[0]));
 }
-/** Nhịp tải để hiện cho người dùng ("1" hoặc "5–10" giây). */
+/**
+ * Ước lượng thời gian còn lại (ms) của một truyện trong hàng tải: số chương còn lại × thời gian mỗi chương.
+ * Đã tải ≥ 3 chương trong lượt này thì dùng tốc độ đo được (gồm cả thời gian lấy trang), chưa thì lấy khoảng chờ trung bình + 2 giây.
+ * Truyện đang chờ: cộng thêm thời gian còn lại của các truyện chạy trước nó không tính (chỉ ước lượng phần của nó).
+ */
+export function dlEta(j: DlJob): number | null {
+  const left = Math.max(0, j.total - j.done);
+  if (!left || (j.state !== 'running' && j.state !== 'queued')) return null;
+  const story = storyOf.get(j.storyId);
+  const d = story ? delayOf(story) : DELAY;
+  let per = (d[0] + d[1]) / 2 + 2000;
+  const n = j.done - (j.runDone ?? j.done);
+  if (j.state === 'running' && j.runAt && n >= 3) per = (Date.now() - j.runAt) / n;
+  return left * per;
+}
+
+/** Nhịp tải để hiện cho người dùng ("5–10" giây). */
 export function chapterPace(story: Story): string {
-  const d = story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined;
-  return d ? `${d[0] / 1000}–${d[1] / 1000}` : '1';
+  const d = delayOf(story);
+  return `${d[0] / 1000}–${d[1] / 1000}`;
 }
 
 // ---------------------------------------------------------------- lượt tải
@@ -201,7 +221,7 @@ async function run(id: string) {
   const story = storyOf.get(id);
   if (!story || running.has(id)) return;
   running.add(id);
-  patchJob(id, { state: 'running' });
+  patchJob(id, { state: 'running', runAt: Date.now(), runDone: dlJobs.value[id]?.done ?? 0 });
   let end: DlState = 'done';
   try {
     for (const second of [false, true]) {

@@ -4,7 +4,7 @@ import { Icon } from './icons';
 import { t } from '../i18n';
 import { stories } from '../core/library';
 import { settings, isPro, isPremium } from '../core/settings';
-import { dlJobs, dlQuota, dlParallel, dlWaiting, buyDownloads, cancelDownload, dlStory, clearFinished, type DlJob } from '../core/download';
+import { dlJobs, dlQuota, dlParallel, dlWaiting, buyDownloads, cancelDownload, dlStory, clearFinished, dlEta, type DlJob } from '../core/download';
 import { storyTitle } from './Library';
 
 /** Số truyện đang tải + đang chờ (huy hiệu ở menu). */
@@ -15,7 +15,7 @@ export function DlQuotaCard() {
   const q = dlQuota();
   if (isPro()) {
     return (
-      <div class="dlq">
+      <div class="dlq dlq-pro">
         <Icon name="crown" size={18} /> <span class="grow">{t('dlQuotaPro')}</span>
       </div>
     );
@@ -52,10 +52,20 @@ export function DlQuotaCard() {
   );
 }
 
+/** "2 giờ 15 phút", "40 phút", "dưới 1 phút" (làm tròn lên phút). */
+function fmtDuration(ms: number): string {
+  const m = Math.ceil(ms / 60000);
+  if (m <= 1) return t('etaUnder1');
+  const h = Math.floor(m / 60);
+  return h ? (m % 60 ? t('etaHM', { h, m: m % 60 }) : t('etaH', { h })) : t('etaM', { m });
+}
+
 /** Dòng trạng thái của một truyện trong hàng tải. */
 export function dlStateText(j: DlJob): string {
-  if (j.state === 'running') return t('dlRunning', { a: j.done, b: j.total });
-  if (j.state === 'queued') return t('dlStateQueued', { a: j.done, b: j.total });
+  const eta = dlEta(j);
+  const tail = eta == null ? '' : ` · ${t('dlEta', { t: fmtDuration(eta) })}`;
+  if (j.state === 'running') return t('dlRunning', { a: j.done, b: j.total }) + tail;
+  if (j.state === 'queued') return t('dlStateQueued', { a: j.done, b: j.total }) + tail;
   if (j.state === 'limit') return t('dlStateLimit', { a: j.done, b: j.total });
   if (j.state === 'stopped') return t('dlStateStopped', { a: j.done, b: j.total });
   return t('dlStateDone', { a: j.done - j.failed, b: j.total });

@@ -41,7 +41,6 @@ const list = (doc: Document): SiteItem[] => parseNewnavList(doc, BASE, BOOK_RE, 
 export const twkanSite = makeSite({
   id: 'twkan',
   host: HOST_RE,
-  dlDelay: [5000, 10000], // Cloudflare: 1 chương mỗi 5–10 giây (ngẫu nhiên), tải 1 chương/giây bị bắt xác minh sau ~20 chương
   idOf,
   bookUrl,
   tabs: RANKS,

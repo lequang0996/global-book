@@ -168,20 +168,23 @@ async function work() {
 /** Truyện nhập từ file EPUB/TXT: biên tập cần gói Pro (bản biên tập chỉ lưu trên máy, không lên Drive). */
 
 /**
- * Tự biên tập nền sau khi mở chương idx: cả truyện, bắt đầu từ chương đang đọc (rồi các chương trước đó).
- * Mỗi chương chưa có bản biên tập trên máy thì biên tập (editChapter); kết quả chỉ lưu trên máy.
+ * Tự biên tập nền sau khi mở chương idx: chương đang đọc + 2 chương tiếp theo (AUTO_AHEAD), chỉ chương đã tải
+ * (chương đang đọc luôn được, trình đọc đang lưu nó). Chương chưa có bản biên tập trên máy thì biên tập (editChapter); kết quả chỉ lưu trên máy.
  * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ).
  */
+/** số chương sau chương đang đọc được tự biên tập */
+const AUTO_AHEAD = 2;
+
 export async function autoQueue(story: Story, idx: number) {
   if (!settings.value.geminiKeys.some((k) => k.trim())) return; // chưa có API key: không biên tập
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = translating() ? trKind() : 'edit';
   const at = Math.max(0, chs.findIndex((c) => c.idx === idx));
-  const ordered = [...chs.slice(at), ...chs.slice(0, at)];
   const jobs: Job[] = [];
-  for (const c of ordered) {
+  for (const c of chs.slice(at, at + 1 + AUTO_AHEAD)) {
     if (!c.number) continue; // chương không có số (lời cảm tạ, thông báo…): bỏ qua
+    if (c.idx !== idx && !c.hasSource) continue; // chương sau chưa tải: không tự tải để biên tập
     if (kind === 'edit' && c.edited) continue;
     const job: Job = { storyId: story.id, idx: c.idx, kind };
     if (failedToday(job)) continue;
