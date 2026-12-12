@@ -52,6 +52,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   kiểm tra cắt cụt `truncation` trong `gemini.ts`: dòng dài còn < 40%, dòng cuối đứt giữa câu, cả phần < 60% → thử lại từng phần, soát lần cuối cả chương thì không lưu;
   luồng SSE đóng mà không có finishReason cũng coi là cụt), rồi `checkHeading`.
 - Màn hình convert không có chạm vào chữ để tra/sửa (chỉ bôi đen để tra/xoá rác).
+- Tab Nguyên văn của truyện tiếng Trung luôn hiện chữ giản thể (`rawView` trong `Reader.tsx`, cả khi nghe TTS); nguồn phồn thể (twkan…)
+  vẫn lưu nguyên trên máy, xoá rác từ tab này đổi đoạn bôi đen về đúng chữ gốc như tab Convert.
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.

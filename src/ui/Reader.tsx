@@ -116,7 +116,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
       if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
       const src = await ensureSource(story, ch, true, interactive);
-      c.raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)];
+      c.raw = rawView(story, [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)]);
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
     } catch (e) {
       if (e instanceof ChallengeError) setNeedVerify(true);
@@ -343,8 +343,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const useSrc = tab === 'raw' || tab === 'convert';
     const stored = useSrc && ch ? await sourceIfAvailable(story, ch) : [];
     let piece = useSrc ? x.src : x.text;
-    if (useSrc && tab === 'convert' && story.lang === 'zh') {
-      // bản convert dùng chữ giản thể: lấy lại đúng đoạn nguyên văn (có thể là phồn thể) để mẫu khớp với nguồn đã lưu
+    if (useSrc && story.lang === 'zh') {
+      // bản convert và tab nguyên văn hiện chữ giản thể: lấy lại đúng đoạn nguyên văn (có thể là phồn thể) để mẫu khớp với nguồn đã lưu
       for (const l of stored) {
         const simp = toSimplified(l);
         const at = simp.indexOf(x.src);
@@ -370,7 +370,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     if (!ch) return;
     const keep = bodyRef.current?.scrollTop ?? 0;
     const stored = await sourceIfAvailable(story, ch);
-    const raw = [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(stored)];
+    const raw = rawView(story, [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(stored)]);
     const convert = story.lang === 'vi' || dictReady.value ? await convertChapter(story, ch) : content.convert;
     setContent((c) => ({ ...c, raw, convert }));
     requestAnimationFrame(() => bodyRef.current && (bodyRef.current.scrollTop = keep));
@@ -984,10 +984,13 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   );
 }
 
+/** Tab nguyên văn của truyện tiếng Trung luôn hiện chữ giản thể (nguồn phồn thể như twkan vẫn lưu nguyên trên máy). */
+const rawView = (story: Story, lines: string[]) => (story.lang === 'zh' ? lines.map(toSimplified) : lines);
+
 /** Nội dung một chương theo tab đang đọc (dùng cho TTS đọc tiếp, không cần giao diện). */
 async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[]> {
   if (tab === 'tr') return (await getText(story.id, c.idx, trKind())) || (await getText(story.id, c.idx, 'edit')) || [];
-  if (tab === 'raw') return [sourceHeading(story, c), ...(await ensureSource(story, c))];
+  if (tab === 'raw') return rawView(story, [sourceHeading(story, c), ...(await ensureSource(story, c))]);
   if (tab === 'edit') {
     const e = await getText(story.id, c.idx, 'edit');
     if (e && e.length) return e;
