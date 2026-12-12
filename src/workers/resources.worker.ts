@@ -13,7 +13,8 @@ import { seal } from '../core/vault';
 
 type Msg =
   | { type: 'dict'; table: 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'; buf: ArrayBuffer }
-  | { type: 'lac'; buf?: ArrayBuffer; files?: Record<string, ArrayBuffer> };
+  | { type: 'lac'; buf?: ArrayBuffer; files?: Record<string, ArrayBuffer> }
+  | { type: 'mt'; buf: ArrayBuffer };
 
 async function storeDict(table: 'name' | 'pronoun' | 'vp', text: string) {
   const buckets = bucketize(text);
@@ -76,6 +77,19 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
         if (files[f]) await d.put('blobs', { key: k, data: await seal(strFromU8(files[f]).replace(/^﻿/, '')), at: Date.now() });
       }
       postMessage({ type: 'done', count: weights.byteLength });
+    } else if (m.type === 'mt') {
+      // HachimiMT (hachimi.zip: encoder.onnx, decoder.onnx, tok.json)
+      const files = unzipSync(new Uint8Array(m.buf));
+      for (const n of ['encoder.onnx', 'decoder.onnx', 'tok.json']) if (!files[n]) throw new Error(`HachimiMT thiếu ${n}`);
+      const ab = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer;
+      const parts = [['mt:enc', 'encoder.onnx'], ['mt:dec', 'decoder.onnx'], ['mt:tok', 'tok.json']] as const;
+      for (let i = 0; i < parts.length; i++) {
+        const [k, n] = parts[i];
+        const data = n === 'tok.json' ? await seal(strFromU8(files[n])) : await seal(ab(files[n]));
+        await d.put('blobs', { key: k, data, at: Date.now() });
+        postMessage({ type: 'progress', p: (i + 1) / parts.length });
+      }
+      postMessage({ type: 'done', count: m.buf.byteLength });
     }
   } catch (err) {
     postMessage({ type: 'error', message: (err as Error).message || String(err) });

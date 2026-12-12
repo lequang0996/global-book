@@ -63,6 +63,7 @@ async function boot() {
   await loadCachedConfig();
   await refreshStories();
   void import('./core/download').then((m) => m.restoreDownloads()); // tải tiếp các truyện còn trong hàng
+  void import('./core/queue').then((m) => m.restoreEdits()); // biên tập tiếp các chương người dùng đã xếp
   await refreshReadyFlags();
 
   render(<App onLanguageChosen={() => void startServices()} />, document.getElementById('app')!);

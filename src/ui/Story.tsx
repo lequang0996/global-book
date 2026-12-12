@@ -12,7 +12,8 @@ import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIn
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
-import { translating, trKind, readingLang, isPro, settings } from '../core/settings';
+import { translating, trKind, readingLang, isPro, settings, needsGemini } from '../core/settings';
+import { mtReady } from '../core/resources';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
@@ -82,12 +83,14 @@ export function StoryPage({ id }: { id: string }) {
     else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
   };
   const onEditAll = async () => {
-    if (!settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
+    if (needsGemini(story) && !settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
+    if (!needsGemini(story) && !mtReady.value) return toast(t('mtMissing'), 4000);
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
     const kind = translating() ? trKind() : 'edit';
-    enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind })));
+    enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind, user: true })));
+    toast(t('editAllQueued', { n: todo.length }), 3500);
   };
   const onDelete = async () => {
     if (!(await confirmBox(t('deleteStoryConfirm', { name: title }), { danger: true, okText: t('delete') }))) return;

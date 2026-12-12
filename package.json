@@ -32,6 +32,7 @@
     "@preact/signals": "^2.11.4",
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
+    "onnxruntime-web": "^1.31.1",
     "opencc-js": "^1.4.2",
     "preact": "^11.3.0"
   },

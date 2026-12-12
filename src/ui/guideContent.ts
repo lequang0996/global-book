@@ -33,14 +33,11 @@ export const GUIDE_VI: GuideSection[] = [
     title: 'Convert, biên tập và nguyên văn',
     steps: [
       'Convert: bộ từ điển trên máy dịch thô tức thì, không cần mạng.',
-      'Biên tập: Gemini sửa bản convert thành văn mượt (cần API key Gemini trong Cài đặt). Khi bạn đọc, app tự biên tập chương đang đọc và 2 chương tiếp theo (chương đã tải); chương đã có người biên tập thì lấy về ngay.',
+      'Biên tập: bộ biên tập HachimiMT chạy ngay trên điện thoại dịch nguyên văn thành văn mượt, giữ đúng tên riêng trong từ điển của truyện. Không cần mạng hay API key, không bị quá tải. Khi bạn đọc, app tự biên tập chương đang đọc và 2 chương tiếp theo (chương đã tải), mỗi lần một chương. Menu thanh trên → Biên tập xem tiến độ, thời gian còn lại, huỷ.',
+      'Chữ biên tập chưa đúng: bôi đen ở tab Biên tập → "Sửa", nhập chữ đúng. Chỗ sửa chỉ lưu trên máy và áp cho mọi chương; xem/xoá ở nút xoá rác trên thanh trên.',
+      'Cấu hình máy: tối thiểu RAM 3 GB (khoảng 1–2 phút mỗi chương); nên dùng chip từ 2021, RAM 6 GB (20–40 giây mỗi chương). Xem ở Cài đặt → Tài nguyên dịch.',
       'Đổi giữa Nguyên văn / Convert / Biên tập bằng nút ở góc trên của trình đọc.',
     ],
-  },
-  {
-    icon: 'sparkles',
-    title: 'API key Gemini',
-    text: 'Lấy key miễn phí tại aistudio.google.com/apikey, dán vào Cài đặt (mỗi dòng một key). App dùng một key đến khi hết lượt mới chuyển key tiếp theo; mọi key hết lượt thì chuyển sang model tiếp theo.',
   },
   {
     icon: 'userSearch',
@@ -82,7 +79,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Original: the Chinese text exactly as published.',
       'Convert: an instant, rough Vietnamese version made on your phone by a built-in dictionary. It works offline but reads like a word-for-word draft.',
-      'Edit: Google Gemini rewrites the Convert draft into smooth, natural Vietnamese. Edited chapters are saved only on your device.',
+      'Edit: smooth, natural Vietnamese. For Chinese stories this is made on your phone by HachimiMT, a small translation model downloaded with the other resources (about 45 MB): no internet, no API key, names follow the story dictionary. Other stories are edited by Google Gemini. Edited chapters are saved only on your device. Select text in the Edit tab → "Fix" to correct a phrase everywhere (stored only on this device).',
       'Your language (English, Español, 日本語…): Gemini translates the edited Vietnamese version into the language you chose. This is the version you normally read. It is stored only on your device.',
     ],
   },
@@ -122,7 +119,7 @@ export const GUIDE_EN: GuideSection[] = [
     title: 'Step 4 · Read',
     steps: [
       'Open the story and tap a chapter. The reader opens in your language.',
-      'The first time a chapter is opened, Gemini first edits it in Vietnamese (skipped if someone already did) and then translates it. This usually takes 1–2 minutes; you can read the Convert version meanwhile.',
+      'The first time a chapter is opened, HachimiMT first edits it in Vietnamese on your phone and then Gemini translates it. This usually takes 1–2 minutes; you can read the Convert version meanwhile.',
       'While you read, the app edits and translates the chapter you are on and the next 2 chapters in the background (only chapters already downloaded), so they are ready when you get there.',
       'Not happy with a chapter? Use "Re-edit this chapter" in the reader.',
       'Some websites protect their pages with a human check. If the reader shows "Verify", tap it and complete the check yourself; background work on that site pauses until you do.',

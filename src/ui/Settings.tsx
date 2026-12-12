@@ -13,7 +13,7 @@ import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
-import { resStatus, dictReady, lacReady, cfgSynced, syncResources, resPercent, fmtMB } from '../core/resources';
+import { resStatus, dictReady, lacReady, mtReady, cfgSynced, syncResources, resPercent, fmtMB } from '../core/resources';
 import { isNative } from '../core/platform';
 
 /** Hiện API key dạng che: 3 ký tự đầu … 3 ký tự cuối. */
@@ -165,6 +165,9 @@ export function SettingsPage() {
           </div>
         </div>
 
+        {/* giao diện tiếng Việt: biên tập bằng HachimiMT trên máy, không cần Gemini (chỉ hiện ô key khi đã có key / được chuyển tới đây) */}
+        {(canChooseReadLang() || s.geminiKeys.length > 0 || (r.name === 'settings' && r.focus === 'gemini')) && (
+        <>
         <div class="set-label">{t('secEditing')}</div>
         <div class="card set-card">
           <div class="field">
@@ -206,6 +209,8 @@ export function SettingsPage() {
             </span>
           </div>
         </div>
+        </>
+        )}
 
         <div class="set-label">{t('secVoice')}</div>
         <div class="card set-card">
@@ -367,9 +372,10 @@ export function ResourceCards() {
   const st = resStatus.value;
   const busy = st.state === 'checking' || st.state === 'downloading';
   const cfgOk = cfgSynced.value || !['default', 'cached', ''].includes(appConfig.value.version);
-  const rows: { icon: 'book' | 'userSearch' | 'settings'; title: string; desc: string; ok: boolean }[] = [
+  const rows: { icon: 'book' | 'userSearch' | 'settings' | 'sparkles'; title: string; desc: string; ok: boolean }[] = [
     { icon: 'book', title: t('resDict'), desc: t('resDictSub'), ok: dictReady.value },
     { icon: 'userSearch', title: t('resLac'), desc: t('resLacSub'), ok: lacReady.value },
+    { icon: 'sparkles', title: t('resMt'), desc: t('resMtSub'), ok: mtReady.value },
     { icon: 'settings', title: t('resConfig'), desc: t('resConfigSub'), ok: cfgOk },
   ];
   const pct = resPercent(st);
@@ -422,6 +428,38 @@ export function ResourceCards() {
   );
 }
 
+/** Cấu hình máy để chạy HachimiMT (biên tập trên máy). */
+function MtSpecs() {
+  return (
+    <div class="card mt-spec">
+      <b class="row" style={{ gap: '8px' }}>
+        <Icon name="sparkles" size={18} /> {t('mtSpecTitle')}
+      </b>
+      <div class="mt-spec-grid">
+        <div>
+          <small class="faint">{t('mtSpecMin')}</small>
+          <ul>
+            {t('mtSpecMinList').split('\n').map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <small class="faint">{t('mtSpecRec')}</small>
+          <ul>
+            {t('mtSpecRecList').split('\n').map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <p class="tiny faint" style={{ margin: '0' }}>
+        {t('mtSpecNote')}
+      </p>
+    </div>
+  );
+}
+
 export function ResourcesPage() {
   return (
     <div class="page">
@@ -431,6 +469,7 @@ export function ResourcesPage() {
         <p class="tiny faint center" style={{ marginTop: '16px' }}>
           {t('resAutoSub')}
         </p>
+        <MtSpecs />
       </div>
     </div>
   );

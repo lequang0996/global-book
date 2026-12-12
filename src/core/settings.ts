@@ -159,6 +159,11 @@ export function readingLang(): string {
 }
 /** Đọc bằng ngôn ngữ khác tiếng Việt -> tab Bản dịch, loại văn bản `tr:<mã>`. */
 export const translating = () => readingLang() !== 'vi';
+/**
+ * Biên tập cần Gemini? Truyện Trung đọc tiếng Việt biên tập trên máy bằng HachimiMT (không cần API key);
+ * Gemini chỉ dùng khi đọc ngôn ngữ khác (bản dịch) hoặc truyện không phải tiếng Trung.
+ */
+export const needsGemini = (story: { lang: string } | null | undefined, tab: 'edit' | 'tr' = 'edit') => tab === 'tr' || translating() || (!!story && story.lang !== 'zh');
 /** Có cho chọn ngôn ngữ đọc không (chỉ khi giao diện không phải tiếng Việt). */
 export const canChooseReadLang = () => settings.value.uiLang !== 'vi';
 export const trKind = () => `tr:${readingLang()}` as const;

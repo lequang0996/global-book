@@ -43,6 +43,8 @@ export function resPercent(st: ResStatus): number {
 export const fmtMB = (b: number) => (b / 1048576).toFixed(1);
 export const dictReady = signal(false);
 export const lacReady = signal(false);
+/** HachimiMT (biên tập tiếng Việt trên máy) đã có trên máy */
+export const mtReady = signal(false);
 export const cfgSynced = signal(false);
 
 const DICT_FILES: Record<string, 'name' | 'pronoun' | 'vp' | 'phienam' | 'rule'> = {
@@ -103,6 +105,7 @@ export async function refreshReadyFlags() {
   }
   dictReady.value = ok || !!(await blobGet('dict:meta'));
   lacReady.value = !!(await blobGet('lac:weights'));
+  mtReady.value = !!(await blobGet('mt:tok'));
   // giọng đọc Piper của bản cũ (đã bỏ tính năng): xoá để giải phóng bộ nhớ
   void db().then((d) => d.delete('blobs', IDBKeyRange.bound('voice:', 'voice:￿'))).catch(() => {});
 }
@@ -277,7 +280,10 @@ export async function syncResources(force = false): Promise<void> {
     const lac = lacFiles(man.ner);
     const lacMeta = await kvGet<string>('res:lac', '');
     const needLac = !!lac && (force || lacMeta !== lac.version || !(await blobGet('lac:weights')));
-    const total = todo.length + (needLac ? 1 : 0);
+    // HachimiMT: hachimi.zip trong thư mục NER, tải cùng lượt đầu tiên (không bắt buộc để mở app)
+    const mt = man.ner.find((f) => /^hachimi\.zip$/i.test(f.name));
+    const needMt = !!mt && (force || (await kvGet<string>('res:mt', '')) !== mt.updated || !(await blobGet('mt:tok')));
+    const total = todo.length + (needLac ? 1 : 0) + (needMt ? 1 : 0);
     if (!total) {
       await kvSet('res:vault', VAULT_VER);
       retryCount = 0;
@@ -287,7 +293,8 @@ export async function syncResources(force = false): Promise<void> {
     }
     // file nhỏ trước, VietPhrase cuối cùng; mọi file (từ điển + model) tải song song, nạp vào máy lần lượt khi tải xong
     todo.sort((a, b) => a.size - b.size);
-    const jobs = [...todo, ...(needLac && lac ? lac.files : [])];
+    const lacJobs = needLac && lac ? lac.files : [];
+    const jobs = [...todo, ...lacJobs, ...(needMt && mt ? [mt] : [])];
     const got = new Map<string, number>();
     const size = new Map<string, number>(jobs.map((f) => [f.id, f.size || 0]));
     const sum = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0);
@@ -313,13 +320,20 @@ export async function syncResources(force = false): Promise<void> {
     dictStore.invalidate();
     if (needLac && lac) {
       setStatus({ step: 'NER', progress: 0, done });
-      const lb = await Promise.all(bufs.slice(todo.length));
+      const lb = await Promise.all(bufs.slice(todo.length, todo.length + lacJobs.length));
       const files: Record<string, ArrayBuffer> = {};
       lac.files.forEach((f, k) => (files[f.name] = lb[k]));
       const zip = lac.files.length === 1 && /\.zip$/i.test(lac.files[0].name) ? lb[0] : undefined;
       const msg = zip ? { type: 'lac', buf: zip } : { type: 'lac', files };
       await runWorker(msg, lb, (p) => setStatus({ progress: p }));
       await kvSet('res:lac', lac.version);
+      done++;
+    }
+    if (needMt && mt) {
+      setStatus({ step: 'HachimiMT', progress: 0, done });
+      const buf = await bufs[jobs.length - 1];
+      await runWorker({ type: 'mt', buf }, [buf], (p) => setStatus({ progress: p }));
+      await kvSet('res:mt', mt.updated);
       done++;
     }
     await kvSet('res:vault', VAULT_VER);

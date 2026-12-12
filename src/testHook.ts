@@ -3,9 +3,11 @@ import { go, goTab, goHub, back, stack } from './ui/kit';
 import { settings, patchSettings } from './core/settings';
 import { stories, refreshStories, importText, importUrl } from './core/library';
 import { addSource, removeSource, webSources } from './core/web/sources';
-import { listChapters } from './core/db';
+import { listChapters, getText } from './core/db';
+import { enqueue, lastError } from './core/queue';
+import { addLocalFix, removeLocalFix, localFix, applyLocalFix } from './core/config';
 import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/download';
-import { resStatus } from './core/resources';
+import { resStatus, mtReady } from './core/resources';
 import { setTtsListenForTest } from './core/ads';
 import { ttsState } from './core/tts';
 import { reportTarget, type ReportTarget } from './ui/Report';
@@ -41,5 +43,15 @@ export function installTestHook() {
     res: () => resStatus.value,
     setTtsListen: setTtsListenForTest,
     tts: () => ttsState.value,
+    mtReady: () => mtReady.value,
+    editMt: (id: string, idx: number) => enqueue([{ storyId: id, idx, kind: 'edit', force: true }], true),
+    edited: (id: string, idx: number) => getText(id, idx, 'edit'),
+    editError: () => lastError.value,
+    fixTest: async () => {
+      await addLocalFix({ from: 'flow-fix-a', to: 'flow-fix-b' });
+      const out = applyLocalFix(['x flow-fix-a y'])[0];
+      await removeLocalFix(localFix.value.findIndex((f) => f.from === 'flow-fix-a'));
+      return out;
+    },
   };
 }

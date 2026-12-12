@@ -3,7 +3,7 @@
 //   GB_DEV_DICT_FOLDER, GB_DEV_NER_FOLDER, GB_DEV_CONFIG_FOLDER
 // Ghi (configAppend, feedback) chỉ lưu vào thư mục .devdrive/ trên máy dev. Truyện không gửi lên Drive.
 // Thêm /__gb/fetch?u=... để bản web đọc được nguồn truyện online (vượt CORS khi dev), cả http lẫn https.
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, statSync, createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -34,6 +34,12 @@ async function listFiles(id, depth = 0) {
   }
   return res;
 }
+// file model đặt trên máy dev (.devdrive/mt/, vd. hachimi.zip) trước khi chủ app tải lên thư mục NER trên Drive
+function localMt() {
+  const dir = join(LOCAL, 'mt');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).map((n) => { const st = statSync(join(dir, n)); return { name: n, id: 'local:' + n, size: st.size, updated: String(st.mtimeMs | 0) }; });
+}
 async function fileText(id) {
   const r = await fetch(dl(id), { headers: { 'User-Agent': UA } });
   if (!r.ok) throw new Error(`Drive HTTP ${r.status}`);
@@ -50,7 +56,7 @@ function stripKeys(text) {
 export function gbDevProxy(env) {
   const F = { dict: env.GB_DEV_DICT_FOLDER, ner: env.GB_DEV_NER_FOLDER, config: env.GB_DEV_CONFIG_FOLDER, voices: env.GB_DEV_VOICES_FOLDER };
   const actions = {
-    manifest: async () => ({ dicts: await listFiles(F.dict), ner: await listFiles(F.ner), config: await listFiles(F.config, 2), voices: F.voices ? await listFiles(F.voices) : [] }),
+    manifest: async () => ({ dicts: await listFiles(F.dict), ner: [...(await listFiles(F.ner)).filter((f) => !localMt().some((l) => l.name === f.name)), ...localMt()], config: await listFiles(F.config, 2), voices: F.voices ? await listFiles(F.voices) : [] }),
     config: async () => {
       const list = await listFiles(F.config, 2);
       const files = {};
@@ -94,6 +100,12 @@ export function gbDevProxy(env) {
         if (!req.url?.startsWith('/__gb')) return next();
         try {
           const u = new URL(req.url, 'http://x');
+          if (u.pathname === '/__gb/dl' && (u.searchParams.get('id') || '').startsWith('local:')) {
+            const n = u.searchParams.get('id').slice(6).replace(/[\\/]/g, '');
+            const f = join(LOCAL, 'mt', n);
+            res.setHeader('content-length', String(statSync(f).size));
+            return createReadStream(f).pipe(res);
+          }
           if (u.pathname === '/__gb/dl' || u.pathname === '/__gb/fetch') {
             const target = u.pathname === '/__gb/dl' ? dl(u.searchParams.get('id')) : u.searchParams.get('u');
             if (!/^https?:\/\//.test(target || '')) throw new Error('BAD_URL');

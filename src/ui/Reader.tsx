@@ -12,7 +12,7 @@ import { getStory, listChapters, getText, putNames, type Chapter, type Story } f
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, reorderOn } from '../core/library';
 import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt } from '../core/queue';
-import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang } from '../core/settings';
+import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang, needsGemini } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { setTheme, themeLabel } from './Unlock';
@@ -21,7 +21,7 @@ import { autoNames } from '../core/ner/analyze';
 import { dictStore, firstMeaning } from '../core/qt/dict';
 import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt/engine';
 import { pinyinName } from '../core/ner/names';
-import { addLocalJunk, removeLocalJunk, appConfig, localJunk } from '../core/config';
+import { addLocalJunk, removeLocalJunk, appConfig, localJunk, localFix, addLocalFix, removeLocalFix, applyLocalFix } from '../core/config';
 import { junkPatternFor, compileJunk, JunkCleaner } from '../core/postprocess';
 import * as tts from '../core/tts';
 import { Ring } from './TtsMini';
@@ -40,8 +40,10 @@ interface Content {
 let pendingAutoPlay = false;
 
 const hasGeminiKey = () => settings.value.geminiKeys.some((k) => k.trim());
-/** Tab Biên tập / Bản dịch: cần API key; truyện nhập từ file còn cần gói Pro. */
-const gateWhy = (v: Tab): '' | 'key' => (v !== 'edit' && v !== 'tr' ? '' : !hasGeminiKey() ? 'key' : '');
+/** truyện đang mở (để biết tab Biên tập có cần Gemini không) */
+let gateStory: Story | null = null;
+/** Tab Bản dịch (và Biên tập của truyện không phải tiếng Trung) cần API key; truyện Trung biên tập bằng HachimiMT trên máy. */
+const gateWhy = (v: Tab): '' | 'key' => (v !== 'edit' && v !== 'tr' ? '' : needsGemini(gateStory, v) && !hasGeminiKey() ? 'key' : '');
 const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
 const gateGo = (_v: Tab) => void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
 
@@ -63,6 +65,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [needVerify, setNeedVerify] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<'' | 'toc' | 'config' | 'word' | 'ner' | 'junk' | 'lang'>('');
+  const [fix, setFix] = useState<{ from: string; to: string } | null>(null);
   const [find, setFind] = useState<string | null>(null);
   const [findAt, setFindAt] = useState(0);
   const [findN, setFindN] = useState(0);
@@ -91,7 +94,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     (async () => {
       const st = await getStory(id);
       if (!st || !alive) return;
+      gateStory = st;
       setStory(st);
+      setTab((c) => c); // truyện không phải tiếng Trung, chưa có key: về tab Convert
       setChs(await listChapters(id));
     })();
     return () => {
@@ -235,7 +240,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const lines: string[] = (() => {
     if (tab === 'raw') return content.raw || [];
     if (tab === 'convert') return (content.convert || []).map((r) => r.text);
-    const own = tab === 'edit' ? content.edit : content.tr;
+    const own0 = tab === 'edit' ? content.edit : content.tr;
+    // tab Biên tập: áp các chỗ người dùng tự sửa trên máy này (localFix)
+    const own = own0 && tab === 'edit' ? applyLocalFix(own0) : own0;
     if (!own || !localJunk.value.length) return own || [];
     return [own[0], ...new JunkCleaner({ junk: localJunk.value, stripLines: [] }).apply(own.slice(1))];
   })();
@@ -840,6 +847,32 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           </button>
         </div>
       )}
+      {fix && (
+        <Sheet onClose={() => setFix(null)} title={t('fixTitle')}>
+          <p class="small muted" style={{ marginTop: '0' }}>
+            {t('fixHint')}
+          </p>
+          <div class="field">
+            <label>{t('fixFrom')}</label>
+            <div class="fix-from">{fix.from}</div>
+          </div>
+          <div class="field">
+            <label>{t('fixTo')}</label>
+            <textarea class="textarea" rows={3} value={fix.to} onInput={(e) => setFix({ ...fix, to: (e.target as HTMLTextAreaElement).value })} />
+          </div>
+          <button
+            class="btn btn-primary btn-block"
+            disabled={!fix.from || fix.to.trim() === fix.from}
+            onClick={async () => {
+              await addLocalFix(fix);
+              setFix(null);
+              toast(t('fixSaved'));
+            }}
+          >
+            <Icon name="check" size={18} /> {t('fixSave')}
+          </button>
+        </Sheet>
+      )}
       {sheet === 'junk' && (
         <Sheet onClose={() => setSheet('')} title={t('junkLocalTitle')}>
           <p class="small muted" style={{ marginTop: '0' }}>
@@ -859,6 +892,27 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                     await removeLocalJunk(i);
                     await refreshAfterJunk();
                     toast(t('junkLocalRemoved'));
+                  }}
+                >
+                  <Icon name="trash" size={18} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div class="set-label" style={{ marginTop: '16px' }}>{t('fixListTitle')}</div>
+          {!localFix.value.length && <div class="empty small">{t('fixListEmpty')}</div>}
+          <div class="junk-list">
+            {localFix.value.map((f, i) => (
+              <div class="junk-row" key={`${i}:${f.from}`}>
+                <span class="grow">
+                  <s class="faint">{f.from}</s> → {f.to || '∅'}
+                </span>
+                <button
+                  class="icon-btn plain"
+                  aria-label={t('delete')}
+                  onClick={async () => {
+                    await removeLocalFix(i);
+                    toast(t('fixRemoved'));
                   }}
                 >
                   <Icon name="trash" size={18} />
@@ -949,6 +1003,19 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
               <span>{t('selNer')}</span>
             </button>
           )}
+          {tab === 'edit' && (
+            <button
+              onClick={() => {
+                const s = (window.getSelection()?.toString() || sel.text).trim();
+                setFix({ from: s, to: s });
+                window.getSelection()?.removeAllRanges();
+                setSel(null);
+              }}
+            >
+              <Icon name="pen" size={18} />
+              <span>{t('selFix')}</span>
+            </button>
+          )}
           {(tab === 'edit' || tab === 'tr') && (
             <button onClick={() => openReport(window.getSelection()?.toString() || sel.text)}>
               <Icon name="flag" size={18} />
@@ -993,7 +1060,7 @@ async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[
   if (tab === 'raw') return rawView(story, [sourceHeading(story, c), ...(await ensureSource(story, c))]);
   if (tab === 'edit') {
     const e = await getText(story.id, c.idx, 'edit');
-    if (e && e.length) return e;
+    if (e && e.length) return applyLocalFix(e);
   }
   if (story.lang === 'zh' && !dictReady.value) return [];
   return (await convertChapter(story, c)).map((r) => r.text);

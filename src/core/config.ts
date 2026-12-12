@@ -149,7 +149,37 @@ export async function removeLocalJunk(i: number) {
   await saveLocalJunk(localJunk.value.filter((_, j) => j !== i));
 }
 
+/**
+ * Sửa chữ riêng của máy này (bôi đen ở tab Biên tập -> "Sửa"): thay đoạn chữ bằng chữ người dùng nhập, áp cho mọi chương
+ * của bản biên tập khi hiển thị / nghe. Chỉ lưu trên máy (blob `local:fix`), không gửi lên Drive; xoá mục thì chữ cũ hiện lại.
+ */
+export interface LocalFix {
+  from: string;
+  to: string;
+}
+export const localFix = signal<LocalFix[]>([]);
+async function saveLocalFix(list: LocalFix[]) {
+  localFix.value = list;
+  await blobSet('local:fix', JSON.stringify(list));
+}
+export async function addLocalFix(f: LocalFix) {
+  const from = f.from.trim();
+  if (!from || from === f.to.trim()) return;
+  await saveLocalFix([...localFix.value.filter((x) => x.from !== from), { from, to: f.to.trim() }]);
+}
+export async function removeLocalFix(i: number) {
+  await saveLocalFix(localFix.value.filter((_, j) => j !== i));
+}
+/** Áp các mục sửa riêng (cụm dài trước) cho các dòng của bản biên tập. */
+export function applyLocalFix(lines: string[]): string[] {
+  if (!localFix.value.length) return lines;
+  const list = [...localFix.value].sort((a, b) => b.from.length - a.from.length);
+  return lines.map((l) => list.reduce((s, f) => (s.includes(f.from) ? s.split(f.from).join(f.to) : s), l));
+}
+
 export async function loadCachedConfig(): Promise<void> {
+  const lf = await blobGet('local:fix');
+  localFix.value = parseJson<LocalFix[]>(typeof lf?.data === 'string' ? lf.data : '[]', []);
   const lj = await blobGet('local:junk');
   localJunk.value = parseJson<JunkPattern[]>(typeof lj?.data === 'string' ? lj.data : '[]', []);
   const files: Partial<Record<ConfigFile, string>> = { ...BUNDLED };

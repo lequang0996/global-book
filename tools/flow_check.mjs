@@ -253,6 +253,21 @@ async function main() {
       }
     });
 
+    await step('Biên tập trên máy (HachimiMT) chương 1', async () => {
+      if (!(await ev(`return ${T}.mtReady()`))) return warn('chưa có HachimiMT (hachimi.zip chưa có trong thư mục NER trên Drive)');
+      const t0 = Date.now();
+      await ev(`${T}.editMt('${fileId}',0);return 1`);
+      const r = await waitFor(`const e=await ${T}.edited('${fileId}',0);if(e&&e.length)return e.slice(0,3).join(' | ');const er=${T}.editError();return er?'ERR '+er:null`, 5 * 60000, 2000);
+      if (!r) fail('không biên tập xong sau 5 phút');
+      if (r.startsWith('ERR ')) fail(r);
+      return `${((Date.now() - t0) / 1000).toFixed(1)} s: ${r.slice(0, 160)}`;
+    }, { soft: true });
+
+    await step('Sửa chữ riêng (bôi đen -> Sửa): áp cho bản biên tập', async () => {
+      const out = await ev(`return await ${T}.fixTest()`);
+      if (out !== 'x flow-fix-b y') fail('kết quả ' + out);
+    });
+
     await step('Chặn chụp màn hình trong trình đọc (FLAG_SECURE), mở lại được sau khi thoát', async () => {
       const secure = () => /FLAG_SECURE|\bSECURE\b/.test(adb('shell', 'dumpsys', 'window', 'windows').split('\n').filter((l) => /com\.fws\.globalbook|mAttrs|fl=/.test(l)).join(' '));
       await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
@@ -418,6 +433,19 @@ async function main() {
     if (!(await clickText('/^Tải xuống/'))) return warn('menu không có mục Tải xuống');
     const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/Lượt tải hôm nay|Gói Pro/.test(s.innerText)?s.innerText.slice(0,160):null`, 8000, 500);
     if (!txt) return warn('màn Tải xuống không hiện lượt tải');
+    await ev(`document.querySelector('.sheet-x')?.click();return 1`);
+    return txt.replace(/\n/g, ' | ');
+  }, { soft: true });
+
+  await step('Menu Biên tập: danh sách truyện đang biên tập', async () => {
+    await ev(`${T}.goTab({name:'library'});return 1`);
+    await sleep(1200);
+    const opened = await ev(`const b=document.querySelector('.hd-menu-btn,[aria-haspopup]');if(!b)return false;b.click();return true`);
+    if (!opened) return warn('không thấy nút menu ở thanh trên');
+    await sleep(600);
+    if (!(await clickText('/^Biên tập\d*$/'))) return warn('menu không có mục Biên tập');
+    const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/HachimiMT|Gemini/.test(s.innerText)?s.innerText.slice(0,200):null`, 8000, 500);
+    if (!txt) return warn('màn Biên tập không hiện');
     await ev(`document.querySelector('.sheet-x')?.click();return 1`);
     return txt.replace(/\n/g, ' | ');
   }, { soft: true });

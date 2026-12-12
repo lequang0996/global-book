@@ -53,7 +53,7 @@ export function DlQuotaCard() {
 }
 
 /** "2 giờ 15 phút", "40 phút", "dưới 1 phút" (làm tròn lên phút). */
-function fmtDuration(ms: number): string {
+export function fmtDuration(ms: number): string {
   const m = Math.ceil(ms / 60000);
   if (m <= 1) return t('etaUnder1');
   const h = Math.floor(m / 60);

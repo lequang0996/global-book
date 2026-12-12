@@ -1,7 +1,7 @@
 # CLAUDE.md — Global Book: Read All In One
 
 Ứng dụng Android (Capacitor 9) đọc truyện: nhập EPUB/TXT, đọc online (sto9), convert QT trên máy, NER (LAC) trên máy,
-biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billing, In-App Update. Giao diện Preact, hiển thị tốt trên
+biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ khác bằng Gemini, TTS, AdMob, Play Billing, In-App Update. Giao diện Preact, hiển thị tốt trên
 điện thoại, máy tính bảng và web (web chỉ là cách hiển thị, sản phẩm là app). App ID `com.fws.globalbook`, nhà phát triển FWs.
 
 ## Lệnh
@@ -40,10 +40,20 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - **Truyện luôn nằm trên máy người dùng**: nguyên văn, bản biên tập, bản dịch, từ điển tên riêng chỉ lưu trong IndexedDB,
   KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
   bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (cụm thay thế ngắn), feedback.
-  Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Người dùng không được sửa văn bản tay; chỉ có "Biên tập lại chương này"
-  (Gemini, ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
+  Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Văn bản chỉ sửa tay bằng "Sửa" (bôi đen ở tab Biên tập; `localFix`,
+  blob `local:fix` trong `config.ts`: thay cụm chữ cho MỌI chương khi hiển thị / nghe, chỉ lưu trên máy, xem / xoá trong bảng xoá rác của trình đọc),
+  ngoài ra có "Biên tập lại chương này" (ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
   bị bỏ qua khi tự biên tập nền (chỉ biên tập khi người dùng bấm).
-- Biên tập (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
+- Biên tập truyện Trung (đọc tiếng Việt và cả bước tiếng Việt trước khi dịch): HachimiMT trên máy (`src/core/mt/hachimi.ts`,
+  `src/workers/mt.worker.ts`, Marian zh→vi ngocdang83/HachimiMT-60-QT CC-BY-4.0, ONNX int8 qua onnxruntime-web WASM 1 luồng, lô 8 câu, giải mã tham lam;
+  bộ tách từ SentencePiece BPE viết lại ở `src/core/mt/tokenizer.ts`, phải khớp MarianTokenizer). Đầu vào là nguyên văn đã xoá rác (giản thể),
+  câu > 120 chữ chia theo dấu kết câu; tên trong từ điển riêng của truyện (≥ 2 chữ) thay bằng tên giữ chỗ 张三… rồi đổi lại Hán Việt, mất tên giữ chỗ
+  thì dịch lại câu đó để nguyên chữ Hán; tiêu đề lấy từ bản convert; sau đó `tu_cum_thay_the` + `checkHeading`. Không gọi Gemini, không cần API key,
+  mỗi lần một chương (`maxParallel`). Model là `hachimi.zip` (encoder.onnx, decoder.onnx, tok.json) trong thư mục NER trên Drive, tải cùng lượt đầu
+  với từ điển (không bắt buộc để mở app, `mtReady`), lưu mã hoá `mt:enc`/`mt:dec`/`mt:tok`; CI cache tự có vì `res_mirror` lấy cả thư mục NER.
+  Bản web dev đọc file đặt ở `.devdrive/mt/`. Trang Tài nguyên ghi cấu hình máy tối thiểu / nên dùng (`MtSpecs`). Giao diện tiếng Việt ẩn ô API key Gemini
+  (chỉ hiện khi đã có key hoặc được chuyển tới). Gemini (dưới đây) chỉ còn dùng cho truyện không phải tiếng Trung và bản dịch ngôn ngữ khác.
+- Biên tập bằng Gemini (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
   mỗi phần ≥ 1500 từ. Model cố định theo thứ tự `MODEL_ORDER` (3.6 → 3 → 4 → 3.8, không có chọn model trong Cài đặt);
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại
   cho cả chương (5, 10, 15 s), hết lượt thì bỏ qua chương, máy đó không tự thử lại trong ngày (`failedToday` trong `queue.ts`).
@@ -60,13 +70,16 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
 - Xoá rác (bôi đen -> "Xoá rác" trong trình đọc) chỉ lưu trên máy (`localJunk`, blob `local:junk` trong `src/core/config.ts`), không gửi lên Drive;
   cấu hình trên Drive là bản gốc dùng chung. App áp dụng cả mẫu chung (Drive) lẫn mẫu riêng của máy; bỏ mẫu riêng thì đoạn đó hiện lại.
   Thanh trên của trình đọc: tìm chữ trong chương, tên riêng của chương (NER), quản lý xoá rác riêng.
-  Thanh bôi đen ở tab Biên tập/Dịch chỉ có Nghe, Báo cáo và Xoá rác.
+  Thanh bôi đen ở tab Biên tập có Sửa, Nghe, Báo cáo và Xoá rác; tab Dịch có Nghe, Báo cáo và Xoá rác.
 - Tự biên tập nền (`autoQueue` trong `queue.ts`, không có tuỳ chọn trong Cài đặt): chỉ chương đang đọc + 2 chương tiếp theo
   (`AUTO_AHEAD`), và 2 chương sau chỉ khi đã tải (không tự tải thêm để biên tập); chương chưa có bản biên tập trên máy thì biên tập
-  (chưa có API key thì không làm gì). Một truyện một lúc, tối đa 2 lệnh Gemini cùng lúc (`MAX_PARALLEL`).
+  (cần Gemini mà chưa có API key, hoặc chưa có HachimiMT thì không làm gì). Một truyện một lúc (việc người dùng tự xếp `user` được giữ),
+  tối đa 2 lệnh Gemini cùng lúc, HachimiMT 1 chương (`maxParallel`).
+  Menu thanh trên → "Biên tập" (`src/ui/Edits.tsx`, giống Tải xuống): các truyện đang biên tập / chờ, số chương, ước lượng thời gian (`editEta`), huỷ;
+  "Biên tập cả truyện" xếp việc `user`, lưu kv `ed:queue`, mở lại app thì làm tiếp (`restoreEdits`).
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
   (báo số chương đã tải, KHÔNG tự tải thêm).
-- Tab Biên tập / Bản dịch (và Biên tập lại, Biên tập cả truyện) bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
+- Tab Bản dịch, và tab Biên tập của truyện không phải tiếng Trung (`needsGemini` trong `settings.ts`), bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ).
 - Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
   email liên hệ tuỳ chọn; gửi qua action `feedback` của Apps Script (MailApp) đến Script Property `FEEDBACK_EMAIL` hoặc tài khoản chạy script,

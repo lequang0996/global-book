@@ -2,6 +2,7 @@ import { TierBadge } from "./TierBadge";
 import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
 import { DownloadsSheet, dlActiveCount } from "./Downloads";
+import { EditsSheet, editActiveCount } from "./Edits";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { t } from "../i18n";
@@ -41,6 +42,7 @@ export function HomeHeader() {
   }, [open]);
   const [fb, setFb] = useState(false);
   const [dl, setDl] = useState(false);
+  const [ed, setEd] = useState(false);
   const pick = (name: "stones" | "premium") => (setOpen(false), go({ name }));
   return (
     <>
@@ -92,6 +94,13 @@ export function HomeHeader() {
                 </span>
                 <span class="grow">{t("dlNav")}</span>
                 {dlActiveCount() > 0 && <b class="hd-val">{dlActiveCount()}</b>}
+              </button>
+              <button role="menuitem" onClick={() => (setOpen(false), setEd(true))}>
+                <span class="hd-ic">
+                  <Icon name="sparkles" size={18} />
+                </span>
+                <span class="grow">{t("edNav")}</span>
+                {editActiveCount() > 0 && <b class="hd-val">{editActiveCount()}</b>}
               </button>
               <i class="hd-sep" />
               <button
@@ -145,6 +154,7 @@ export function HomeHeader() {
       </header>
       {fb && <FeedbackSheet onClose={() => setFb(false)} />}
       {dl && <DownloadsSheet onClose={() => setDl(false)} />}
+      {ed && <EditsSheet onClose={() => setEd(false)} />}
     </>
   );
 }

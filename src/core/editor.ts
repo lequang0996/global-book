@@ -9,6 +9,9 @@
  */
 import { appConfig, appendLocal, type ReplaceEntry } from './config';
 import { getText, putText, putChapters, listNames, type Chapter, type Story } from './db';
+import { hachimiLines } from './mt/hachimi';
+import { mtReady } from './resources';
+import { dictStore } from './qt/dict';
 import { convertChapter, ensureSource, touchStory } from './library';
 import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
@@ -53,10 +56,12 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   const src = await ensureSource(story, ch, true, false, !force); // tự biên tập nền: xếp sau thao tác của người dùng
   let lines: string[];
   let names: NamesMatcher | null = null; // tên riêng (Names + tên riêng của truyện) có trong chương, giữ chữ hoa
+  let zhBody: string[] = []; // nguyên văn đã xoá rác (truyện Trung), đầu vào của HachimiMT
   if (story.lang === 'zh') {
     log('Convert…');
     const conv = await convertChapter(story, ch);
     lines = conv.map((r) => r.text);
+    zhBody = conv.slice(1).map((r) => r.src);
     names = namesPattern(conv.flatMap((r) => r.tokens.filter((k) => k.kind === 'name' || k.kind === 'story').map((k) => r.text.slice(k.os, k.oe))));
   } else {
     const body = new JunkCleaner(cfg).apply(src);
@@ -64,6 +69,18 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
   }
   if (!lines.some((l) => l.trim())) throw new Error('EMPTY_CHAPTER');
   onProgress?.(0.15);
+  if (story.lang === 'zh') {
+    // truyện Trung: biên tập trên máy bằng HachimiMT (không Gemini, không cần API key); tiêu đề lấy từ bản convert
+    if (!mtReady.value) throw Object.assign(new Error('MT_MISSING'), { code: 'nomt' });
+    log(`HachimiMT ✎ ${lines.length}`);
+    const body = await hachimiLines(zhBody, await dictStore.storyNames(story.id), (p) => onProgress?.(0.15 + 0.8 * p));
+    if (cancel.cancelled) throw Object.assign(new Error('cancel'), { code: 'cancel' });
+    let edited = new PostProcessor(cfg).applyLines([lines[0], ...body]);
+    edited = checkHeading(edited, lines[0], ch);
+    const fixed = await saveEdited(story, ch, edited);
+    onProgress?.(1);
+    return fixed;
+  }
   log(`Gemini ✎ ${lines.length}`);
   // gửi bản convert nguyên vẹn cho Gemini
   let edited = await processLines(cfg.prompt, lines, {

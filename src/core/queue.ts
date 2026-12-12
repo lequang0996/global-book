@@ -4,10 +4,11 @@ import { t } from '../i18n';
  * Tự động: khi mở chương N -> xếp chương N và 3 chương tiếp theo (hoặc toàn bộ truyện nếu cấu hình "full").
  */
 import { signal, computed } from '@preact/signals';
-import { getChapter, getStory, getText, listChapters, type Story } from './db';
+import { getChapter, getStory, getText, kvGet, kvSet, listChapters, type Story } from './db';
 import { ChallengeError, bgPaused } from './web/webpage';
 import { editChapter, translateChapter } from './editor';
-import { settings, translating, trKind } from './settings';
+import { settings, translating, trKind, needsGemini } from './settings';
+import { mtReady } from './resources';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource } from './library';
@@ -19,6 +20,53 @@ export interface Job {
   kind: 'edit' | `tr:${string}`;
   /** Biên tập lại dù đã có bản biên tập (bỏ qua bản trên máy và trên Drive). */
   force?: boolean;
+  /** Người dùng tự xếp ("Biên tập cả truyện"): giữ khi đổi chương, lưu trên máy, mở lại app thì làm tiếp. */
+  user?: boolean;
+}
+
+/** Thống kê theo truyện cho mục "Biên tập" ở menu (giống Tải xuống). */
+export interface EditStat {
+  storyId: string;
+  done: number;
+  failed: number;
+  at: number; // lúc xếp lần đầu (thứ tự hiện)
+  ms: number; // tổng thời gian các chương đã xong
+}
+export const editStats = signal<Record<string, EditStat>>({});
+const statOf = (id: string): EditStat => editStats.value[id] || { storyId: id, done: 0, failed: 0, at: Date.now(), ms: 0 };
+function bumpStat(id: string, p: Partial<EditStat>) {
+  editStats.value = { ...editStats.value, [id]: { ...statOf(id), ...p } };
+}
+/** số chương còn chờ / đang chạy của một truyện */
+export const editPending = (id: string) => queue.value.filter((j) => j.storyId === id).length + active.value.filter((j) => j.storyId === id).length;
+/** Thời gian còn lại ước lượng (ms): trung bình các chương đã xong (chưa có thì 30 giây/chương). */
+export function editEta(id: string): number | null {
+  const left = editPending(id);
+  if (!left) return null;
+  const st = statOf(id);
+  return left * (st.done ? st.ms / st.done : 30_000);
+}
+/** Bỏ các chương đang chờ của truyện (chương đang chạy dở vẫn làm xong). */
+export function cancelEdit(id: string) {
+  queue.value = queue.value.filter((j) => j.storyId !== id);
+  persist();
+}
+export function clearEditFinished() {
+  const next = { ...editStats.value };
+  for (const id of Object.keys(next)) if (!editPending(id)) delete next[id];
+  editStats.value = next;
+}
+/** Việc người dùng tự xếp: lưu trên máy (kv `ed:queue`). */
+function persist() {
+  void kvSet(
+    'ed:queue',
+    [...active.value, ...queue.value].filter((j) => j.user || j.force).map(({ storyId, idx, kind, force, user }) => ({ storyId, idx, kind, force, user })),
+  );
+}
+/** Mở app: làm tiếp các chương người dùng đã xếp. */
+export async function restoreEdits() {
+  const jobs = await kvGet<Job[]>('ed:queue', []);
+  if (jobs.length) enqueue(jobs);
 }
 export interface JobState extends Job {
   progress: number;
@@ -29,7 +77,8 @@ export const queue = signal<Job[]>([]);
 /** Các chương đang biên tập (tối đa MAX_PARALLEL cùng lúc). */
 export const active = signal<JobState[]>([]);
 export const current = computed<JobState | null>(() => active.value[0] ?? null);
-const MAX_PARALLEL = 2; // số lệnh gọi Gemini chạy cùng lúc
+/** số chương chạy cùng lúc: Gemini 2 lệnh; HachimiMT chạy trên máy nên mỗi lần một chương */
+const maxParallel = () => (translating() ? 2 : 1);
 export const logLines = signal<string[]>([]);
 export const lastError = signal<string>('');
 /** Chương gặp lỗi ("storyId|idx"); rỗng = lỗi chung (hết quota, chưa có key…) hiện ở mọi chương. */
@@ -74,7 +123,9 @@ const same = (a: Job, b: Job) => a.storyId === b.storyId && a.idx === b.idx && a
 export function enqueue(jobs: Job[], front = false) {
   const fresh = jobs.filter((j) => !active.value.some((a) => same(a, j)) && !queue.value.some((q) => same(q, j)));
   if (!fresh.length) return;
+  for (const j of fresh) if (!editStats.value[j.storyId]) bumpStat(j.storyId, {});
   queue.value = front ? [...fresh, ...queue.value] : [...queue.value, ...fresh];
+  persist();
   void pump();
 }
 
@@ -102,7 +153,7 @@ function setActive(job: Job, patch: Partial<JobState> | null) {
 /** Chạy hàng đợi với tối đa MAX_PARALLEL chương cùng lúc. */
 function pump() {
   if (!workers) cancel = { cancelled: false };
-  while (workers < MAX_PARALLEL && queue.value.length) {
+  while (workers < maxParallel() && queue.value.length) {
     workers++;
     void work().finally(() => workers--);
   }
@@ -120,6 +171,7 @@ async function work() {
     // chương chưa tải mà trang nguồn đang đòi xác minh: bỏ qua lặng lẽ, vẫn biên tập tiếp các chương đã tải
     if (!job.force && story.kind === 'web' && !ch.hasSource && bgPaused(story.url)) continue;
     setActive(job, { progress: 0, label: `${story.viName || story.name} · ${ch.viTitle || ch.title || ch.number}` });
+    const t0 = Date.now();
     try {
       const onP = (p: number) => setActive(job, { progress: p });
       // tên riêng của chương được phân tích trước để convert/biên tập dùng đúng tên
@@ -134,6 +186,8 @@ async function work() {
       else await translateChapter(story, ch, job.kind.slice(3), my, log, onP);
       doneJob.value = job;
       doneTick.value++;
+      const st = statOf(job.storyId);
+      bumpStat(job.storyId, { done: st.done + 1, ms: st.ms + (Date.now() - t0) });
       // chương đã xong: bỏ các mục trùng còn chờ (không bắt buộc) để giao diện không còn báo "đang biên tập"
       queue.value = queue.value.filter((q) => q.force || !same(q, job));
     } catch (e) {
@@ -148,19 +202,21 @@ async function work() {
         log(`⏸ ${msg}`);
         continue;
       }
-      lastErrorAt.value = ['quota', 'nokey', 'key', 'busy'].includes(code) ? '' : `${job.storyId}|${job.idx}`;
+      lastErrorAt.value = ['quota', 'nokey', 'key', 'busy', 'nomt'].includes(code) ? '' : `${job.storyId}|${job.idx}`;
       lastError.value =
-        code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'busy' ? t('geminiBusy') : code === 'safety' ? t('geminiSafety') : msg;
+        code === 'nomt' ? t('mtMissing') : code === 'nokey' ? t('geminiNoKey') : code === 'quota' ? t('geminiQuota') : code === 'busy' ? t('geminiBusy') : code === 'safety' ? t('geminiSafety') : msg;
       log(`✗ ${msg}`);
+      bumpStat(job.storyId, { failed: statOf(job.storyId).failed + 1 });
       // hết 3 lượt thử lại của chương: hôm nay máy này không tự thử lại nữa (người khác / hôm sau sẽ thử)
       // Gemini quá tải không phải lỗi của chương: không đánh dấu, lần mở sau / bấm "Dịch ngay" sẽ thử lại
-      if (!['quota', 'nokey', 'key', 'busy'].includes(code)) markFailed(job);
-      if (code === 'quota' || code === 'nokey' || code === 'key' || code === 'busy') {
+      if (!['quota', 'nokey', 'key', 'busy', 'nomt'].includes(code)) markFailed(job);
+      if (code === 'quota' || code === 'nokey' || code === 'key' || code === 'busy' || code === 'nomt') {
         queue.value = [];
         return;
       }
     } finally {
       setActive(job, null);
+      persist();
     }
   }
 }
@@ -176,7 +232,7 @@ async function work() {
 const AUTO_AHEAD = 2;
 
 export async function autoQueue(story: Story, idx: number) {
-  if (!settings.value.geminiKeys.some((k) => k.trim())) return; // chưa có API key: không biên tập
+  if (needsGemini(story) ? !settings.value.geminiKeys.some((k) => k.trim()) : !mtReady.value) return; // chưa có API key / chưa có HachimiMT: không biên tập
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = translating() ? trKind() : 'edit';
@@ -191,7 +247,7 @@ export async function autoQueue(story: Story, idx: number) {
     jobs.push(job);
   }
   // một truyện một lúc: giữ việc người dùng tự bấm (force), thay hàng chờ tự động bằng thứ tự mới
-  queue.value = queue.value.filter((q) => q.force);
+  queue.value = queue.value.filter((q) => q.force || q.user);
   enqueue(jobs);
 }
 
