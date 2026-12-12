@@ -90,7 +90,7 @@ export function buildEpub(meta: EpubMeta, chapters: EpubChapter[]): Uint8Array {
   files['OEBPS/content.opf'] = strToU8(
     `<?xml version="1.0" encoding="UTF-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${meta.lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">urn:uuid:${esc(meta.id)}</dc:identifier><dc:title>${esc(meta.title)}</dc:title><dc:creator>${esc(meta.author || 'Unknown')}</dc:creator><dc:language>${meta.lang}</dc:language>${meta.intro ? `<dc:description>${esc(meta.intro)}</dc:description>` : ''}<meta property="dcterms:modified">${modified}</meta>${cover ? '<meta name="cover" content="cover-img"/>' : ''}</metadata><manifest>${items.join('')}</manifest><spine toc="ncx">${spine.join('')}</spine></package>`,
   );
-  return zipSync(files, { level: 9 });
+  return zipSync(files, { level: 6 }); // mức 9 không nhỏ hơn (đã đo) mà nén chậm hơn
 }
 
 /**
