@@ -97,7 +97,7 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   (`initBilling`); bản web xin `navigator.storage.persist()` để trình duyệt không tự xoá dữ liệu.
 - Xuất EPUB / xuất danh sách tên (lượt ĐẾM RIÊNG từng loại: `exportMonth/exportCount` và `dictMonth/dictCount`, `unlockExport(feature, 'epub'|'dict')` trong `src/ui/Unlock.tsx`):
   mỗi loại Plus 5 lần/tháng, Pro 30 lần/tháng (miễn phí); gói miễn phí 3 lần/tháng, mỗi lần 500 kim cương. Hết lượt thì không xuất.
-  File TXT danh sách tên mỗi dòng `chữ Hán=Hán Việt=pinyin` (`exportNames`; tên chưa có pinyin thì `chữ Hán=Hán Việt`).
+  File TXT danh sách tên mỗi dòng `chữ Hán=Hán Việt|pinyin` (`exportNames`; tên chưa có pinyin thì `chữ Hán=Hán Việt`).
   Premium Plus/Pro tắt toàn bộ quảng cáo và mở giao diện tối (`setTheme` trong `src/ui/Unlock.tsx`).
 - Tải chương (`src/core/download.ts`, `src/ui/Downloads.tsx`): chỉ tải khi người dùng bấm "Tải xuống" ở trang truyện (truyện online).
   Lượt tải mỗi ngày (`DL_LIMIT`): miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương (`buyDownloads`,
