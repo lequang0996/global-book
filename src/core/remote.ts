@@ -3,7 +3,7 @@
  * (server/apps-script/Code.gs). Ứng dụng KHÔNG biết link/ID thư mục Drive: chúng nằm trong
  * Script Properties của Apps Script. Ứng dụng chỉ biết địa chỉ Apps Script (đã niêm phong lúc build).
  *
- * Các thao tác: manifest (danh sách file từ điển/NER/cấu hình), config, configAppend, feedback.
+ * Các thao tác: manifest (danh sách file từ điển/NER/cấu hình), config, feedback.
  * Truyện / bản biên tập KHÔNG được gửi lên Drive: chúng chỉ nằm trên máy người dùng.
  */
 import { httpJson } from './http';
@@ -40,7 +40,6 @@ export const remote = {
   available: hasProxy,
   manifest: () => call<Manifest>('manifest'),
   config: () => call<{ files: Record<string, string>; version: string }>('config'),
-  configAppend: (file: string, entries: object[]) => call<{ added: number }>('configAppend', { file, entries }),
   /** Góp ý: Apps Script gửi email đến chủ ứng dụng (ảnh: base64 JPEG) */
   feedback: (p: { kind?: 'feedback' | 'report'; text: string; contact: string; dev: string; meta: string; images: { name: string; data: string }[] }) =>
     call<{ sent: boolean }>('feedback', p, 120000),

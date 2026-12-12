@@ -17,8 +17,8 @@
  * Xem hướng dẫn chi tiết ở server/apps-script/HUONG-DAN.md.
  */
 
-var CONFIG_FILES = ['config.json', 'regex_rules.json', 'tu_cum_thay_the.json', 'cum_ngoai_le.json', 'prompt_bien_tap.txt'];
-var APPENDABLE = ['tu_cum_thay_the.json', 'regex_rules.json', 'cum_ngoai_le.json'];
+var CONFIG_FILES = ['config.json', 'regex_rules.json', 'prompt_bien_tap.txt'];
+var APPENDABLE = ['regex_rules.json'];
 
 function prop_(k) {
   return PropertiesService.getScriptProperties().getProperty(k) || '';

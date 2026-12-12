@@ -1,30 +1,19 @@
 /**
- * Xoá rác (regex) + Cụm từ thay thế + Cụm ngoại lệ + Viết hoa đầu câu.
- *
- * tu_cum_thay_the.json:
- *   word          find -> replace (nhận cả dạng viết hoa chữ đầu)
- *   han_fix       chữ Hán còn sót đứng sau một từ (prefix) -> thay cả cụm
- *   han_catchall  chữ Hán còn sót bất kỳ -> replace
- *   bracket       ngoặc/dấu lạ -> ký tự chuẩn
- *   pronoun       đại từ sai (tao, mày) -> ta, ngươi (trừ cụm trong cum_ngoai_le.json)
- * Sau khi thay: chữ đầu dòng và chữ ngay sau dấu kết câu (. ! ?) luôn được viết hoa.
+ * Xoá rác (regex) + chuẩn hoá sau biên tập (viết hoa đầu câu, chữ hoa tên riêng).
+ * Chữ đầu dòng và chữ ngay sau dấu kết câu (. ! ?) luôn được viết hoa.
  */
 import type { AppConfig, JunkPattern } from './config';
 
-const PL = '', PR = '';
 const isVietLetter = (ch: string) => /\p{L}/u.test(ch) && !/[㐀-鿿豈-﫿]/.test(ch);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const PL = '\uE000', PR = '\uE001';
 
 function wb(text: string): string {
   let pat = esc(text);
   if (text && isVietLetter(text[0])) pat = '(?<!\\p{L})' + pat;
   if (text && isVietLetter(text[text.length - 1])) pat = pat + '(?!\\p{L})';
   return pat;
-}
-
-function matchCase(sample: string, repl: string): string {
-  if (sample && repl && sample[0] !== sample[0].toLowerCase()) return repl[0].toLocaleUpperCase('vi') + repl.slice(1);
-  return repl;
 }
 
 /** Python regex -> JS: bỏ cờ nội tuyến không hỗ trợ, đổi (?P<name>) -> (?<name>). */
@@ -98,106 +87,9 @@ export function junkPatternFor(text: string): JunkPattern {
   return { pattern: fuzzy ? pattern : esc(t), replace: '', flags: fuzzy ? 'i' : '', note: t.slice(0, 80), enabled: true };
 }
 
-export class PostProcessor {
-  private words: [RegExp, string][] = [];
-  private hanFix: [RegExp, string][] = [];
-  private catchall: [string, string][] = [];
-  private brackets: [string, string][] = [];
-  private pronouns: [string, string][] = [];
-  private excRx: RegExp | null = null;
-  private pronRx: RegExp | null = null;
-
-  constructor(cfg: Pick<AppConfig, 'replacements' | 'exceptions'>) {
-    const entries = cfg.replacements.filter((e) => e.enabled !== false);
-    const words = entries.filter((e) => e.kind === 'word' && e.find).sort((a, b) => b.find!.length - a.find!.length);
-    const wordSet = new Set(words.map((w) => w.find));
-    for (const e of words) {
-      const find = e.find!, rep = e.replace ?? '';
-      try {
-        this.words.push([new RegExp(wb(find), 'gu'), rep]);
-        const f0 = find[0];
-        if (f0 === f0.toLowerCase() && f0 !== f0.toUpperCase()) {
-          const cap = f0.toLocaleUpperCase('vi') + find.slice(1);
-          if (!wordSet.has(cap)) this.words.push([new RegExp(wb(cap), 'gu'), matchCase(cap, rep)]);
-        }
-      } catch {
-        /* bỏ mục lỗi */
-      }
-    }
-    for (const e of entries) {
-      if (e.kind === 'han_fix') {
-        const prefix = (e.prefix || '').replace(/\\\\/g, '\\');
-        const han = (e.han || '').replace(/\\\\/g, '\\');
-        if (!han) continue;
-        const hanPat = han.includes('\\') ? han : esc(han);
-        try {
-          this.hanFix.push([new RegExp(`(?<!\\p{L})(?:${pyToJs(prefix)})\\s*${hanPat}`, 'gu'), e.replace ?? '']);
-        } catch {
-          /* bỏ */
-        }
-      } else if (e.kind === 'han_catchall' && e.han) this.catchall.push([e.han, e.replace ?? '']);
-      else if (e.kind === 'bracket' && e.find) this.brackets.push([e.find, e.replace ?? '']);
-      else if (e.kind === 'pronoun' && e.find) this.pronouns.push([e.find, e.replace ?? '']);
-    }
-    this.catchall.sort((a, b) => b[0].length - a[0].length);
-    const phrases = [...new Set(cfg.exceptions.filter((e) => e.enabled !== false && e.phrase).map((e) => e.phrase))].sort(
-      (a, b) => b.length - a.length,
-    );
-    if (phrases.length) {
-      try {
-        this.excRx = new RegExp(phrases.map(wb).join('|'), 'giu');
-      } catch {
-        this.excRx = null;
-      }
-    }
-    if (this.pronouns.length) {
-      const alt = this.pronouns.map(([f]) => esc(f)).join('|');
-      this.pronRx = new RegExp(`(?<!\\p{L})(${alt})(?!\\p{L})`, 'giu');
-    }
-  }
-
-  /** Áp tu_cum_thay_the; các cụm trong cum_ngoai_le được giữ nguyên (che lại trước khi thay, trả về sau). */
-  apply(text: string): string {
-    let t = text.normalize('NFC');
-    const saved: string[] = [];
-    if (this.excRx) t = t.replace(this.excRx, (m) => `${PL}${saved.push(m) - 1}${PR}`);
-    for (const [rx, rep] of this.words) t = t.replace(rx, () => rep);
-    for (const [rx, rep] of this.hanFix) t = t.replace(rx, (m) => matchCase(m, rep));
-    for (const [han, rep] of this.catchall) if (t.includes(han)) t = replaceHan(t, han, rep);
-    for (const [k, v] of this.brackets) t = t.split(k).join(v);
-    t = this.fixPronouns(t);
-    if (saved.length) t = t.replace(new RegExp(`${PL}(\\d+)${PR}`, 'g'), (_m, d) => saved[+d]);
-    return capitalizeSentences(t.replace(/[ \t]{2,}/g, ' ').trim());
-  }
-
-  private fixPronouns(text: string): string {
-    if (!this.pronRx) return text;
-    const table = new Map(this.pronouns.map(([f, r]) => [f.toLowerCase(), r]));
-    return text.replace(this.pronRx, (_m, g: string) => matchCase(g, table.get(g.toLowerCase()) ?? g));
-  }
-
-  applyLines(lines: string[]): string[] {
-    return lines.map((l) => (l.trim() ? this.apply(l) : l));
-  }
-}
-
-function replaceHan(text: string, han: string, rep: string): string {
-  let out = '';
-  let i = 0;
-  for (;;) {
-    const j = text.indexOf(han, i);
-    if (j < 0) {
-      out += text.slice(i);
-      break;
-    }
-    out += text.slice(i, j);
-    if (out && isVietLetter(out[out.length - 1])) out += ' ';
-    out += rep;
-    const end = j + han.length;
-    if (end < text.length && isVietLetter(text[end])) out += ' ';
-    i = end;
-  }
-  return out;
+/** Chuẩn hoá sau biên tập: NFC, gộp khoảng trắng, viết hoa đầu câu. */
+export function tidyLines(lines: string[]): string[] {
+  return lines.map((l) => (l.trim() ? capitalizeSentences(l.normalize('NFC').replace(/[ \t]{2,}/g, ' ').trim()) : l));
 }
 
 /**

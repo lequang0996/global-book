@@ -461,7 +461,7 @@ export const vi = {
   trDeleteStory: 'Xoá bản dịch của {n} chương truyện "{name}"?',
   resDictSub: 'Names, VietPhrase, Phiên âm… để convert',
   resLacSub: 'Nhận diện tên riêng trên máy',
-  resConfigSub: 'Quy tắc biên tập và từ thay thế',
+  resConfigSub: 'Quy tắc xoá rác và tách chương',
   resNoProxy: 'Bản này chưa được cấu hình kho dữ liệu.',
   gateTitle: 'Đang chuẩn bị dữ liệu',
   gateSub: 'Lần đầu sử dụng cần kết nối Internet để tải từ điển và model phân tích tên. Vui lòng giữ kết nối, việc này chỉ diễn ra một lần.',

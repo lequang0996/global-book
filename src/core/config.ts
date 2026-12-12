@@ -1,6 +1,6 @@
 /**
  * Cấu hình biên tập dùng chung, lưu trên Google Drive (thư mục config) và tải về khi mở app:
- *   config.json, regex_rules.json, tu_cum_thay_the.json, cum_ngoai_le.json, prompt_bien_tap.txt
+ *   config.json, regex_rules.json, prompt_bien_tap.txt
  * Bản sao được lưu trong IndexedDB để dùng offline. Bản mặc định đi kèm app (src/assets/default-config)
  * chỉ dùng khi chưa tải được lần nào.
  */
@@ -10,8 +10,6 @@ import { DEFAULT_CHAPTER_PATTERNS, type ChapterPattern } from './text';
 import defaultPrompt from '../assets/default-config/prompt_bien_tap.txt?raw';
 import defaultMain from '../assets/default-config/config.json?raw';
 import defaultRegex from '../assets/default-config/regex_rules.json?raw';
-import defaultReplace from '../assets/default-config/tu_cum_thay_the.json?raw';
-import defaultExceptions from '../assets/default-config/cum_ngoai_le.json?raw';
 
 export interface JunkPattern {
   regex?: string;
@@ -19,18 +17,6 @@ export interface JunkPattern {
   replace?: string;
   flags?: string;
   note?: string;
-  enabled?: boolean;
-}
-export interface ReplaceEntry {
-  kind: 'word' | 'han_fix' | 'han_catchall' | 'bracket' | 'pronoun';
-  find?: string;
-  replace?: string;
-  prefix?: string;
-  han?: string;
-  enabled?: boolean;
-}
-export interface ExceptionEntry {
-  phrase: string;
   enabled?: boolean;
 }
 export interface GeminiCfg {
@@ -49,8 +35,6 @@ export interface AppConfig {
   chapterPatterns: ChapterPattern[];
   junk: JunkPattern[]; // config.json junk.patterns + regex_rules.json
   stripLines: string[];
-  replacements: ReplaceEntry[];
-  exceptions: ExceptionEntry[];
   prompt: string;
   gemini: GeminiCfg;
   maxPhraseLen: number;
@@ -59,15 +43,13 @@ export interface AppConfig {
   version: string;
 }
 
-export const CONFIG_FILES = ['config.json', 'regex_rules.json', 'tu_cum_thay_the.json', 'cum_ngoai_le.json', 'prompt_bien_tap.txt'] as const;
+export const CONFIG_FILES = ['config.json', 'regex_rules.json', 'prompt_bien_tap.txt'] as const;
 export type ConfigFile = (typeof CONFIG_FILES)[number];
 
 const DEFAULT: AppConfig = {
   chapterPatterns: DEFAULT_CHAPTER_PATTERNS,
   junk: [],
   stripLines: ['sto9', '思兔', '獲取最新章節', '获取最新章节', '請訪問', '请访问', '本章未完', '天才一秒記住', '天才一秒记住'],
-  replacements: [],
-  exceptions: [],
   prompt: defaultPrompt,
   gemini: { model: 'gemini-3.6-flash', models: ['gemini-3.6-flash'], temperature: 0.3, max_output_tokens: 32768, max_retries: 2, retry_delay_seconds: 10, request_timeout: 180 },
   maxPhraseLen: 20,
@@ -80,8 +62,6 @@ export const appConfig = signal<AppConfig>(DEFAULT);
 const BUNDLED: Partial<Record<string, string>> = {
   'config.json': defaultMain,
   'regex_rules.json': defaultRegex,
-  'tu_cum_thay_the.json': defaultReplace,
-  'cum_ngoai_le.json': defaultExceptions,
   'prompt_bien_tap.txt': defaultPrompt,
 };
 
@@ -106,8 +86,6 @@ export function buildConfig(files: Partial<Record<ConfigFile, string>>, version:
     chapterPatterns: cs && cs.length ? cs : DEFAULT.chapterPatterns,
     junk: withLocal([...((main.junk?.patterns as JunkPattern[]) || []), ...(Array.isArray(regexRules) ? regexRules : [])]),
     stripLines: (main.crawler?.strip_line_patterns as string[]) || DEFAULT.stripLines,
-    replacements: parseJson<ReplaceEntry[]>(files['tu_cum_thay_the.json'], []),
-    exceptions: parseJson<ExceptionEntry[]>(files['cum_ngoai_le.json'], []),
     prompt: (files['prompt_bien_tap.txt'] || '').trim() ? stripAdult(files['prompt_bien_tap.txt']!) : DEFAULT.prompt,
     gemini: g,
     maxPhraseLen: Number(tr.max_phrase_len) || 20,
@@ -206,15 +184,3 @@ export async function saveConfigFiles(files: Partial<Record<ConfigFile, string>>
   appConfig.value = buildConfig(merged, version);
 }
 
-/** Thêm mục mới vào cấu hình trên máy ngay lập tức (đồng thời gửi lên Drive ở remote.ts). */
-export async function appendLocal(file: 'tu_cum_thay_the.json' | 'regex_rules.json' | 'cum_ngoai_le.json', entries: object[]) {
-  const b = await blobGet(`cfg:${file}`);
-  const arr = parseJson<object[]>(typeof b?.data === 'string' ? b.data : BUNDLED[file] || '[]', []);
-  const seen = new Set(arr.map((e) => JSON.stringify(keyOf(e))));
-  for (const e of entries) if (!seen.has(JSON.stringify(keyOf(e)))) arr.push(e);
-  await saveConfigFiles({ [file]: JSON.stringify(arr, null, 2) }, appConfig.value.version);
-}
-
-function keyOf(e: any) {
-  return [e.kind, e.find, e.han, e.prefix, e.pattern, e.regex, e.phrase];
-}

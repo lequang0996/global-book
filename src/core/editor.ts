@@ -7,16 +7,15 @@
  *     -> chuẩn hoá dòng đầu "Chương X: Tiêu đề" -> lưu trên máy.
  * Đọc bằng ngôn ngữ khác tiếng Việt: lấy bản tiếng Việt ở trên rồi Gemini dịch sang ngôn ngữ đó.
  */
-import { appConfig, appendLocal, type ReplaceEntry } from './config';
+import { appConfig } from './config';
 import { getText, putText, putChapters, listNames, type Chapter, type Story } from './db';
 import { hachimiLines } from './mt/hachimi';
 import { mtReady } from './resources';
 import { dictStore } from './qt/dict';
 import { convertChapter, ensureSource, touchStory } from './library';
-import { PostProcessor, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
+import { tidyLines, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
 import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, truncation, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
-import { remote } from './remote';
 import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
 
 export type Log = (m: string) => void;
@@ -75,7 +74,7 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
     log(`HachimiMT ✎ ${lines.length}`);
     const body = await hachimiLines(zhBody, await dictStore.storyNames(story.id), (p) => onProgress?.(0.15 + 0.8 * p));
     if (cancel.cancelled) throw Object.assign(new Error('cancel'), { code: 'cancel' });
-    let edited = new PostProcessor(cfg).applyLines([lines[0], ...body]);
+    let edited = tidyLines([lines[0], ...body]);
     edited = checkHeading(edited, lines[0], ch);
     const fixed = await saveEdited(story, ch, edited);
     onProgress?.(1);
@@ -89,8 +88,7 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
     onProgress: (d, t) => onProgress?.(0.15 + 0.65 * (d / t)),
     check: truncation, // từng phần: Gemini bỏ dở giữa chừng -> thử lại
   });
-  // áp tu_cum_thay_the (giữ nguyên các cụm trong cum_ngoai_le)
-  edited = new PostProcessor(cfg).applyLines(edited);
+  edited = tidyLines(edited);
   // chính tả viết hoa (chỉ truyện Trung: có danh sách tên riêng để giữ chữ hoa)
   const caseFix = (ls: string[]) => (story.lang === 'zh' ? ls.map((l) => fixCase(l, names)) : ls);
   edited = caseFix(edited);
@@ -125,7 +123,7 @@ export function checkHeading(edited: string[], convertHead: string, ch: Chapter)
   return out;
 }
 
-/** Bước kiểm tra: còn câu tiếng Anh / chữ Hán -> Gemini dịch lại; chữ Hán mới -> thêm vào cụm từ thay thế. */
+/** Bước kiểm tra: còn câu tiếng Anh / chữ Hán -> Gemini dịch lại. */
 export async function fixLeftovers(lines: string[], cancel: CancelToken, log: Log): Promise<string[]> {
   const bad = lines.map((l, i) => (leftoverKind(l) ? i : -1)).filter((i) => i >= 0);
   if (!bad.length) return lines;
@@ -146,21 +144,11 @@ export async function fixLeftovers(lines: string[], cancel: CancelToken, log: Lo
         }
       },
     });
-    const j = JSON.parse(raw) as { lines: string[]; terms?: { han: string; vi: string }[] };
-    const pp = new PostProcessor(appConfig.value);
+    const j = JSON.parse(raw) as { lines: string[] };
     bad.forEach((i, k) => {
       const t = String(j.lines[k] || '').trim();
-      if (t) out[i] = capitalizeSentences(pp.apply(t));
+      if (t) out[i] = capitalizeSentences(t.normalize('NFC').replace(/[ \t]{2,}/g, ' '));
     });
-    const terms = (j.terms || []).filter((t) => t && /[㐀-鿿]/.test(t.han || '') && t.vi && !/[㐀-鿿]/.test(t.vi));
-    if (terms.length) {
-      const entries: ReplaceEntry[] = terms.map((t) => ({ kind: 'han_catchall', han: t.han.trim(), replace: t.vi.trim(), enabled: true }));
-      await appendLocal('tu_cum_thay_the.json', entries);
-      if (remote.available()) {
-        remote.configAppend('tu_cum_thay_the.json', entries).catch((e) => log(`Drive cfg: ${e.message}`));
-      }
-      log(`+${entries.length} 汉→vi`);
-    }
   } catch (e) {
     if ((e as any).code === 'cancel') throw e;
     log(`Check: ${(e as Error).message}`);

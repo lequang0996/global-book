@@ -449,7 +449,7 @@ export const en: Record<keyof typeof vi, string> = {
   trDeleteStory: 'Delete the translations of {n} chapters of "{name}"?',
   resDictSub: 'Names, VietPhrase, readings… for conversion',
   resLacSub: 'On-device name recognition',
-  resConfigSub: 'Editing rules and replacements',
+  resConfigSub: 'Junk and chapter split rules',
   resNoProxy: 'This build has no data source configured.',
   gateTitle: 'Preparing data',
   gateSub: 'The first launch needs an Internet connection to download the dictionaries and the name model. Please stay connected, this only happens once.',

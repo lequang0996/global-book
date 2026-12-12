@@ -39,7 +39,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   từ khoá tiếng Việt vẫn dùng `zhQuery` (từ điển QT).
 - **Truyện luôn nằm trên máy người dùng**: nguyên văn, bản biên tập, bản dịch, từ điển tên riêng chỉ lưu trong IndexedDB,
   KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
-  bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (cụm thay thế ngắn), feedback.
+  bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (chỉ `regex_rules.json`), feedback.
   Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Văn bản chỉ sửa tay bằng "Sửa" (bôi đen ở tab Biên tập; `localFix`,
   blob `local:fix` trong `config.ts`: thay cụm chữ cho MỌI chương khi hiển thị / nghe, chỉ lưu trên máy, xem / xoá trong bảng xoá rác của trình đọc),
   ngoài ra có "Biên tập lại chương này" (ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
@@ -48,7 +48,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   `src/workers/mt.worker.ts`, Marian zh→vi ngocdang83/HachimiMT-60-QT CC-BY-4.0, ONNX int8 qua onnxruntime-web WASM 1 luồng, lô 8 câu, giải mã tham lam;
   bộ tách từ SentencePiece BPE viết lại ở `src/core/mt/tokenizer.ts`, phải khớp MarianTokenizer). Đầu vào là nguyên văn đã xoá rác (giản thể),
   câu > 120 chữ chia theo dấu kết câu; tên trong từ điển riêng của truyện (≥ 2 chữ) thay bằng tên giữ chỗ 张三… rồi đổi lại Hán Việt, mất tên giữ chỗ
-  thì dịch lại câu đó để nguyên chữ Hán; tiêu đề lấy từ bản convert; sau đó `tu_cum_thay_the` + `checkHeading`. Không gọi Gemini, không cần API key,
+  thì dịch lại câu đó để nguyên chữ Hán; tiêu đề lấy từ bản convert; sau đó `tidyLines` (viết hoa đầu câu) + `checkHeading`. Không gọi Gemini, không cần API key,
   mỗi lần một chương (`maxParallel`). Model là `hachimi.zip` (encoder.onnx, decoder.onnx, tok.json) trong thư mục NER trên Drive, tải cùng lượt đầu
   với từ điển (không bắt buộc để mở app, `mtReady`), lưu mã hoá `mt:enc`/`mt:dec`/`mt:tok`; CI cache tự có vì `res_mirror` lấy cả thư mục NER.
   Bản web dev đọc file đặt ở `.devdrive/mt/`. Trang Tài nguyên ghi cấu hình máy tối thiểu / nên dùng (`MtSpecs`). Giao diện tiếng Việt ẩn ô API key Gemini
@@ -57,7 +57,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   mỗi phần ≥ 1500 từ. Model cố định theo thứ tự `MODEL_ORDER` (3.6 → 3 → 4 → 3.8, không có chọn model trong Cài đặt);
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại
   cho cả chương (5, 10, 15 s), hết lượt thì bỏ qua chương, máy đó không tự thử lại trong ngày (`failedToday` trong `queue.ts`).
-  Các phần được ghép lại đúng vị trí dòng gốc. Sau biên tập áp `tu_cum_thay_the.json` nhưng giữ nguyên cụm trong `cum_ngoai_le.json`,
+  Các phần được ghép lại đúng vị trí dòng gốc. Sau biên tập `tidyLines` (đã bỏ hẳn `tu_cum_thay_the.json` / `cum_ngoai_le.json`: không tải, không áp),
   `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), soát lỗi (`fixLeftovers`: dòng còn chữ Hán / câu tiếng Anh gửi Gemini sửa, chỉ dùng `TRANSLATE_MODELS`;
   kiểm tra cắt cụt `truncation` trong `gemini.ts`: dòng dài còn < 40%, dòng cuối đứt giữa câu, cả phần < 60% → thử lại từng phần, soát lần cuối cả chương thì không lưu;
   luồng SSE đóng mà không có finishReason cũng coi là cụt), rồi `checkHeading`.
