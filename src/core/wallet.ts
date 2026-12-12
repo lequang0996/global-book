@@ -20,6 +20,8 @@ export const WALLET_KEYS = [
   'checkinStreak',
   'exportMonth',
   'exportCount',
+  'dictMonth',
+  'dictCount',
   'dlDay',
   'dlCount',
   'dlBonus',

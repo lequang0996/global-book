@@ -20,28 +20,32 @@ export function unlockFeature(feature: string, o: UnlockOpts): Promise<boolean> 
   return new Promise((resolve) => (state.value = { feature, ...o, resolve }));
 }
 
-/** Số lượt xuất (EPUB + danh sách tên, tính chung) mỗi tháng theo gói. */
+/** Số lượt xuất mỗi tháng theo gói; EPUB và danh sách tên đếm riêng, mỗi loại một bộ đếm. */
 export const EXPORT_LIMIT = { free: 3, plus: 5, pro: 30 } as const;
+export type ExportKind = 'epub' | 'dict';
 const month = () => new Date().toISOString().slice(0, 7);
-export function exportsLeft(): { used: number; max: number } {
+const COUNTER = { epub: ['exportMonth', 'exportCount'], dict: ['dictMonth', 'dictCount'] } as const;
+export function exportsLeft(kind: ExportKind): { used: number; max: number } {
   const s = settings.value;
+  const [mk, ck] = COUNTER[kind];
   const max = EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
-  return { used: s.exportMonth === month() ? s.exportCount : 0, max };
+  return { used: s[mk] === month() ? s[ck] : 0, max };
 }
 
 /**
- * Xuất EPUB / danh sách tên: Plus 5 lần, Pro 30 lần mỗi tháng (miễn phí); gói miễn phí 3 lần mỗi tháng,
- * mỗi lần trả UNLOCK_COST kim cương. Hết lượt trong tháng -> báo và không xuất.
+ * Xuất EPUB / danh sách tên (mỗi loại lượt riêng): Plus 5 lần, Pro 30 lần mỗi tháng (miễn phí); gói miễn phí 3 lần
+ * mỗi tháng, mỗi lần trả UNLOCK_COST kim cương. Hết lượt trong tháng -> báo và không xuất.
  */
-export async function unlockExport(feature: string): Promise<boolean> {
-  const { used, max } = exportsLeft();
+export async function unlockExport(feature: string, kind: ExportKind): Promise<boolean> {
+  const { used, max } = exportsLeft(kind);
   if (used >= max) {
     toast(t('exportLimit', { n: max }), 3500);
     if (!isPro()) go({ name: 'premium' });
     return false;
   }
   const ok = isPremium() || (await unlockFeature(feature, { plan: 'plus', sub: t('exportSub', { n: UNLOCK_COST, left: max - used, max }), cost: UNLOCK_COST, stoneLabel: t('unlockStones', { n: UNLOCK_COST }) }));
-  if (ok) patchSettings({ exportMonth: month(), exportCount: used + 1 });
+  const [mk, ck] = COUNTER[kind];
+  if (ok) patchSettings({ [mk]: month(), [ck]: used + 1 });
   return ok;
 }
 

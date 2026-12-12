@@ -172,7 +172,7 @@ export function StoryPage({ id }: { id: string }) {
               </button>
               <button class="action" onClick={() => setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
-                <span class="badge gold" style={{ marginLeft: 'auto' }}>{exportsLeft().max - exportsLeft().used}/{exportsLeft().max}</span>
+                <span class="badge gold" style={{ marginLeft: 'auto' }}>{exportsLeft('epub').max - exportsLeft('epub').used}/{exportsLeft('epub').max}</span>
               </button>
               <button class="action" onClick={onDelete} style={{ color: 'var(--danger)' }}>
                 <Icon name="trash" size={20} /> {t('deleteStory')}
@@ -320,8 +320,8 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
   const doExport = async () => {
-    if (!names?.length || !(await unlockExport(t('dictExport')))) return;
-    const text = exportNames(names.map((n) => ({ han: n.han, vi: n.vi }) as NameCandidate));
+    if (!names?.length || !(await unlockExport(t('dictExport'), 'dict'))) return;
+    const text = exportNames(names.map((n) => ({ han: n.han, vi: n.vi, pinyin: n.pinyin }) as NameCandidate));
     try {
       await saveFile(exportFileName(story), text, 'text/plain;charset=utf-8', t('dictExport'));
       toast(t('nerExported', { n: text ? text.split('\n').length : 0 }));
@@ -351,7 +351,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
             <button class="dict-export" onClick={doExport} aria-label={t('dictExport')} title={t('dictExport')}>
               <Icon name={isPro() ? 'download' : 'lock'} size={16} />
               TXT
-              <span class="badge gold">{exportsLeft().max - exportsLeft().used}/{exportsLeft().max}</span>
+              <span class="badge gold">{exportsLeft('dict').max - exportsLeft('dict').used}/{exportsLeft('dict').max}</span>
             </button>
           </div>
           <div class="dict-list">
@@ -411,7 +411,7 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
     if (have && !have[0]) return toast(t('exportNone'));
     // bản convert cần từ điển QT (tự tải từ Drive khi mở app lần đầu; chỉ báo nếu đang tải dở)
     if (story.lang === 'zh' && (mode === 'convert' || fill) && !(await dictStore.ready())) return toast(t('dictLoading'));
-    if (!(await unlockExport(t('exportEpub')))) return;
+    if (!(await unlockExport(t('exportEpub'), 'epub'))) return;
     setProg([0, 1]);
     try {
       const chapters = await collectExport(story, mode, fill, (d, tt) => setProg([d, tt]));

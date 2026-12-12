@@ -24,7 +24,7 @@ const SETTING_KEYS: (keyof Settings)[] = [
 /** Thêm vào bản tự động (chỉ khôi phục trên cùng tài khoản Google). */
 const AUTO_KEYS: (keyof Settings)[] = [
   'uiLang', 'introSeen', 'launches', 'geminiKeys', 'stones', 'stonesDay', 'stonesToday', 'checkinDay', 'checkinStreak',
-  'exportMonth', 'exportCount',
+  'exportMonth', 'exportCount', 'dictMonth', 'dictCount',
 ];
 const skipKv = (k: string) => /^(ner\d*:|res:|wallet:)/.test(k);
 /** Blob riêng của người dùng (xoá rác riêng); tài nguyên tải về (từ điển, model) không sao lưu. */

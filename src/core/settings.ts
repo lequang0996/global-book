@@ -39,8 +39,10 @@ export interface Settings {
   sleepCustom: number; // số phút hẹn giờ tự nhập lần trước (0 = chưa có)
   checkinDay: string; // ngày điểm danh gần nhất (yyyy-mm-dd)
   checkinStreak: number; // số ngày điểm danh liên tiếp trong chu kỳ 30 ngày
-  exportMonth: string; // tháng (yyyy-mm) của bộ đếm lượt xuất EPUB / danh sách tên
-  exportCount: number; // số lượt xuất đã dùng trong tháng đó
+  exportMonth: string; // tháng (yyyy-mm) của bộ đếm lượt xuất EPUB
+  exportCount: number; // số lượt xuất EPUB đã dùng trong tháng đó
+  dictMonth: string; // tháng (yyyy-mm) của bộ đếm lượt xuất danh sách tên (tính riêng với EPUB)
+  dictCount: number; // số lượt xuất danh sách tên đã dùng trong tháng đó
   dlDay: string; // ngày (yyyy-mm-dd) của bộ đếm lượt tải chương
   dlCount: number; // số chương đã tải trong ngày đó
   dlBonus: number; // lượt tải đã mua bằng kim cương còn lại
@@ -77,6 +79,8 @@ export const DEFAULTS: Settings = {
   checkinStreak: 0,
   exportMonth: '',
   exportCount: 0,
+  dictMonth: '',
+  dictCount: 0,
   dlDay: '',
   dlCount: 0,
   dlBonus: 0,

@@ -327,9 +327,11 @@ async function buildCandidates(
 /** Nội dung file Name: `Hán=Hán Việt`, sắp theo mã Unicode, LF, không dòng trống, không xuống dòng cuối. */
 export function exportNames(cands: NameCandidate[]): string {
   const rows = new Map<string, string>();
+  const clean = (x?: string) => (x || '').split(/\s+/).filter(Boolean).join(' ');
   for (const c of cands) {
-    const v = c.vi.split(/\s+/).filter(Boolean).join(' ');
-    if (c.han && v && !c.han.includes('=')) rows.set(c.han, v);
+    const v = clean(c.vi);
+    const py = clean(c.pinyin).replace(/=/g, '');
+    if (c.han && v && !c.han.includes('=')) rows.set(c.han, py ? `${v}=${py}` : v);
   }
   return [...rows.keys()].sort(cmpCodePoint).map((k) => `${k}=${rows.get(k)}`).join('\n');
 }
