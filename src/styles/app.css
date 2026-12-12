@@ -4426,3 +4426,10 @@ input[type='range'] {
 .hub-head .tier-badge {
   margin-top: 6px;
 }
+
+/* sửa chữ riêng (bôi đen -> Sửa) */
+.fix-from{padding:10px 12px;border-radius:12px;background:var(--surface-2);white-space:pre-wrap;word-break:break-word}
+.mt-spec{margin-top:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.mt-spec-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mt-spec ul{margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.5}
+@media (max-width:420px){.mt-spec-grid{grid-template-columns:1fr}}
