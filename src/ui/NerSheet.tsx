@@ -2,8 +2,8 @@ import { useSecureScreen } from '../core/guard';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { go, toast, Sheet } from './kit';
-import { putNames, type Story } from '../core/db';
+import { go, toast, Sheet, confirmBox } from './kit';
+import { putNames, clearNames, type Story } from '../core/db';
 import { settings, patchSettings } from '../core/settings';
 import { lacReady } from '../core/resources';
 import { analyzeStory, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
@@ -23,6 +23,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
   const [cands, setCands] = useState<NameCandidate[]>([]);
   const [q, setQ] = useState('');
   const [hideExisting, setHideExisting] = useState(false);
+  const [onlySplit, setOnlySplit] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [cancel] = useState({ cancelled: false });
   const s = settings.value;
@@ -52,12 +53,23 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     const out: number[] = [];
     cands.forEach((c, i) => {
       if (hideExisting && c.exists !== null) return;
+      if (onlySplit && !c.split) return;
       if (qq && !`${c.han} ${c.vi} ${c.pinyin} ${typeLabel(c.type)} ${c.current}`.toLowerCase().includes(qq)) return;
       out.push(i);
     });
     return out;
-  }, [cands, q, hideExisting]);
+  }, [cands, q, hideExisting, onlySplit]);
   const nExist = cands.filter((c) => c.exists !== null).length;
+  const nSplit = cands.filter((c) => c.split).length;
+  /** Xoá cả từ điển riêng rồi phân tích lại (kết quả LAC đã nhớ nên chạy lại nhanh). */
+  const wipe = async () => {
+    if (!(await confirmBox(t('nerWipeConfirm', { n: nExist.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
+    const n = await clearNames(story.id);
+    toast(t('nerWiped', { n: n.toLocaleString(lang.value) }));
+    onSaved?.();
+    setHideExisting(false);
+    await run();
+  };
   const checked = visible.filter((i) => cands[i].checked);
 
   const upd = (i: number, p: Partial<NameCandidate>) => setCands((l) => l.map((c, j) => (j === i ? { ...c, ...p } : c)));
@@ -183,7 +195,18 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                     <Icon name="check" size={13} stroke={3} /> {t('nerHideExisting', { n: nExist })}
                   </button>
                 )}
+                {nSplit > 0 && (
+                  <button class={`ner-type warn ${onlySplit ? 'on' : ''}`} onClick={() => (setOnlySplit(!onlySplit), setLimit(PAGE))} aria-pressed={onlySplit}>
+                    <Icon name="check" size={13} stroke={3} /> {t('nerOnlySplit', { n: nSplit })}
+                  </button>
+                )}
               </div>
+              {nSplit > 0 && <p class="tiny faint ner-split-note">{t('nerSplitNote')}</p>}
+              {nExist > 0 && !positions && (
+                <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipe}>
+                  <Icon name="trash" size={15} /> {t('nerWipeBtn', { n: nExist.toLocaleString(lang.value) })}
+                </button>
+              )}
 
               <div class="ner-table">
                 <div class="ner-head">
@@ -210,6 +233,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                         {c.current && c.current !== c.vi && <span>{t('nerCurrent', { v: c.current })}</span>}
                         {c.exists !== null && <span class="ok">{t('nerInStory', { v: c.exists })}</span>}
                         {c.exists === null && c.inNames && <span>{t('nerInNames', { v: c.inNames })}</span>}
+                        {c.split && <span class="warn">{t('nerSplit', { y: c.split })}</span>}
                         {!c.complete && <span class="warn">{t('nerIncomplete')}</span>}
                         {c.sample && <span class="ctx">{c.sample}</span>}
                       </div>

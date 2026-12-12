@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
-import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
+import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, clearNames, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
@@ -318,6 +318,12 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
     await deleteName(story.id, n.han);
     setNames(names!.filter((x) => x.han !== n.han));
   };
+  const wipeAll = async () => {
+    if (!names?.length || !(await confirmBox(t('dictWipeConfirm', { n: names.length.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
+    const n = await clearNames(story.id);
+    setNames([]);
+    toast(t('nerWiped', { n: n.toLocaleString(lang.value) }));
+  };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
   const doExport = async () => {
     if (!names?.length || !(await unlockExport(t('dictExport'), 'dict'))) return;
@@ -340,6 +346,11 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
           <small>{t('dictCount', { n: (names?.length || 0).toLocaleString(lang.value) })}</small>
         </div>
       </div>
+      {names && names.length > 0 && (
+        <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipeAll}>
+          <Icon name="trash" size={15} /> {t('dictWipe', { n: names.length.toLocaleString(lang.value) })}
+        </button>
+      )}
       {names && names.length === 0 && <div class="empty">{t('dictEmpty')}</div>}
       {names && names.length > 0 && (
         <>

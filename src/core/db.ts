@@ -217,6 +217,17 @@ export async function putNames(list: StoryName[]) {
 export async function deleteName(storyId: string, han: string) {
   await (await db()).delete('names', [storyId, han]);
 }
+/** Xoá cả từ điển riêng của truyện (để phân tích tên lại từ đầu). Trả về số tên đã xoá. */
+export async function clearNames(storyId: string): Promise<number> {
+  const tx = (await db()).transaction('names', 'readwrite');
+  let n = 0;
+  for (let c = await tx.store.index('byStory').openCursor(storyId); c; c = await c.continue()) {
+    await c.delete();
+    n++;
+  }
+  await tx.done;
+  return n;
+}
 
 // ---------------------------------------------------------------- chỉnh sửa từ điển chung (chỉ trên máy)
 export async function listOverlay() {

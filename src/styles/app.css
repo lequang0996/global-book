@@ -2366,6 +2366,27 @@ input[type='range'] {
 .ner-tools {
   margin-bottom: 10px;
 }
+.ner-tools .search {
+  min-width: 220px;
+}
+.ner-type.warn {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+}
+.ner-type.warn.on {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.ner-split-note {
+  margin: -2px 0 8px;
+  line-height: 1.45;
+}
+.ner-wipe {
+  color: var(--danger);
+  margin: 0 0 10px;
+  padding-left: 0;
+}
 .ner-table {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);

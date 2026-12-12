@@ -17,6 +17,7 @@ import { ensureSource, sourceIfAvailable } from '../library';
 import { hanVietName, pinyinName } from './names';
 import type { ChapterEnts } from './lacCore';
 import { settings } from '../settings';
+import { markSplitNames, countBySimplified } from './splitGuard';
 import LacWorker from '../../workers/lac.worker?worker';
 
 export type NerType = 'PER' | 'LOC' | 'ORG';
@@ -36,6 +37,7 @@ export interface NameCandidate {
   sample: string; // ngữ cảnh ở chương xuất hiện đầu tiên
   chapter: number; // vị trí chương xuất hiện đầu tiên (0-based)
   checked: boolean;
+  split?: string; // có vẻ là tên này dính thêm chữ của từ bên cạnh (không tick sẵn, `splitGuard.ts`)
 }
 
 export interface NamesResult {
@@ -256,14 +258,19 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
     arr.push(c);
     need.set(c.chapter, arr);
   }
+  const ctxLines = new Map<string, string[]>();
   for (const [i, list] of need) {
     const body = bodies.get(i) || (await srcOf(story, chs[positions[i]], false, !!opts.positions)) || [];
     for (const c of list) {
       const line = body.find((l) => l.includes(c.han));
       c.sample = line ? snippet(line.trim(), c.han) : '';
       c.chapter = positions[i];
+      ctxLines.set(c.dictKey, body.filter((l) => l.includes(c.han)).map(toSimplified));
     }
   }
+  // tên dính chữ của từ bên cạnh (陈迹若 = 陈迹 + 若有所思): bỏ tick sẵn, không đổi danh sách ứng viên
+  const storyKeys = new Set((await listNames(story.id)).map((n) => toSimplified(n.han)));
+  await markSplitNames(candidates, countBySimplified(totals), storyKeys, ctxLines);
   return { candidates, chapters: total, analyzed, cached, skipped, first: positions[0] ?? 0, last: positions[total - 1] ?? 0 };
 }
 
