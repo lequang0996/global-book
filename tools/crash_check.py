@@ -215,6 +215,9 @@ def cmd_static(args: argparse.Namespace) -> int:
                 ok("AAB mang ID AdMob thật (app id + ad unit)")
             if "base/assets/public/index.html" not in z.namelist():
                 fail("AAB không có giao diện web (base/assets/public/index.html)")
+            # kho từ điển cache của CI (VITE_GB_DL_MIRROR) chỉ được có trong APK thử
+            if any(n.startswith("base/assets/public/") and n.endswith(".js") and b"127.0.0.1:8765" in z.read(n) for n in z.namelist()):
+                fail("mã web của AAB trỏ tới kho từ điển cache của CI (VITE_GB_DL_MIRROR)")
     for b in builds:
         check_mapping(b, plugin_classes)
     summary("crash_check static (bản release R8)")

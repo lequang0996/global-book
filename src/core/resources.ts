@@ -12,7 +12,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { blobGet, blobSet, db, kvGet, kvSet } from './db';
 import { unseal } from './vault';
-import { remote, driveDownloadUrl, type RemoteFile } from './remote';
+import { remote, driveDownloadUrl, dlMirrorUrl, type RemoteFile } from './remote';
 import { saveConfigFiles, CONFIG_FILES, type ConfigFile } from './config';
 import { dictStore } from './qt/dict';
 import { isNative } from './platform';
@@ -131,28 +131,41 @@ function runWorker(msg: object, transfer: Transferable[], onProgress: (p: number
 
 /** Tải một file công khai trên Drive về bộ nhớ, báo số byte đã nhận (native: FileTransfer rồi đọc qua WebView). */
 async function download(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
-  const url = driveDownloadUrl(file.id);
-  if (isNative) {
-    const path = `dl_${file.id}.bin`;
-    const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
-    // listener dùng chung cho mọi lượt tải: chỉ nhận sự kiện của đúng file này
-    const h = await FileTransfer.addListener('progress', (s) => {
-      if (s.url && s.url !== url) return;
-      onBytes(s.bytes, s.lengthComputable && s.contentLength ? s.contentLength : file.size || 0);
-    });
+  const mirror = isNative ? dlMirrorUrl(file) : '';
+  if (mirror) {
     try {
-      await FileTransfer.downloadFile({ url, path: uri, progress: true, readTimeout: 120000, connectTimeout: 30000 });
-    } finally {
-      await h.remove();
+      return await nativeDownload(file, mirror, onBytes, 3000, true);
+    } catch {
+      /* không có kho cache (máy thật, BlueStacks): tải Drive */
     }
-    const res = await fetch(Capacitor.convertFileSrc(uri));
-    const buf = await res.arrayBuffer();
-    await Filesystem.deleteFile({ path, directory: Directory.Cache }).catch(() => {});
-    if (buf.byteLength < 64 && file.size > 64) throw new Error('DOWNLOAD_FAILED');
-    onBytes(buf.byteLength, buf.byteLength);
-    return buf;
   }
-  const r = await fetch(url);
+  return isNative ? nativeDownload(file, driveDownloadUrl(file.id), onBytes) : webDownload(file, onBytes);
+}
+
+async function nativeDownload(file: RemoteFile, url: string, onBytes: (got: number, total: number) => void, connectTimeout = 30000, exact = false): Promise<ArrayBuffer> {
+  const path = `dl_${file.id}.bin`;
+  const { uri } = await Filesystem.getUri({ path, directory: Directory.Cache });
+  // listener dùng chung cho mọi lượt tải: chỉ nhận sự kiện của đúng file này
+  const h = await FileTransfer.addListener('progress', (s) => {
+    if (s.url && s.url !== url) return;
+    onBytes(s.bytes, s.lengthComputable && s.contentLength ? s.contentLength : file.size || 0);
+  });
+  try {
+    await FileTransfer.downloadFile({ url, path: uri, progress: true, readTimeout: 120000, connectTimeout });
+  } finally {
+    await h.remove();
+  }
+  const res = await fetch(Capacitor.convertFileSrc(uri));
+  const buf = await res.arrayBuffer();
+  await Filesystem.deleteFile({ path, directory: Directory.Cache }).catch(() => {});
+  if (buf.byteLength < 64 && file.size > 64) throw new Error('DOWNLOAD_FAILED');
+  if (exact && file.size && buf.byteLength !== file.size) throw new Error('DOWNLOAD_FAILED');
+  onBytes(buf.byteLength, buf.byteLength);
+  return buf;
+}
+
+async function webDownload(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
+  const r = await fetch(driveDownloadUrl(file.id));
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get('content-length')) || file.size || 0;
   if (!r.body) {

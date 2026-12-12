@@ -18,7 +18,9 @@ android {
         // APK (test) dùng App ID test của Google; AAB (thật) lấy từ GitHub Secret ADMOB_APP_ID
         // webDebug: chỉ bản APK thử (quảng cáo test) bật gỡ lỗi WebView để kiểm tra trên trình giả lập; bản AAB lên Play luôn tắt
         manifestPlaceholders = [admobAppId: (project.findProperty('admobAppId') ?: 'ca-app-pub-3940256099942544~3347511713'),
-                                webDebug: (project.findProperty('webDebug') == 'true' ? 'true' : 'false')]
+                                webDebug: (project.findProperty('webDebug') == 'true' ? 'true' : 'false'),
+                                // APK thử: cho phép http tới 127.0.0.1 (kho từ điển cache của CI qua adb reverse); AAB giữ mặc định
+                                netConfig: (project.findProperty('webDebug') == 'true' ? 'net_test' : 'net_default')]
         // Chống sửa app / giả lập thanh toán (GuardPlugin): rỗng = tắt bước kiểm tra tương ứng
         buildConfigField "String", "PLAY_LICENSE_KEY", "\"${(System.getenv('GB_PLAY_LICENSE_KEY') ?: '').replaceAll('[^A-Za-z0-9+/=]', '')}\""
         buildConfigField "String", "CERT_SHA256", "\"${(System.getenv('GB_CERT_SHA256') ?: '').replaceAll('[^A-Fa-f0-9:,]', '')}\""

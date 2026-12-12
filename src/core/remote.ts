@@ -46,6 +46,13 @@ export const remote = {
     call<{ sent: boolean }>('feedback', p, 120000),
 };
 
+/**
+ * Kho từ điển cache của CI (chỉ bản APK thử build trên CI, tools/res_mirror.mjs qua adb reverse): máy ảo kiểm tra lấy file
+ * ở đây thay vì Drive để không tốn lượt tải của file trên Drive. Không kết nối được (máy thật, BlueStacks) thì tải Drive.
+ */
+export const dlMirrorUrl = (f: RemoteFile) =>
+  import.meta.env.VITE_GB_DL_MIRROR ? `${import.meta.env.VITE_GB_DL_MIRROR}/f?id=${encodeURIComponent(f.id)}&u=${encodeURIComponent(f.updated)}` : '';
+
 /** Đường dẫn tải trực tiếp file công khai trên Drive (dùng cho file từ điển/model lớn). */
 export const driveDownloadUrl = (id: string) =>
   DEV_PROXY ? `/__gb/dl?id=${encodeURIComponent(id)}` : `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;

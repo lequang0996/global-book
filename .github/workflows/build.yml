@@ -123,6 +123,34 @@ jobs:
               console.log(lacOk ? "Model NER: OK" : "::warning::Thư mục NER thiếu model (analyzer.zip hoặc lac_weights.bin, word.dic, tag.dic, q2b.dic)");
             })'
 
+      # Kho từ điển + model cache (tools/res_mirror.mjs): máy ảo kiểm tra lấy file từ cache thay vì Drive. Khoá cache theo
+      # id + thời điểm sửa của từng file: đổi file trên Drive thì tải lại đúng một lần; GitHub xoá cache 7 ngày không dùng.
+      # Lỗi ở các bước này không làm hỏng build: app trên máy ảo tự tải Drive như máy thật.
+      - name: Dictionary cache (manifest)
+        id: res
+        if: env.GB_PROXY_URL != ''
+        continue-on-error: true
+        run: node tools/res_mirror.mjs list
+      - name: Dictionary cache (restore)
+        id: rescache
+        if: steps.res.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gbres/files
+          key: gbres-v1-${{ steps.res.outputs.key }}
+          restore-keys: gbres-v1-
+      - name: Dictionary cache (fill from Drive)
+        id: resfill
+        if: steps.res.outputs.key != ''
+        continue-on-error: true
+        run: node tools/res_mirror.mjs fetch
+      - name: Dictionary cache (save)
+        if: steps.resfill.outcome == 'success' && steps.rescache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gbres/files
+          key: gbres-v1-${{ steps.res.outputs.key }}
+
       - name: Typecheck
         run: npx tsc --noEmit
 
@@ -131,6 +159,7 @@ jobs:
         env:
           VITE_ADS_TEST: '1'
           VITE_APP_VERSION: ${{ env.VERSION_NAME }}
+          VITE_GB_DL_MIRROR: ${{ steps.resfill.outcome == 'success' && 'http://127.0.0.1:8765' || '' }}
         run: npx vite build
 
       - name: Sync + assemble APK
@@ -203,6 +232,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Start dictionary cache server
+        if: steps.resfill.outcome == 'success'
+        run: nohup node tools/res_mirror.mjs serve > "$RUNNER_TEMP/gbres/serve.log" 2>&1 &
       - name: crash_check device (release APK on an emulator)
         timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@v2
@@ -217,7 +249,16 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: python3 tools/crash_check.py device --apk out/apk/globalbook-${{ env.VERSION_NAME }}-test-ads.apk
+          script: |
+            adb reverse tcp:8765 tcp:8765 || true
+            python3 tools/crash_check.py device --apk out/apk/globalbook-${{ env.VERSION_NAME }}-test-ads.apk
+      - name: Dictionary cache server log
+        if: always() && steps.resfill.outcome == 'success'
+        run: |
+          L="$RUNNER_TEMP/gbres/serve.log"
+          N=$(grep -c '^phục vụ' "$L" || true)
+          echo "Kho cache đã phục vụ $N file cho máy ảo"; grep '^404' "$L" || true
+          [ "$N" -gt 0 ] || echo "::warning::Máy ảo không lấy file nào từ kho cache (đã tải Drive?)"
 
       - name: Clean up
         if: always()
