@@ -53,7 +53,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     const out: number[] = [];
     cands.forEach((c, i) => {
       if (hideExisting && c.exists !== null) return;
-      if (onlySplit && !c.split) return;
+      if (onlySplit && !c.split && !c.common) return;
       if (qq && !`${c.han} ${c.vi} ${c.pinyin} ${typeLabel(c.type)} ${c.current}`.toLowerCase().includes(qq)) return;
       out.push(i);
     });
@@ -62,7 +62,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
   // đếm theo mục từ điển (khoá giản thể): 鍾粹宮 và 鐘粹宮 là một mục, khớp với số tên trong Từ điển riêng
   const nExist = new Set(cands.filter((c) => c.exists !== null).map((c) => c.dictKey)).size;
   const nNew = new Set(cands.filter((c) => c.exists === null).map((c) => c.dictKey)).size;
-  const nSplit = cands.filter((c) => c.split).length;
+  const nSplit = cands.filter((c) => c.split || c.common).length;
   const checked = visible.filter((i) => cands[i].checked);
   /** Tên đang tích mà đã có trong từ điển riêng: có thể xoá khỏi từ điển. */
   const delPick = checked.map((i) => cands[i]).filter((c) => c.exists !== null);
@@ -240,6 +240,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                         {c.exists !== null && <span class="ok">{t('nerInStory', { v: c.exists })}</span>}
                         {c.exists === null && c.inNames && <span>{t('nerInNames', { v: c.inNames })}</span>}
                         {c.split && <span class="warn">{t('nerSplit', { y: c.split })}</span>}
+                        {c.common && <span class="warn">{t('nerCommon', { m: c.common })}</span>}
                         {!c.complete && <span class="warn">{t('nerIncomplete')}</span>}
                         {c.sample && <span class="ctx">{c.sample}</span>}
                       </div>

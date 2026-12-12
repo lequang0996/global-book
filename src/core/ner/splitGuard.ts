@@ -80,3 +80,65 @@ export function countBySimplified(totals: Map<string, Record<string, number>>): 
   }
   return m;
 }
+
+/** Nghĩa đầu của cụm trong VP chung nếu là từ thường (viết thường), không phải tên. */
+async function commonMeaning(s: string): Promise<string | null> {
+  const v = await dictStore.get('vp', s);
+  const m = v ? v.split(/[\/|]/)[0].trim() : '';
+  return m && m === m.toLowerCase() ? m : null; // "tỉnh Trung Thư", "người Hồ" có tên riêng bên trong: không tính
+}
+
+/** so sánh bỏ dấu, bỏ khoảng trắng: "quang minh đỉnh" = "Quang Minh Đính" */
+const flat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/\s+/g, '').toLowerCase();
+/** chữ cuối hay là lời dẫn thoại: 朗声道 = 朗声 (lớn tiếng) + 道 (nói) */
+const SPEECH = new Set([...'道说說笑问問答叫喊喝叹嘆骂罵吼']);
+/** tên rất hay gặp (nhân vật chính 陈迹 = "việc đã qua" trong VP) không xét theo nghĩa VP */
+const FREQUENT = 200;
+
+/**
+ * Tên trùng từ thông dụng (không tick sẵn, ghi `common`), nghĩa VP phải khác hẳn âm Hán Việt (bỏ dấu):
+ * (a) cả tên là một từ thường trong VietPhrase (策马 = giục ngựa), không có hậu tố địa danh / tổ chức, không phải tên rất hay gặp;
+ * (b) tên kết thúc bằng chữ dẫn thoại, phần trước là từ thường (朗声道 = cất cao giọng + 道);
+ * (c) chữ cuối của tên gần như luôn ghép với chữ kế tiếp thành từ thường (陈大 + 人 = 大人, 劳烦帮 + 忙): ≥ 80% số chỗ, ≥ 2 chỗ.
+ */
+export async function markCommonWords(cands: NameCandidate[], lines: Map<string, string[]>): Promise<void> {
+  for (const c of cands) {
+    if (c.split) continue;
+    const x = c.dictKey;
+    const ch = [...x];
+    if (ch.length < 2) continue;
+    const vi = c.vi.split(/\s+/);
+    let m: string | null = null;
+    if (c.count < FREQUENT && !SUFFIX.has(ch[ch.length - 1])) {
+      const mx = await commonMeaning(x);
+      if (mx && flat(mx) !== flat(c.vi)) m = mx;
+    }
+    if (!m && ch.length >= 3 && SPEECH.has(ch[ch.length - 1])) {
+      const my = await commonMeaning(ch.slice(0, -1).join(''));
+      if (my && flat(my) !== flat(vi.slice(0, ch.length - 1).join(''))) m = `${my} + ${ch[ch.length - 1]}`;
+    }
+    if (!m) {
+      let seen = 0, glued = 0, word = '';
+      const last = ch[ch.length - 1];
+      for (const l of (lines.get(x) || []).slice(0, MAX_CTX)) {
+        for (let at = l.indexOf(x); at >= 0; at = l.indexOf(x, at + x.length)) {
+          seen++;
+          const near = l.slice(at + x.length, at + x.length + 2);
+          for (let n = near.length; n >= 1; n--) {
+            const w = last + near.slice(0, n);
+            if (await commonMeaning(w)) {
+              glued++;
+              word = w;
+              break;
+            }
+          }
+        }
+      }
+      if (seen >= 2 && glued >= seen * 0.8) m = `${ch.slice(0, -1).join('')} + ${word}`;
+    }
+    if (m) {
+      c.checked = false;
+      c.common = m;
+    }
+  }
+}

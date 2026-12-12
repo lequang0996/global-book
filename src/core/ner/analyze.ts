@@ -17,7 +17,7 @@ import { ensureSource, sourceIfAvailable } from '../library';
 import { hanVietName, pinyinName } from './names';
 import type { ChapterEnts } from './lacCore';
 import { settings } from '../settings';
-import { markSplitNames, countBySimplified } from './splitGuard';
+import { markSplitNames, markCommonWords, countBySimplified } from './splitGuard';
 import LacWorker from '../../workers/lac.worker?worker';
 
 export type NerType = 'PER' | 'LOC' | 'ORG';
@@ -38,6 +38,7 @@ export interface NameCandidate {
   chapter: number; // vị trí chương xuất hiện đầu tiên (0-based)
   checked: boolean;
   split?: string; // có vẻ là tên này dính thêm chữ của từ bên cạnh (không tick sẵn, `splitGuard.ts`)
+  common?: string; // trùng từ thông dụng của VietPhrase (không tick sẵn, `markCommonWords`)
 }
 
 export interface NamesResult {
@@ -271,6 +272,7 @@ export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promis
   // tên dính chữ của từ bên cạnh (陈迹若 = 陈迹 + 若有所思): bỏ tick sẵn, không đổi danh sách ứng viên
   const storyKeys = new Set((await listNames(story.id)).map((n) => toSimplified(n.han)));
   await markSplitNames(candidates, countBySimplified(totals), storyKeys, ctxLines);
+  await markCommonWords(candidates, ctxLines);
   return { candidates, chapters: total, analyzed, cached, skipped, first: positions[0] ?? 0, last: positions[total - 1] ?? 0 };
 }
 

@@ -165,6 +165,8 @@ type RawTok = [number, number, string, Kind, Cls];
 
 interface Lex {
   story: Map<string, string>;
+  /** VP riêng của máy (từ người dùng sửa trong trình đọc): ưu tiên cùng tầng với tên riêng của truyện */
+  vpUser: Map<string, string>;
   name: Map<string, string>;
   pronoun: Map<string, string>;
   vp: Map<string, string>;
@@ -182,6 +184,9 @@ export function toSimplified(s: string): string {
   if (!t2s) t2s = Converter({ from: 't', to: 'cn' });
   return t2s(s);
 }
+
+const SURNAME = new Set([...'王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤楚萧柳慕云凌齐']);
+const TITLES = new Set(['大人', '公子', '姑娘', '夫人', '老爷', '小姐', '先生', '少爷', '将军', '掌柜', '道长', '家主', '大哥', '大姐', '前辈', '师兄', '师姐', '师父', '阁老', '老板', '捕头', '大夫', '太医', '娘子', '兄弟', '世子', '郡主', '公公', '员外']);
 
 export class QTEngine {
   private rules: RuleSet | null = null;
@@ -208,13 +213,17 @@ export class QTEngine {
     const firsts = new Set<string>();
     for (const line of lines) for (const run of line.matchAll(LEX_RUN)) for (const ch of run[0]) firsts.add(ch);
     const overlay = await dictStore.loadOverlay();
-    const lex: Lex = { story: new Map(), name: new Map(), pronoun: new Map(), vp: new Map(), phienam: new Map() };
-    for (const t of ['name', 'pronoun', 'vp'] as const) {
+    const lex: Lex = { story: new Map(), vpUser: new Map(), name: new Map(), pronoun: new Map(), vp: new Map(), phienam: new Map() };
+    // truyện: tên riêng CHỈ lấy từ từ điển riêng của truyện, không dùng Names chung (Names chung có nhiều mục sai như
+    // 银子 = Ngân Tử, 齐家明 = Tề Gia Minh). Names chung chỉ dùng khi không có truyện (trang Đọc online).
+    const tables = storyNames ? (['pronoun', 'vp'] as const) : (['name', 'pronoun', 'vp'] as const);
+    for (const t of tables) {
       const bs = await dictStore.buckets(t, firsts);
       const target = lex[t];
       for (const b of bs.values()) for (const [k, v] of b) target.set(k, v);
       for (const [k, v] of overlay.get(t)!) {
         if (v === null) target.delete(k);
+        else if (t === 'vp') (lex.vpUser.set(k, v), target.delete(k));
         else target.set(k, v);
       }
     }
@@ -228,24 +237,42 @@ export class QTEngine {
     return lex;
   }
 
+  /**
+   * Khớp dài nhất, cùng độ dài thì: tên riêng của truyện > VP riêng của máy > đại từ > VP chung (Names chung chỉ khi không có truyện).
+   * VP riêng thắng cả VP chung dài hơn (người dùng đã tự sửa); tên riêng ngắn không lấn cụm VP chung dài hơn (陈大人 ≠ 陈大 + 人).
+   */
   private best(line: string, i: number, maxL: number, lex: Lex): [number, string, Kind] | null {
+    let general: [number, string, Kind] | null = null;
     for (let L = maxL; L > 0; L--) {
       const key = line.slice(i, i + L);
-      let v = lex.story.get(key);
-      if (v !== undefined) return [L, v, 'story'];
-      v = lex.name.get(key);
-      if (v !== undefined) return [L, firstMeaning(v), 'name'];
+      if (!general) {
+        const v = lex.story.get(key);
+        if (v !== undefined) return [L, v, 'story'];
+      }
+      const u = lex.vpUser.get(key);
+      if (u !== undefined) return [L, firstMeaning(u), 'vp'];
+      if (general) continue;
+      let v = lex.name.get(key);
+      if (v !== undefined) {
+        general = [L, firstMeaning(v), 'name'];
+        continue;
+      }
       v = lex.pronoun.get(key);
-      if (v !== undefined) return [L, firstMeaning(v), 'pronoun'];
+      if (v !== undefined) {
+        general = [L, firstMeaning(v), 'pronoun'];
+        continue;
+      }
       v = lex.vp.get(key);
-      if (v !== undefined) return [L, firstMeaning(v), 'vp'];
+      if (v !== undefined) general = [L, firstMeaning(v), 'vp'];
     }
-    return null;
+    return general;
   }
 
   private nameLike(text: string, lex: Lex): string | null {
     const s = lex.story.get(text);
     if (s !== undefined) return s;
+    const u = lex.vpUser.get(text);
+    if (u !== undefined && firstMeaning(u)[0] !== firstMeaning(u)[0]?.toLowerCase()) return firstMeaning(u);
     for (const t of ['name', 'pronoun'] as const) {
       const v = lex[t].get(text);
       if (v !== undefined) return firstMeaning(v);
@@ -334,6 +361,16 @@ export class QTEngine {
       }
       toks.push([i, i + 1, ch.normalize('NFKC'), 'raw', 'word']);
       i++;
+    }
+    // họ + chức danh (陈大人, 白姑娘): viết hoa họ. Trước đây nhờ file Names chung (陈大人 = Trần đại nhân); truyện nay không dùng Names chung
+    for (let k = 0; k + 1 < toks.length; k++) {
+      const a = toks[k], b = toks[k + 1];
+      if (a[1] - a[0] !== 1 || (a[3] !== 'phienam' && a[3] !== 'vp') || !SURNAME.has(line[a[0]])) continue;
+      if (b[0] !== a[1] || !TITLES.has(line.slice(b[0], b[0] + 2))) continue; // token sau có thể dài hơn (大人来了)
+      const hv = lex.phienam.get(line[a[0]]); // 齐 trong VP là "đủ": lấy âm Hán Việt
+      const v = hv !== undefined ? firstMeaning(hv) : a[2];
+      a[2] = v.charAt(0).toUpperCase() + v.slice(1);
+      a[3] = 'phienam';
     }
     return toks;
   }

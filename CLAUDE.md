@@ -51,6 +51,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `fixCase` (viết thường trừ tên riêng lấy từ token name/story của bản convert, viết hoa đầu câu), soát lỗi (`fixLeftovers`: dòng còn chữ Hán / câu tiếng Anh gửi Gemini sửa, chỉ dùng `TRANSLATE_MODELS`;
   kiểm tra cắt cụt `truncation` trong `gemini.ts`: dòng dài còn < 40%, dòng cuối đứt giữa câu, cả phần < 60% → thử lại từng phần, soát lần cuối cả chương thì không lưu;
   luồng SSE đóng mà không có finishReason cũng coi là cụt), rồi `checkHeading`.
+- Bộ QT (`best` trong `src/core/qt/engine.ts`): truyện chỉ dùng tên riêng của truyện, KHÔNG dùng file Names chung (Names chung chỉ cho trang Đọc online / không có truyện).
+  Khớp dài nhất; cùng độ dài: tên riêng của truyện > VP riêng của máy (sửa trong trình đọc) > đại từ > VP chung; VP riêng thắng cả VP chung dài hơn,
+  tên riêng ngắn không lấn cụm VP chung dài hơn. Họ 1 chữ + chức danh (陈大人, 齐公子: `SURNAME`, `TITLES`) đọc âm Hán Việt và viết hoa họ.
 - Màn hình convert không có chạm vào chữ để tra/sửa (chỉ bôi đen để tra/xoá rác).
 - Tab Nguyên văn của truyện tiếng Trung luôn hiện chữ giản thể (`rawView` trong `Reader.tsx`, cả khi nghe TTS); nguồn phồn thể (twkan…)
   vẫn lưu nguyên trên máy, xoá rác từ tab này đổi đoạn bôi đen về đúng chữ gốc như tab Convert.
@@ -80,7 +83,10 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng vào danh sách ứng viên. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải).
   Ngoại lệ duy nhất (chủ app đồng ý): `splitGuard.ts` bỏ tick sẵn (nên tự lưu tên khi đọc không lưu) các tên dính chữ của từ bên cạnh
   (陈迹站 = 陈迹 + 站在, 向云羊 = 看向 + 云羊): bỏ 1 chữ (tên người: 1–2 chữ, vd. 陈迹策马) ở đầu/cuối còn tên đã biết và phần bỏ đi ghép với chữ kề (hoặc tự nó) thành cụm VietPhrase ở ≥ ½ số chỗ;
-  không tách hậu tố địa danh/tổ chức (`SUFFIX`) hay khi tên dài gặp nhiều hơn tên ngắn. Danh sách ứng viên vẫn giữ nguyên, bảng phân tích ghi chú `nerSplit`
+  không tách hậu tố địa danh/tổ chức (`SUFFIX`) hay khi tên dài gặp nhiều hơn tên ngắn.
+  Cùng file, `markCommonWords` bỏ tick sẵn tên trùng từ thường của VietPhrase (nghĩa VP viết thường, khác âm Hán Việt khi bỏ dấu):
+  cả tên là từ thường (策马 = giục ngựa; không xét tên có hậu tố `SUFFIX` hay gặp ≥ 200 lần như 陈迹), tên kết thúc bằng chữ dẫn thoại (朗声道),
+  chữ cuối gần như luôn ghép với chữ sau thành từ thường (陈大 + 人, ≥ 80% số chỗ); ghi chú `nerCommon`, chung nút lọc với tên dính chữ. Danh sách ứng viên vẫn giữ nguyên, bảng phân tích ghi chú `nerSplit`
   (số "đã có / chưa có" đếm theo mục từ điển giản thể, nên khớp với số tên trong Từ điển riêng)
   và có nút lọc "Chỉ xem tên dính chữ". Bảng phân tích có nút xoá các tên ĐÃ TÍCH đang có trong từ điển riêng (`deleteNames`, hỏi xác nhận);
   không có nút xoá cả từ điển.
