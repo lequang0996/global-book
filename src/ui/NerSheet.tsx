@@ -61,17 +61,19 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
   }, [cands, q, hideExisting, onlySplit]);
   const nExist = cands.filter((c) => c.exists !== null).length;
   const nSplit = cands.filter((c) => c.split).length;
-  const splitSaved = cands.filter((c) => c.split && c.exists !== null);
-  /** Xoá mọi tên dính chữ đang có trong từ điển riêng (tự lưu có thể dùng chữ gốc hoặc giản thể làm khoá: xoá cả hai). */
-  const wipeSplit = async () => {
-    const n = splitSaved.length;
-    if (!n || !(await confirmBox(t('nerWipeSplitConfirm', { n: n.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
-    await deleteNames(story.id, splitSaved.flatMap((c) => [c.han, c.dictKey]));
-    setCands((l) => l.map((c) => (c.split ? { ...c, exists: null, checked: false } : c)));
+  const checked = visible.filter((i) => cands[i].checked);
+  /** Tên đang tích mà đã có trong từ điển riêng: có thể xoá khỏi từ điển. */
+  const delPick = checked.map((i) => cands[i]).filter((c) => c.exists !== null);
+  /** Xoá các tên đã tích khỏi từ điển riêng (tự lưu có thể dùng chữ gốc hoặc giản thể làm khoá: xoá cả hai). */
+  const removePicked = async () => {
+    const n = delPick.length;
+    if (!n || !(await confirmBox(t('nerDelPickedConfirm', { n: n.toLocaleString(lang.value) }), { danger: true, okText: t('delete') }))) return;
+    const gone = new Set(delPick.map((c) => c.han));
+    await deleteNames(story.id, delPick.flatMap((c) => [c.han, c.dictKey]));
+    setCands((l) => l.map((c) => (gone.has(c.han) ? { ...c, exists: null, checked: false } : c)));
     toast(t('nerWiped', { n: n.toLocaleString(lang.value) }));
     onSaved?.();
   };
-  const checked = visible.filter((i) => cands[i].checked);
 
   const upd = (i: number, p: Partial<NameCandidate>) => setCands((l) => l.map((c, j) => (j === i ? { ...c, ...p } : c)));
   const setAll = (on: boolean) => {
@@ -203,9 +205,9 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                 )}
               </div>
               {nSplit > 0 && <p class="tiny faint ner-split-note">{t('nerSplitNote')}</p>}
-              {splitSaved.length > 0 && (
-                <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipeSplit}>
-                  <Icon name="trash" size={15} /> {t('nerWipeSplit', { n: splitSaved.length.toLocaleString(lang.value) })}
+              {delPick.length > 0 && (
+                <button class="btn btn-ghost btn-sm ner-wipe" onClick={removePicked}>
+                  <Icon name="trash" size={15} /> {t('nerDelPicked', { n: delPick.length.toLocaleString(lang.value) })}
                 </button>
               )}
 
