@@ -12,7 +12,7 @@ import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIn
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
-import { translating, trKind, readingLang, isPro, settings, needsGemini } from '../core/settings';
+import { translating, trKind, readingLang, isPro, settings, canEdit } from '../core/settings';
 import { mtReady } from '../core/resources';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
@@ -83,8 +83,8 @@ export function StoryPage({ id }: { id: string }) {
     else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
   };
   const onEditAll = async () => {
-    if (needsGemini(story) && !settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
-    if (!needsGemini(story) && !mtReady.value) return toast(t('mtMissing'), 4000);
+    if (translating() && !settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
+    if (!mtReady.value) return toast(t('mtMissing'), 4000);
     const todo = chs.filter((c) => !c.edited && c.number);
     if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
@@ -170,9 +170,11 @@ export function StoryPage({ id }: { id: string }) {
                   <Icon name="book" size={20} /> {t('storyDict')}
                 </button>
               )}
-              <button class="action" onClick={onEditAll}>
-                <Icon name="sparkles" size={20} /> {t('editAll')}
-              </button>
+              {canEdit(story) && (
+                <button class="action" onClick={onEditAll}>
+                  <Icon name="sparkles" size={20} /> {t('editAll')}
+                </button>
+              )}
               <button class="action" onClick={() => setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
                 <span class="badge gold" style={{ marginLeft: 'auto' }}>{exportsLeft('epub').max - exportsLeft('epub').used}/{exportsLeft('epub').max}</span>

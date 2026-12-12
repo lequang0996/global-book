@@ -52,7 +52,9 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   mỗi lần một chương (`maxParallel`). Model là `hachimi.zip` (encoder.onnx, decoder.onnx, tok.json) trong thư mục NER trên Drive, tải cùng lượt đầu
   với từ điển (không bắt buộc để mở app, `mtReady`), lưu mã hoá `mt:enc`/`mt:dec`/`mt:tok`; CI cache tự có vì `res_mirror` lấy cả thư mục NER.
   Bản web dev đọc file đặt ở `.devdrive/mt/`. Trang Tài nguyên ghi cấu hình máy tối thiểu / nên dùng (`MtSpecs`). Giao diện tiếng Việt ẩn ô API key Gemini
-  (chỉ hiện khi đã có key hoặc được chuyển tới). Gemini (dưới đây) chỉ còn dùng cho truyện không phải tiếng Trung và bản dịch ngôn ngữ khác.
+  (chỉ hiện khi đã có key hoặc được chuyển tới). Chỉ truyện tiếng Trung có tab Biên tập / bản dịch / "Biên tập cả truyện" / tự biên tập nền (`canEdit` trong `settings.ts`), ở mọi ngôn ngữ đọc:
+  bản dịch ngôn ngữ khác BẮT BUỘC dịch từ bản biên tập tiếng Việt; truyện ngôn ngữ khác chỉ đọc bản gốc. Gemini chỉ còn dùng để dịch bản biên tập tiếng Việt sang ngôn ngữ khác
+  (nhánh biên tập bằng Gemini ở `editor.ts` không còn được gọi).
 - Biên tập bằng Gemini (`src/core/editor.ts`, `src/core/gemini.ts`): gửi bản convert nguyên vẹn; chương > 4000 từ chia đều, không cắt giữa đoạn,
   mỗi phần ≥ 1500 từ. Model cố định theo thứ tự `MODEL_ORDER` (3.6 → 3 → 4 → 3.8, không có chọn model trong Cài đặt);
   hết quota một key -> key tiếp theo, hết mọi key -> model tiếp theo; lỗi khác (kể cả lệch số dòng) dùng chung tối đa 3 lần thử lại

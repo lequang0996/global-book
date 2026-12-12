@@ -160,10 +160,15 @@ export function readingLang(): string {
 /** Đọc bằng ngôn ngữ khác tiếng Việt -> tab Bản dịch, loại văn bản `tr:<mã>`. */
 export const translating = () => readingLang() !== 'vi';
 /**
- * Biên tập cần Gemini? Truyện Trung đọc tiếng Việt biên tập trên máy bằng HachimiMT (không cần API key);
- * Gemini chỉ dùng khi đọc ngôn ngữ khác (bản dịch) hoặc truyện không phải tiếng Trung.
+ * Chỉ truyện tiếng Trung có bản biên tập tiếng Việt (HachimiMT) và bản dịch (Gemini dịch TỪ bản biên tập tiếng Việt);
+ * truyện ngôn ngữ khác chỉ đọc bản gốc, ở mọi ngôn ngữ đọc.
  */
-export const needsGemini = (story: { lang: string } | null | undefined, tab: 'edit' | 'tr' = 'edit') => tab === 'tr' || translating() || (!!story && story.lang !== 'zh');
+export const canEdit = (story: { lang: string } | null | undefined) => !story || story.lang === 'zh';
+/**
+ * Cần API key Gemini? Bản biên tập tiếng Việt luôn do HachimiMT làm trên máy (không cần key);
+ * chỉ bản dịch sang ngôn ngữ khác (tab `tr`) gọi Gemini.
+ */
+export const needsGemini = (story: { lang: string } | null | undefined, tab: 'edit' | 'tr' = 'edit') => tab === 'tr' || (!!story && story.lang !== 'zh');
 /** Có cho chọn ngôn ngữ đọc không (chỉ khi giao diện không phải tiếng Việt). */
 export const canChooseReadLang = () => settings.value.uiLang !== 'vi';
 export const trKind = () => `tr:${readingLang()}` as const;

@@ -25,7 +25,7 @@ export const GUIDE_VI: GuideSection[] = [
     title: 'Thêm truyện',
     steps: [
       'Tab Online: thêm trang truyện bằng link, duyệt/tìm truyện, chạm truyện → "Thêm vào thư viện".',
-      'Hoặc bấm "+" để nhập file EPUB/TXT. App tự nhận diện truyện Trung/Việt và tách chương.',
+      'Hoặc bấm "+" để nhập file EPUB/TXT. App tự nhận diện truyện Trung/Việt và tách chương. Chỉ truyện tiếng Trung có bản Biên tập và bản dịch; truyện ngôn ngữ khác đọc nguyên bản.',
     ],
   },
   {
@@ -111,7 +111,7 @@ export const GUIDE_EN: GuideSection[] = [
       'Online tab: tap "+" and paste the link of a supported novel website. The site appears as a tile; open it to browse its tabs and genres or search.',
       'Story titles and blurbs on these pages are shown in Vietnamese (made by the Convert dictionary). You can search in Vietnamese or Chinese.',
       'Tap a story, then "Add to library".',
-      'You can also tap "+" in the Library to import your own EPUB/TXT file. Imported files can be edited and translated for free, just like online stories.',
+      'You can also tap "+" in the Library to import your own EPUB/TXT file. Imported Chinese files can be edited and translated for free, just like online stories; files in other languages are read as they are (editing and translation work only for Chinese stories, because every translation is made from the Vietnamese edit).',
     ],
   },
   {

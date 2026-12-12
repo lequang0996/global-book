@@ -12,7 +12,7 @@ import { getStory, listChapters, getText, putNames, type Chapter, type Story } f
 import { ChallengeError } from '../core/web/webpage';
 import { convertChapter, ensureSource, sourceHeading, touchStory, sourceIfAvailable, reorderOn } from '../core/library';
 import { dropStory, autoQueue, enqueue, active, doneJob, queue, lastError, lastErrorAt } from '../core/queue';
-import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang, needsGemini } from '../core/settings';
+import { settings, patchSettings, readingLang, translating, trKind, isPremium, canChooseReadLang, needsGemini, canEdit } from '../core/settings';
 import { langInfo, READ_LANGS } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { setTheme, themeLabel } from './Unlock';
@@ -44,7 +44,7 @@ const hasGeminiKey = () => settings.value.geminiKeys.some((k) => k.trim());
 let gateStory: Story | null = null;
 /** Tab Bản dịch (và Biên tập của truyện không phải tiếng Trung) cần API key; truyện Trung biên tập bằng HachimiMT trên máy. */
 const gateWhy = (v: Tab): '' | 'key' => (v !== 'edit' && v !== 'tr' ? '' : needsGemini(gateStory, v) && !hasGeminiKey() ? 'key' : '');
-const gateTab = (v: Tab): Tab => (gateWhy(v) ? 'convert' : v);
+const gateTab = (v: Tab): Tab => (gateWhy(v) || ((v === 'edit' || v === 'tr') && !canEdit(gateStory)) ? 'convert' : v);
 const gateGo = (_v: Tab) => void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
@@ -327,8 +327,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const tabs: { v: Tab; label: string }[] = [];
   if (story?.lang === 'zh') tabs.push({ v: 'raw', label: t('tabRaw') });
   tabs.push({ v: 'convert', label: t('tabConvert') });
-  tabs.push({ v: 'edit', label: t('tabEdit') });
-  if (translating()) tabs.push({ v: 'tr', label: langInfo(readingLang()).native });
+  if (canEdit(story)) tabs.push({ v: 'edit', label: t('tabEdit') });
+  if (translating() && canEdit(story)) tabs.push({ v: 'tr', label: langInfo(readingLang()).native });
 
   if (!story) return <div class="reader" />;
   /** Báo cáo nội dung AI (tab Biên tập / Bản dịch): gửi qua kênh Góp ý đến nhà phát triển. */

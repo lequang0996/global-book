@@ -7,7 +7,7 @@ import { signal, computed } from '@preact/signals';
 import { getChapter, getStory, getText, kvGet, kvSet, listChapters, type Story } from './db';
 import { ChallengeError, bgPaused } from './web/webpage';
 import { editChapter, translateChapter } from './editor';
-import { settings, translating, trKind, needsGemini } from './settings';
+import { settings, translating, trKind, canEdit } from './settings';
 import { mtReady } from './resources';
 import { mtParallel } from './mt/hachimi';
 import type { CancelToken } from './gemini';
@@ -238,7 +238,9 @@ async function work() {
 const AUTO_AHEAD = 2;
 
 export async function autoQueue(story: Story, idx: number) {
-  if (needsGemini(story) ? !settings.value.geminiKeys.some((k) => k.trim()) : !mtReady.value) return; // chưa có API key / chưa có HachimiMT: không biên tập
+  if (!canEdit(story)) return;
+  // bản tiếng Việt luôn cần HachimiMT; bản dịch cần thêm API key Gemini
+  if (!mtReady.value || (translating() && !settings.value.geminiKeys.some((k) => k.trim()))) return;
   if (story.lang === 'zh' && !(await dictStore.ready())) return;
   const chs = await listChapters(story.id);
   const kind: Job['kind'] = translating() ? trKind() : 'edit';
