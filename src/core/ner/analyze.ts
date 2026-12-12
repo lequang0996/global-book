@@ -331,6 +331,13 @@ async function buildCandidates(
   return out.sort((a, b) => cmpCodePoint(a.han, b.han));
 }
 
+/** Tên dính chữ đang có trong từ điển riêng (phân tích cả truyện; kết quả LAC đã nhớ nên nhanh). Trả về khoá cần xoá. */
+export async function savedJoinedNames(story: Story): Promise<{ count: number; keys: string[] }> {
+  const r = await analyzeStory(story);
+  const hit = r.candidates.filter((c) => c.split && c.exists !== null);
+  return { count: hit.length, keys: hit.flatMap((c) => [c.han, c.dictKey]) };
+}
+
 /** Nội dung file Name: `Hán=Hán Việt`, sắp theo mã Unicode, LF, không dòng trống, không xuống dòng cuối. */
 export function exportNames(cands: NameCandidate[]): string {
   const rows = new Map<string, string>();

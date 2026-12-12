@@ -81,7 +81,8 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   Ngoại lệ duy nhất (chủ app đồng ý): `splitGuard.ts` bỏ tick sẵn (nên tự lưu tên khi đọc không lưu) các tên dính chữ của từ bên cạnh
   (陈迹站 = 陈迹 + 站在, 向云羊 = 看向 + 云羊): bỏ chữ đầu/cuối còn tên đã biết và chữ đó ghép với chữ kề thành cụm VietPhrase ở ≥ ½ số chỗ;
   không tách hậu tố địa danh/tổ chức (`SUFFIX`) hay khi tên dài gặp nhiều hơn tên ngắn. Danh sách ứng viên vẫn giữ nguyên, bảng phân tích ghi chú `nerSplit`
-  và có nút lọc "Chỉ xem tên dính chữ". Bảng phân tích (cả truyện) và Từ điển riêng có nút xoá cả từ điển riêng (`clearNames`, hỏi xác nhận) để phân tích lại.
+  và có nút lọc "Chỉ xem tên dính chữ". Bảng phân tích và Từ điển riêng có nút "Xoá tất cả tên dính chữ" (`deleteNames`, hỏi xác nhận; Từ điển riêng
+  tìm bằng `savedJoinedNames`), không có nút xoá cả từ điển.
 - Ví (`src/core/wallet.ts`, `WALLET_KEYS`: kim cương, điểm danh, lượt quảng cáo/xuất/tải, gói) KHÔNG lưu dạng chữ: Preferences chỉ có khối `w`
   mã hoá AES-GCM, khoá từ bí mật của app + mã riêng của máy (`gb.dev`); sửa / chép sang máy khác thì ví về mặc định. Số dạng chữ chỉ nhận
   một lần khi nâng cấp từ bản cũ (dấu `gb.wv` + kv `wallet:v`). File .gbk (thủ công và tự động) được gzip rồi `vault.seal`; file cũ chưa mã hoá

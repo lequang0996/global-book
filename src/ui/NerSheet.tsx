@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
 import { go, toast, Sheet, confirmBox } from './kit';
-import { putNames, clearNames, type Story } from '../core/db';
+import { putNames, deleteNames, type Story } from '../core/db';
 import { settings, patchSettings } from '../core/settings';
 import { lacReady } from '../core/resources';
 import { analyzeStory, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
@@ -61,14 +61,15 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
   }, [cands, q, hideExisting, onlySplit]);
   const nExist = cands.filter((c) => c.exists !== null).length;
   const nSplit = cands.filter((c) => c.split).length;
-  /** Xoá cả từ điển riêng rồi phân tích lại (kết quả LAC đã nhớ nên chạy lại nhanh). */
-  const wipe = async () => {
-    if (!(await confirmBox(t('nerWipeConfirm', { n: nExist.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
-    const n = await clearNames(story.id);
+  const splitSaved = cands.filter((c) => c.split && c.exists !== null);
+  /** Xoá mọi tên dính chữ đang có trong từ điển riêng (tự lưu có thể dùng chữ gốc hoặc giản thể làm khoá: xoá cả hai). */
+  const wipeSplit = async () => {
+    const n = splitSaved.length;
+    if (!n || !(await confirmBox(t('nerWipeSplitConfirm', { n: n.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
+    await deleteNames(story.id, splitSaved.flatMap((c) => [c.han, c.dictKey]));
+    setCands((l) => l.map((c) => (c.split ? { ...c, exists: null, checked: false } : c)));
     toast(t('nerWiped', { n: n.toLocaleString(lang.value) }));
     onSaved?.();
-    setHideExisting(false);
-    await run();
   };
   const checked = visible.filter((i) => cands[i].checked);
 
@@ -202,11 +203,12 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                 )}
               </div>
               {nSplit > 0 && <p class="tiny faint ner-split-note">{t('nerSplitNote')}</p>}
-              {nExist > 0 && !positions && (
-                <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipe}>
-                  <Icon name="trash" size={15} /> {t('nerWipeBtn', { n: nExist.toLocaleString(lang.value) })}
+              {splitSaved.length > 0 && (
+                <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipeSplit}>
+                  <Icon name="trash" size={15} /> {t('nerWipeSplit', { n: splitSaved.length.toLocaleString(lang.value) })}
                 </button>
               )}
+
 
               <div class="ner-table">
                 <div class="ner-head">

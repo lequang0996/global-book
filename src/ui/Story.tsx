@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
-import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, clearNames, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
+import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, deleteNames, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
@@ -20,7 +20,7 @@ import { unlockExport, exportsLeft } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace, dlQuota } from '../core/download';
 import { dlStateText, DlQuotaCard } from './Downloads';
 import { saveFile } from '../core/files';
-import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
+import { exportFileName, exportNames, savedJoinedNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
 import { siteFor } from '../core/web/sites';
@@ -318,11 +318,24 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
     await deleteName(story.id, n.han);
     setNames(names!.filter((x) => x.han !== n.han));
   };
-  const wipeAll = async () => {
-    if (!names?.length || !(await confirmBox(t('dictWipeConfirm', { n: names.length.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
-    const n = await clearNames(story.id);
-    setNames([]);
-    toast(t('nerWiped', { n: n.toLocaleString(lang.value) }));
+  const [busy, setBusy] = useState(false);
+  /** Xoá các tên dính chữ (陈迹站 = 陈迹 + 站在…) khỏi từ điển riêng; tên khác giữ nguyên. */
+  const wipeJoined = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { count, keys } = await savedJoinedNames(story);
+      if (!count) return toast(t('dictNoJoined'));
+      if (!(await confirmBox(t('nerWipeSplitConfirm', { n: count.toLocaleString(lang.value) }), { danger: true, okText: t('nerWipe') }))) return;
+      await deleteNames(story.id, keys);
+      const gone = new Set(keys);
+      setNames((l) => (l || []).filter((n) => !gone.has(n.han)));
+      toast(t('nerWiped', { n: count.toLocaleString(lang.value) }));
+    } catch (e) {
+      toast((e as Error).message === 'LAC_MISSING' ? t('nerNeedModel') : (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
   const doExport = async () => {
@@ -347,8 +360,8 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
         </div>
       </div>
       {names && names.length > 0 && (
-        <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipeAll}>
-          <Icon name="trash" size={15} /> {t('dictWipe', { n: names.length.toLocaleString(lang.value) })}
+        <button class="btn btn-ghost btn-sm ner-wipe" onClick={wipeJoined} disabled={busy}>
+          {busy ? <div class="spinner" /> : <Icon name="trash" size={15} />} {t('dictWipeJoined')}
         </button>
       )}
       {names && names.length === 0 && <div class="empty">{t('dictEmpty')}</div>}
