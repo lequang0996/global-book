@@ -79,8 +79,9 @@ biên tập bằng Gemini, dịch sang ngôn ngữ khác, TTS, AdMob, Play Billi
   `scripts/wasm/lac.as.ts` (AssemblyScript, nhúng base64)), `src/core/ner/analyze.ts` (cộng dồn theo thứ tự chương, loại đầu tiên, PhienAm của từ điển QT),
   `src/core/ner/names.ts` (Hán Việt). Không thêm bộ lọc/heuristic riêng vào danh sách ứng viên. Từ trang truyện luôn phân tích cả truyện (chỉ các chương đã tải).
   Ngoại lệ duy nhất (chủ app đồng ý): `splitGuard.ts` bỏ tick sẵn (nên tự lưu tên khi đọc không lưu) các tên dính chữ của từ bên cạnh
-  (陈迹站 = 陈迹 + 站在, 向云羊 = 看向 + 云羊): bỏ chữ đầu/cuối còn tên đã biết và chữ đó ghép với chữ kề thành cụm VietPhrase ở ≥ ½ số chỗ;
+  (陈迹站 = 陈迹 + 站在, 向云羊 = 看向 + 云羊): bỏ 1 chữ (tên người: 1–2 chữ, vd. 陈迹策马) ở đầu/cuối còn tên đã biết và phần bỏ đi ghép với chữ kề (hoặc tự nó) thành cụm VietPhrase ở ≥ ½ số chỗ;
   không tách hậu tố địa danh/tổ chức (`SUFFIX`) hay khi tên dài gặp nhiều hơn tên ngắn. Danh sách ứng viên vẫn giữ nguyên, bảng phân tích ghi chú `nerSplit`
+  (số "đã có / chưa có" đếm theo mục từ điển giản thể, nên khớp với số tên trong Từ điển riêng)
   và có nút lọc "Chỉ xem tên dính chữ". Bảng phân tích có nút xoá các tên ĐÃ TÍCH đang có trong từ điển riêng (`deleteNames`, hỏi xác nhận);
   không có nút xoá cả từ điển.
 - Ví (`src/core/wallet.ts`, `WALLET_KEYS`: kim cương, điểm danh, lượt quảng cáo/xuất/tải, gói) KHÔNG lưu dạng chữ: Preferences chỉ có khối `w`

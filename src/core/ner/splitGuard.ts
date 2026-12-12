@@ -36,31 +36,36 @@ export async function markSplitNames(
     if (ch.length < 3) continue;
     const ctx = (lines.get(x) || []).slice(0, MAX_CTX);
     if (!ctx.length) continue;
-    for (const side of ['tail', 'head'] as const) {
-      const y = side === 'tail' ? ch.slice(0, -1).join('') : ch.slice(1).join('');
-      const lone = side === 'tail' ? ch[ch.length - 1] : ch[0];
-      if (side === 'tail' && SUFFIX.has(lone)) continue;
-      // tên dài gặp nhiều hơn tên ngắn: tên dài mới là tên thật (坤宁宫 nhiều hơn 坤宁)
-      if ((counts.get(x) || 0) > (counts.get(y) || 0) && !storyNames.has(y)) continue;
-      if (!(await known(y, c.count))) continue;
-      let seen = 0, glued = 0;
-      for (const l of ctx) {
-        for (let at = l.indexOf(x); at >= 0; at = l.indexOf(x, at + x.length)) {
-          seen++;
-          const near = side === 'tail' ? l.slice(at + x.length, at + x.length + 4) : l.slice(Math.max(0, at - 4), at);
-          for (let n = Math.min(4, near.length); n >= 1; n--) {
-            const phrase = side === 'tail' ? lone + near.slice(0, n) : near.slice(near.length - n) + lone;
-            if (await isVp(phrase)) {
-              glued++;
-              break;
+    // bỏ 1 hoặc 2 chữ ở cuối / đầu (陈迹 + 站在, 陈迹 + 策马), phần còn lại ≥ 2 chữ
+    search: for (const side of ['tail', 'head'] as const) {
+      // bỏ 2 chữ chỉ với tên người (陈迹策马); địa danh / tổ chức hay ghép 2 tên (京城太医院, 中军都督府)
+      for (let k = 1; k <= (c.type === 'PER' ? 2 : 1) && ch.length - k >= 2; k++) {
+        const y = side === 'tail' ? ch.slice(0, -k).join('') : ch.slice(k).join('');
+        const lone = side === 'tail' ? ch.slice(-k).join('') : ch.slice(0, k).join('');
+        if (side === 'tail' && [...lone].some((z) => SUFFIX.has(z))) continue;
+        // tên dài gặp nhiều hơn tên ngắn: tên dài mới là tên thật (坤宁宫 nhiều hơn 坤宁)
+        if ((counts.get(x) || 0) > (counts.get(y) || 0) && !storyNames.has(y)) continue;
+        if (!(await known(y, c.count))) continue;
+        let seen = 0, glued = 0;
+        for (const l of ctx) {
+          for (let at = l.indexOf(x); at >= 0; at = l.indexOf(x, at + x.length)) {
+            seen++;
+            const near = side === 'tail' ? l.slice(at + x.length, at + x.length + 4) : l.slice(Math.max(0, at - 4), at);
+            // n = 0: phần bị bỏ tự nó là một từ (策马)
+            for (let n = Math.min(4, near.length); n >= (k > 1 ? 0 : 1); n--) {
+              const phrase = side === 'tail' ? lone + near.slice(0, n) : near.slice(near.length - n) + lone;
+              if (await isVp(phrase)) {
+                glued++;
+                break;
+              }
             }
           }
         }
-      }
-      if (seen && glued * 2 >= seen) {
-        c.checked = false;
-        c.split = y;
-        break;
+        if (seen && glued * 2 >= seen) {
+          c.checked = false;
+          c.split = y;
+          break search;
+        }
       }
     }
   }

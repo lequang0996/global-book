@@ -59,7 +59,9 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
     });
     return out;
   }, [cands, q, hideExisting, onlySplit]);
-  const nExist = cands.filter((c) => c.exists !== null).length;
+  // đếm theo mục từ điển (khoá giản thể): 鍾粹宮 và 鐘粹宮 là một mục, khớp với số tên trong Từ điển riêng
+  const nExist = new Set(cands.filter((c) => c.exists !== null).map((c) => c.dictKey)).size;
+  const nNew = new Set(cands.filter((c) => c.exists === null).map((c) => c.dictKey)).size;
   const nSplit = cands.filter((c) => c.split).length;
   const checked = visible.filter((i) => cands[i].checked);
   /** Tên đang tích mà đã có trong từ điển riêng: có thể xoá khỏi từ điển. */
@@ -170,7 +172,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
               <span>{t('nerStatNames')}</span>
             </div>
             <div>
-              <b>{cands.length - nExist}</b>
+              <b>{nNew}</b>
               <span>{t('nerStatNew')}</span>
             </div>
             <div>
