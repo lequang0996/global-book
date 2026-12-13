@@ -6,7 +6,7 @@
  */
 import { signal } from '@preact/signals';
 import { NativePurchases, PURCHASE_TYPE, type Product } from '@capgo/native-purchases';
-import { PLAY_PRODUCTS } from './env';
+import { PLAY_PRODUCTS, ADS_TEST } from './env';
 import { isNative } from './platform';
 import { patchSettings, settings, type Tier } from './settings';
 import { applyTier, suppressAppOpen } from './ads';
@@ -31,6 +31,11 @@ export async function initBilling(): Promise<void> {
   if (!isNative) {
     // bản web dev (npm run dev) dùng gói Pro để thử mọi tính năng; bản build web/app không có
     if (import.meta.env.DEV) await setTier('pro');
+    return;
+  }
+  // bản APK thử (quảng cáo test, CI artifact globalbook-release-apk) luôn chạy gói Pro để thử mọi tính năng; bản AAB lên Play dùng gói thật
+  if (ADS_TEST) {
+    await setTier('pro');
     return;
   }
   try {

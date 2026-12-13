@@ -51,7 +51,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   thì dịch lại câu đó để nguyên chữ Hán; tiêu đề lấy từ bản convert; sau đó `tidyLines` (viết hoa đầu câu) + `checkHeading`. Không gọi Gemini, không cần API key,
   mỗi lần một chương (`maxParallel`). Model là `hachimi.zip` (encoder.onnx, decoder.onnx, tok.json) trong thư mục NER trên Drive, tải cùng lượt đầu
   với từ điển (không bắt buộc để mở app, `mtReady`), lưu mã hoá `mt:enc`/`mt:dec`/`mt:tok`; CI cache tự có vì `res_mirror` lấy cả thư mục NER.
-  Bản web dev đọc file đặt ở `.devdrive/mt/`. Trang Tài nguyên ghi cấu hình máy tối thiểu / nên dùng (`MtSpecs`). Giao diện tiếng Việt ẩn ô API key Gemini
+  Bản web dev đọc file đặt ở `.devdrive/mt/`. Giao diện KHÔNG ghi tên model: gọi là "AI chuyên dụng" (en: dedicated AI); NER trên giao diện gọi là "Phân tích Names". Trang Tài nguyên ghi cấu hình máy tối thiểu / nên dùng (`MtSpecs`). Giao diện tiếng Việt ẩn ô API key Gemini
   (chỉ hiện khi đã có key hoặc được chuyển tới). Chỉ truyện tiếng Trung có tab Biên tập / bản dịch / "Biên tập cả truyện" / tự biên tập nền (`canEdit` trong `settings.ts`), ở mọi ngôn ngữ đọc:
   bản dịch ngôn ngữ khác BẮT BUỘC dịch từ bản biên tập tiếng Việt; truyện ngôn ngữ khác chỉ đọc bản gốc. Gemini chỉ còn dùng để dịch bản biên tập tiếng Việt sang ngôn ngữ khác
   (nhánh biên tập bằng Gemini ở `editor.ts` không còn được gọi).
@@ -89,6 +89,15 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Báo cáo nội dung AI (chính sách AI của Google Play; `src/ui/Report.tsx`): tab Biên tập/bản dịch có nút "Báo cáo nội dung" cuối chương và "Báo cáo"
   trên thanh bôi đen; chọn lý do (bắt buộc), ghi chú, email tuỳ chọn; gửi qua cùng action `feedback` với `kind: 'report'` (tiêu đề email
   "Báo cáo nội dung AI"), kèm tên truyện, chương, bản nào, đoạn bôi đen (≤ 2000 ký tự). Chung giới hạn 5 lần/giờ; dev ghi `.devdrive/report/`.
+- Ô gõ chữ (tìm kiếm, tên, ghi chú, sửa chữ…) dùng `TextInput` / `TextArea` trong `kit.tsx` (không ghi giá trị vào ô khi đang gõ),
+  không dùng `<input value=…>` có điều khiển: app ghi lại giá trị làm hỏng chữ đang soạn của bàn phím Telex/VNI trên điện thoại.
+- Mục lục (`ChapterList` trong `Story.tsx`, dùng ở trang truyện và trình đọc): nút sắp xếp Tăng dần / Giảm dần (nhớ trên máy, `gb.tocDesc`),
+  nút lên đầu / xuống cuối chỉ hiện khi đang lướt danh sách (> 30 chương).
+- Nghe (TTS, `tts.ts`): nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ;
+  khi đang nghe `ReaderAudioPlugin` giữ ưu tiên tiến trình WebView cả lúc chạy nền (`setRendererPriorityPolicy`, không thì Android đóng băng vòng đọc sau vài phút);
+  quay lại app mà câu đang đọc kẹt quá lâu thì đọc lại câu đó. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe: cho thông báo điều khiển nghe nền.
+- Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nhưng vẫn hiện quảng cáo test (`adFree` trong `ads.ts`);
+  bản AAB lên Play dùng gói thật và quảng cáo thật.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
 - Trang Hướng dẫn sử dụng có HAI bản riêng trong `src/ui/guideContent.ts` (`GUIDE_VI` ngắn gọn, `GUIDE_EN` giải thích kỹ quy trình Nguyên văn → Convert → Biên tập → bản dịch, API key, xoay key/model); đổi tính năng thì sửa cả hai.

@@ -1,10 +1,11 @@
 import { useSecureScreen } from '../core/guard';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey, TextInput } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
@@ -201,19 +202,45 @@ export function StoryPage({ id }: { id: string }) {
 }
 
 /** Mục lục đầy đủ (không phân trang) có tìm kiếm; cuộn tới chương đang đọc. */
+/** Thứ tự mục lục (dùng chung trang truyện và trình đọc, nhớ trên máy): tăng dần / giảm dần */
+const tocDesc = signal(localStorage.getItem('gb.tocDesc') === '1');
+const toggleTocOrder = () => {
+  tocDesc.value = !tocDesc.value;
+  try {
+    localStorage.setItem('gb.tocDesc', tocDesc.value ? '1' : '0');
+  } catch {
+    /* bỏ qua */
+  }
+};
+
 export function ChapterList({ story, chapters, onOpen, current }: { story: S; chapters: Chapter[]; onOpen: (idx: number) => void; current?: number }) {
   const [q, setQ] = useState('');
   const cur = current ?? story.lastChapter;
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
     const all = chapters.map((c, i) => ({ c, i }));
-    if (!k) return all;
-    return all.filter(({ c }) => `${c.number} ${c.title} ${c.viTitle}`.toLowerCase().includes(k));
-  }, [chapters, q]);
+    const hit = k ? all.filter(({ c }) => `${c.number} ${c.title} ${c.viTitle}`.toLowerCase().includes(k)) : all;
+    return tocDesc.value ? hit.reverse() : hit;
+  }, [chapters, q, tocDesc.value]);
   useEffect(() => {
     if (current === undefined) return;
     requestAnimationFrame(() => document.getElementById(`ch-${current}`)?.scrollIntoView({ block: 'center' }));
   }, [current, chapters.length]);
+  // nút lên đầu / xuống cuối: chỉ hiện khi đang lướt danh sách (ẩn sau 3,5 giây không cuộn)
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolling, setScrolling] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const on = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r || r.top > innerHeight * 0.4 || r.bottom < innerHeight * 0.6) return setScrolling(false);
+      setScrolling(true);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setScrolling(false), 3500);
+    };
+    document.addEventListener('scroll', on, true);
+    return () => (document.removeEventListener('scroll', on, true), clearTimeout(timer));
+  }, []);
   const zh = story.lang === 'zh';
   const web = story.kind === 'web';
   const job = dlJobs.value[story.id];
@@ -231,7 +258,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
   }, [story.id, trLang, tick]);
   void dlDone.value; // cập nhật khi có chương tải xong
   return (
-    <div class="chl">
+    <div class="chl" ref={box}>
       {web && job && job.state !== 'done' && (
         <div class="dl-card col">
           <div class="row" style={{ gap: '12px', width: '100%' }}>
@@ -253,7 +280,7 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
       )}
       <div class="search chl-search">
         <Icon name="search" size={18} />
-        <input class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <TextInput class="input" placeholder={t('searchChapters')} value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         {q && <span class="chl-count">{shown.length}</span>}
       </div>
       <div class="chl-legend">
@@ -271,6 +298,10 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
         <span>
           <i class="dot" /> {t('statusOnline')}
         </span>
+        <button class="chl-sort" onClick={toggleTocOrder} aria-label={t('tocOrder')}>
+          <Icon name={tocDesc.value ? 'sortDesc' : 'sortAsc'} size={16} />
+          {tocDesc.value ? t('tocDesc') : t('tocAsc')}
+        </button>
       </div>
       {shown.length === 0 ? (
         <div class="empty small">{t('noChapterFound')}</div>
@@ -302,8 +333,31 @@ export function ChapterList({ story, chapters, onOpen, current }: { story: S; ch
           })}
         </div>
       )}
+      {shown.length > 30 && (
+        <div class={`chl-jump ${scrolling ? 'on' : ''}`}>
+          <div class="chl-jump-in">
+          <button class="icon-btn" aria-label={t('tocTop')} title={t('tocTop')} onClick={() => jumpTo(shown[0].c.idx, 'start')}>
+            <Icon name="chevronUp" size={20} />
+          </button>
+          <button class="icon-btn" aria-label={t('tocBottom')} title={t('tocBottom')} onClick={() => jumpTo(shown[shown.length - 1].c.idx, 'end')}>
+            <Icon name="chevronDown" size={20} />
+          </button>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+/** Mục lục dài: nhảy lên chương đầu / xuống chương cuối (cuộn đúng khung đang cuộn: trang truyện hoặc bảng mục lục). */
+function jumpTo(idx: number, block: 'start' | 'end') {
+  // các dòng dùng content-visibility (chiều cao ước lượng): cuộn lại vài khung hình cho tới khi vị trí đứng yên
+  let n = 0;
+  const go = () => {
+    document.getElementById(`ch-${idx}`)?.scrollIntoView({ block, behavior: 'instant' as ScrollBehavior });
+    if (++n < 6) requestAnimationFrame(go);
+  };
+  go();
 }
 
 // ---------------------------------------------------------------- NER
@@ -351,7 +405,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
           <div class="dict-tools">
             <div class="search grow">
               <Icon name="search" size={18} />
-              <input class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+              <TextInput class="input" value={q} placeholder={t('dictSearch', { n: names.length.toLocaleString(lang.value) })} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
             </div>
             <button class="dict-export" onClick={doExport} aria-label={t('dictExport')} title={t('dictExport')}>
               <Icon name={isPro() ? 'download' : 'lock'} size={16} />
@@ -365,7 +419,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
                 <span class="dict-han">{n.han}</span>
                 <label class="dict-in">
                   <span>{t('hanviet')}</span>
-                  <input value={n.vi} onChange={(e) => upd(n, { vi: (e.target as HTMLInputElement).value })} />
+                  <TextInput value={n.vi} onChange={(e) => upd(n, { vi: (e.target as HTMLInputElement).value })} />
                 </label>
                 <label class="dict-in">
                   <span>Pinyin</span>

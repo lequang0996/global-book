@@ -52,6 +52,8 @@ let lang = 'vi-VN';
 let opts: SpeakOpts = { title: '' };
 let bgOn = false;
 let listening = false;
+/** lúc bắt đầu đọc câu hiện tại (phát hiện câu bị kẹt: giọng đọc bị app khác ngắt mà không báo xong) */
+let segAt = 0;
 
 export function splitSegments(lines: string[]): Seg[] {
   const out: Seg[] = [];
@@ -115,6 +117,8 @@ async function loop(my: number) {
       if (sleepDue()) sleepTimer.value = 'chapter';
       const s = segs[pos];
       ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
+      segAt = Date.now();
+      remember(); // nhớ câu đang đọc ngay (app bị tắt / bị đóng khi đang nghe thì mở lại nghe tiếp từ đây)
       try {
         const st = settings.value;
         await TextToSpeech.speak({
@@ -246,6 +250,18 @@ export async function preview(text: string, language: string) {
     ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
   }).catch(() => {});
 }
+
+// quay lại app mà câu đang đọc đã quá lâu không xong (giọng đọc bị app khác chiếm âm thanh, bị hệ thống ngắt) -> đọc lại từ câu đó
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || ttsState.value !== 'playing' || !segs[pos]) return;
+    const rate = Math.max(0.3, settings.value.ttsRate || 1);
+    const limit = (segs[pos].text.length * 250) / rate + 20_000;
+    if (Date.now() - segAt < limit) return;
+    token++;
+    void TextToSpeech.stop().catch(() => {});
+    void loop(token);
+  });
 
 // ---------------------------------------------------------------- nhớ chỗ đang nghe (tắt rồi bật lại thì đọc tiếp)
 const RESUME_KEY = 'gb.ttsResume';

@@ -7,7 +7,7 @@ import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { t } from "../i18n";
 import { Icon } from "./icons";
-import { Cover, go, goHub, Sheet, toast, pickFile } from "./kit";
+import { Cover, go, goHub, Sheet, toast, pickFile, TextInput } from "./kit";
 import { stories, importText, importEpub, importUrl } from "../core/library";
 import { settings } from "../core/settings";
 import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
@@ -198,7 +198,7 @@ export function Library() {
         {list.length > 0 && (
           <label class="lib-search">
             <Icon name="search" size={18} />
-            <input
+            <TextInput
               placeholder={t("searchStories")}
               value={q}
               onInput={(e) => setQ((e.target as HTMLInputElement).value)}

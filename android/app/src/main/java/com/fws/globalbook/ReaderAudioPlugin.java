@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
@@ -44,6 +45,7 @@ public class ReaderAudioPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         getContext().stopService(new Intent(getContext(), ReaderAudioService.class));
+        keepRenderer(false);
         call.resolve();
     }
 
@@ -55,10 +57,27 @@ public class ReaderAudioPlugin extends Plugin {
                 .putExtra("text", call.getString("text", ""))
                 .putExtra("playing", call.getBoolean("playing", true));
             ContextCompat.startForegroundService(getContext(), i);
+            keepRenderer(true);
             call.resolve();
         } catch (Exception e) {
             call.reject(e.getMessage());
         }
+    }
+
+    /**
+     * Vòng đọc TTS chạy bằng JS trong WebView. Mặc định Android hạ ưu tiên tiến trình hiển thị của WebView khi app
+     * không còn trên màn hình (sang app khác, tắt màn hình), sau vài phút có thể bị đóng băng / đóng -> giọng đọc tắt.
+     * Khi đang nghe thì giữ ưu tiên cao cả lúc chạy nền; tắt nghe thì trả lại mặc định.
+     */
+    private void keepRenderer(boolean on) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getActivity() == null) return;
+        getActivity().runOnUiThread(() -> {
+            try {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private void askNotificationPermission() {

@@ -2,7 +2,7 @@
 import { useState } from "preact/hooks";
 import { t } from "../i18n";
 import { Icon } from "./icons";
-import { Sheet, pickFile, toast } from "./kit";
+import { Sheet, pickFile, toast, TextArea } from "./kit";
 import {
   countWords,
   sendFeedback,
@@ -58,7 +58,7 @@ export function FeedbackSheet({ onClose }: { onClose: () => void }) {
       <p class="small faint" style={{ margin: "0 0 10px" }}>
         {t("fbIntro")}
       </p>
-      <textarea
+      <TextArea
         class="textarea fb-text"
         rows={9}
         value={text}

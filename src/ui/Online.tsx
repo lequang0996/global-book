@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import { Icon } from './icons';
-import { Cover, PageHeader, Sheet, back, confirmBox, go, route, toast } from './kit';
+import { Cover, PageHeader, Sheet, back, confirmBox, go, route, toast, TextInput } from './kit';
 import { HomeHeader, storyTitle } from './Library';
 import { isNative } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
@@ -277,7 +277,7 @@ function SourcePage({ src, site }: { src: WebSource; site: SiteAdapter }) {
         {!site.noSearch && (
         <label class="lib-search">
           <Icon name="search" size={18} />
-          <input
+          <TextInput
             placeholder={t('onlineSearch', { name: src.id })}
             value={q}
             enterKeyHint="search"

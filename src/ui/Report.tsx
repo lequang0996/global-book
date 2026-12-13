@@ -7,7 +7,7 @@ import { useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { t } from '../i18n';
 import { Icon } from './icons';
-import { Sheet, toast } from './kit';
+import { Sheet, toast, TextArea } from './kit';
 import { countWords, sendFeedback } from '../core/feedback';
 import { RemoteError } from '../core/remote';
 
@@ -81,7 +81,7 @@ export function ReportSheet({ target, onClose }: { target: ReportTarget; onClose
           </button>
         ))}
       </div>
-      <textarea
+      <TextArea
         class="textarea"
         rows={3}
         value={note}

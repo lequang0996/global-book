@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askGeminiKey } from './kit';
+import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askGeminiKey, TextInput, TextArea } from './kit';
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
@@ -833,7 +833,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       {find !== null && (
         <div class="rd-find">
           <Icon name="search" size={18} />
-          <input
+          <TextInput
             autoFocus
             value={find}
             placeholder={t('rdFindPh')}
@@ -864,7 +864,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
           </div>
           <div class="field">
             <label>{t('fixTo')}</label>
-            <textarea class="textarea" rows={3} value={fix.to} onInput={(e) => setFix({ ...fix, to: (e.target as HTMLTextAreaElement).value })} />
+            <TextArea class="textarea" rows={3} value={fix.to} onInput={(e) => setFix({ ...fix, to: (e.target as HTMLTextAreaElement).value })} />
           </div>
           <button
             class="btn btn-primary btn-block"
@@ -1326,7 +1326,7 @@ function WordSheet({ story, src, initial, kind, onClose, onSaved }: { story: Sto
         </dl>
         <div class="field">
           <label>{t('wordMeaning')}</label>
-          <input class="input" value={meaning} onInput={(e) => setMeaning((e.target as HTMLInputElement).value)} />
+          <TextInput class="input" value={meaning} onInput={(e) => setMeaning((e.target as HTMLInputElement).value)} />
         </div>
         <div class="word-save">
           <button class="btn btn-primary" onClick={saveStory} disabled={!meaning.trim()}>

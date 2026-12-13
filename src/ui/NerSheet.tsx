@@ -2,7 +2,7 @@ import { useSecureScreen } from '../core/guard';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { go, toast, Sheet, confirmBox } from './kit';
+import { go, toast, Sheet, confirmBox, TextInput } from './kit';
 import { putNames, deleteNames, type Story } from '../core/db';
 import { settings, patchSettings } from '../core/settings';
 import { lacReady } from '../core/resources';
@@ -193,7 +193,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
               <div class="ner-tools">
                 <div class="search grow">
                   <Icon name="search" size={18} />
-                  <input class="input" value={q} placeholder={t('nerFilter')} onInput={(e) => (setQ((e.target as HTMLInputElement).value), setLimit(PAGE))} />
+                  <TextInput class="input" value={q} placeholder={t('nerFilter')} onInput={(e) => (setQ((e.target as HTMLInputElement).value), setLimit(PAGE))} />
                 </div>
                 {nExist > 0 && (
                   <button class={`ner-type ${hideExisting ? 'on' : ''}`} onClick={() => setHideExisting(!hideExisting)}>
@@ -231,7 +231,7 @@ export function NerSheet({ story, onClose, positions, autoRun = false, onSaved }
                         <Icon name="check" size={14} stroke={3} />
                       </button>
                       <span class="ner-han">{c.han}</span>
-                      <input class="ner-in" value={c.vi} aria-label={t('hanviet')} onInput={(e) => upd(i, { vi: (e.target as HTMLInputElement).value })} />
+                      <TextInput class="ner-in" value={c.vi} aria-label={t('hanviet')} onInput={(e) => upd(i, { vi: (e.target as HTMLInputElement).value })} />
                       <input class="ner-in py" value={c.pinyin} aria-label={t('nerColPinyin')} onInput={(e) => upd(i, { pinyin: (e.target as HTMLInputElement).value })} />
                       <span class="ner-count">{c.count.toLocaleString(lang.value)}</span>
                       <span class={`ner-badge t-${c.type}`}>{typeLabel(c.type)}</span>

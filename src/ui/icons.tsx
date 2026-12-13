@@ -138,6 +138,8 @@ const P: Record<string, JSX.Element> = {
   ),
   chevronDown: <path d="m5 9 7 7 7-7" />,
   chevronUp: <path d="m5 15 7-7 7 7" />,
+  sortAsc: <path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M13 6h3M13 11h5M13 16h7" />,
+  sortDesc: <path d="M7 20V4M3.5 7.5 7 4l3.5 3.5M13 6h7M13 11h5M13 16h3" />,
   filter: <path d="M4 5h16l-6 7.5V19l-4 1.5v-8L4 5Z" />,
   gauge: (
     <>

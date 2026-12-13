@@ -1,9 +1,33 @@
 /** Thành phần giao diện dùng chung: điều hướng, toast, sheet/modal, hộp xác nhận, bìa sách. */
 import { signal } from '@preact/signals';
-import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Icon, type IconName } from './icons';
 import { t } from '../i18n';
+
+// ---------------------------------------------------------------- ô nhập chữ
+/**
+ * Ô nhập không bị app ghi đè khi đang gõ: bàn phím tiếng Việt (Telex/VNI của Gboard, Laban Key…) soạn chữ ngay trong ô,
+ * app ghi lại giá trị vào ô (kể cả giá trị cũ một nhịp) làm hỏng chữ đang soạn nên không gõ được dấu.
+ * Chỉ ghi giá trị vào ô khi ô không được chọn hoặc khi xoá trắng (nút ×).
+ */
+function useOwnValue<T extends HTMLInputElement | HTMLTextAreaElement>(value: unknown) {
+  const ref = useRef<T>(null);
+  const v = value == null ? '' : String(value);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && el.value !== v && (document.activeElement !== el || v === '')) el.value = v;
+  }, [v]);
+  return [ref, v] as const;
+}
+export function TextInput({ value, ...rest }: JSX.IntrinsicElements['input']) {
+  const [ref, v] = useOwnValue<HTMLInputElement>(value);
+  return <input {...(rest as any)} ref={ref} defaultValue={v} />;
+}
+export function TextArea({ value, ...rest }: JSX.IntrinsicElements['textarea']) {
+  const [ref, v] = useOwnValue<HTMLTextAreaElement>(value);
+  return <textarea {...(rest as any)} ref={ref} defaultValue={v} />;
+}
 
 // ---------------------------------------------------------------- điều hướng
 export type Route =

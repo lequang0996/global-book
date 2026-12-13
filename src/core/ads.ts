@@ -12,6 +12,9 @@ import { App } from '@capacitor/app';
 import { AD_IDS, ADS_TEST } from './env';
 import { isNative, todayKey } from './platform';
 import { settings, patchSettings, isPremium } from './settings';
+
+/** Plus/Pro tắt quảng cáo; bản APK thử (quảng cáo test) luôn chạy gói Pro nhưng vẫn hiện quảng cáo test để kiểm tra. */
+const adFree = () => isPremium() && !ADS_TEST;
 import { ttsState, pause as ttsPause, resume as ttsResume } from './tts';
 import { rewardsAllowed } from './guard';
 
@@ -70,7 +73,7 @@ export async function initAds(): Promise<void> {
     // Quảng cáo tải lần lượt, không bao giờ cùng lúc: mỗi quảng cáo là một WebView vẽ chung luồng GPU với giao diện app,
     // nhiều cái cùng vẽ (thêm video của quảng cáo tặng thưởng) làm driver đồ hoạ của trình giả lập (BlueStacks) sập.
     // Quảng cáo tặng thưởng chỉ tải khi người dùng bấm xem (watchRewarded).
-    if (!isPremium()) {
+    if (!adFree()) {
       // mở app lạnh: chỉ từ lần mở thứ 2 trở đi; hiện quảng cáo mở app trước, banner sau khi nó đóng
       if (settings.value.launches >= 2 && appOpenDue()) {
         await loadAppOpen();
@@ -88,7 +91,7 @@ export async function initAds(): Promise<void> {
 }
 
 export async function showBanner() {
-  if (!adsReady.value || isPremium() || bannerShown) return;
+  if (!adsReady.value || adFree() || bannerShown) return;
   try {
     await AdMob.showBanner({ adId: AD_IDS.banner, adSize: BannerAdSize.ADAPTIVE_BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0, isTesting: ADS_TEST });
     bannerShown = true;
@@ -109,7 +112,7 @@ export async function hideBanner() {
 }
 
 async function loadAppOpen() {
-  if (!adsReady.value || isPremium() || appOpenLoaded) return;
+  if (!adsReady.value || adFree() || appOpenLoaded) return;
   try {
     await AdMob.loadAppOpen({ adId: AD_IDS.appOpen });
     appOpenLoaded = true;
@@ -125,7 +128,7 @@ function appOpenDue(): boolean {
 
 let interLoaded = false;
 async function loadInterstitial() {
-  if (!adsReady.value || isPremium() || interLoaded) return;
+  if (!adsReady.value || adFree() || interLoaded) return;
   try {
     await AdMob.prepareInterstitial({ adId: AD_IDS.interstitial, isTesting: ADS_TEST });
     interLoaded = true;
@@ -183,7 +186,7 @@ function startTtsAdClock() {
 /** Đủ 1 giờ nghe: tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp. Trả về true nếu đã hiện. */
 function tryTtsAd(): boolean {
   const now = Date.now();
-  if (ttsAdBusy || ttsListenMs < TTS_AD_EVERY || ttsState.value !== 'playing' || isPremium()) return false;
+  if (ttsAdBusy || ttsListenMs < TTS_AD_EVERY || ttsState.value !== 'playing' || adFree()) return false;
   if (!adsReady.value || !fullscreenFree(now)) return false;
   if (!interLoaded) return void loadInterstitial(), false;
   ttsAdBusy = true;
@@ -210,7 +213,7 @@ function onResume() {
 }
 
 export async function onChapterChange(listening: boolean): Promise<void> {
-  if (!isNative || isPremium()) return;
+  if (!isNative || adFree()) return;
   const s = settings.value;
   const n = (s.interChapters || 0) + 1;
   const now = Date.now();
@@ -226,7 +229,7 @@ export async function onChapterChange(listening: boolean): Promise<void> {
 
 /** Hiện quảng cáo mở app: tối đa 1 lần / 5 phút, không hiện ngay sau quảng cáo tặng thưởng hay khi đang mua gói. Trả về true nếu đã hiện. */
 export async function showAppOpen(): Promise<boolean> {
-  if (!adsReady.value || isPremium() || !appOpenDue()) return false;
+  if (!adsReady.value || adFree() || !appOpenDue()) return false;
   if (!appOpenLoaded) {
     void loadAppOpen();
     return false;
@@ -291,7 +294,7 @@ export async function showPrivacyOptions() {
 
 /** Gọi khi gói Premium thay đổi. */
 export async function applyTier() {
-  if (isPremium()) await hideBanner();
+  if (adFree()) await hideBanner();
   else if (adsReady.value) {
     await showBanner();
     setTimeout(() => void loadAppOpen(), AD_GAP * 3);

@@ -243,6 +243,20 @@ async function main() {
   });
 
   if (fileId) {
+    await step('Mục lục: sắp xếp tăng / giảm dần', async () => {
+      await ev(`${T}.go({name:'story',id:'${fileId}'});return 1`);
+      await waitFor(`return document.querySelector('.chl-sort')?1:0`, 8000, 500);
+      const firstNum = `return document.querySelector('.chl-list .chx-n')?.textContent||''`;
+      const a = await ev(firstNum);
+      await ev(`document.querySelector('.chl-sort').click();return 1`);
+      await sleep(600);
+      const b = await ev(firstNum);
+      await ev(`document.querySelector('.chl-sort').click();return 1`);
+      await sleep(400);
+      if (a === b) fail(`thứ tự không đổi (${a})`);
+      return `${a} -> ${b}`;
+    }, { soft: true });
+
     await step('Trình đọc: convert chương 1 và 2', async () => {
       for (const idx of [0, 1]) {
         await ev(`${T}.go({name:'reader',id:'${fileId}',idx:${idx}});return 1`);
