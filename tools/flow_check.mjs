@@ -282,7 +282,8 @@ async function main() {
       if (out !== 'x flow-fix-b y') fail('kết quả ' + out);
     });
 
-    await step('Chặn chụp màn hình trong trình đọc (FLAG_SECURE), mở lại được sau khi thoát', async () => {
+    // bản APK thử (flow_check chỉ chạy trên bản này) cố ý KHÔNG chặn chụp / quay màn hình; bản Play vẫn chặn (guard.ts setSecure)
+    await step('Bản APK thử không chặn chụp màn hình trong trình đọc (FLAG_SECURE tắt)', async () => {
       const secure = () => /FLAG_SECURE|\bSECURE\b/.test(adb('shell', 'dumpsys', 'window', 'windows').split('\n').filter((l) => /com\.fws\.globalbook|mAttrs|fl=/.test(l)).join(' '));
       await ev(`${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
       await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
@@ -291,8 +292,7 @@ async function main() {
       await ev(`${T}.back();return 1`);
       await sleep(1500);
       const after = secure();
-      if (!inReader) fail('trình đọc chưa bật FLAG_SECURE');
-      if (after) fail('thoát trình đọc vẫn còn FLAG_SECURE');
+      if (inReader || after) fail('bản APK thử vẫn bật FLAG_SECURE');
     });
 
     await step('Sắp lại trật tự câu: nút trên thanh trình đọc (tắt rồi bật lại, chương vẫn hiện đủ)', async () => {
