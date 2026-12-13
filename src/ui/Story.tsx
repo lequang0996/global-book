@@ -18,7 +18,7 @@ import { mtReady } from '../core/resources';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
-import { unlockExport, exportsLeft } from './Unlock';
+import { unlockExport, leftLabel } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace, dlQuota } from '../core/download';
 import { dlStateText, DlQuotaCard } from './Downloads';
 import { saveFile } from '../core/files';
@@ -181,7 +181,7 @@ export function StoryPage({ id }: { id: string }) {
               )}
               <button class="action" onClick={() => setSheet('export')}>
                 <Icon name={isPro() ? 'share' : 'lock'} size={20} /> {t('exportEpub')}
-                <span class="badge gold" style={{ marginLeft: 'auto' }}>{exportsLeft('epub').max - exportsLeft('epub').used}/{exportsLeft('epub').max}</span>
+                <span class="badge gold" style={{ marginLeft: 'auto' }}>{leftLabel('epub')}</span>
               </button>
               <button class="action" onClick={onDelete} style={{ color: 'var(--danger)' }}>
                 <Icon name="trash" size={20} /> {t('deleteStory')}
@@ -413,7 +413,7 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
             <button class="dict-export" onClick={doExport} aria-label={t('dictExport')} title={t('dictExport')}>
               <Icon name={isPro() ? 'download' : 'lock'} size={16} />
               TXT
-              <span class="badge gold">{exportsLeft('dict').max - exportsLeft('dict').used}/{exportsLeft('dict').max}</span>
+              <span class="badge gold">{leftLabel('dict')}</span>
             </button>
           </div>
           <div class="dict-list">

@@ -102,7 +102,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
   của app (`bgHint.ts`, `openBatterySettings`); Cài đặt → Giọng đọc có nút "Cho phép chạy nền". Hướng dẫn sử dụng (cả hai bản) có mục Chạy nền.
 - `capacitor.config.ts` giữ `captureInput: false`: bật thì WebView báo ô nhập là TYPE_NULL, Gboard gửi từng phím thô và không ghép dấu tiếng Việt (Telex/VNI).
-- Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nên không hiện quảng cáo (Plus/Pro tắt mọi quảng cáo; flow_check bỏ qua các bước quảng cáo khi gói không phải free);
+- Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nên không hiện quảng cáo, xuất EPUB / danh sách tên không giới hạn (`exportsLeft`), không chặn chụp / quay màn hình (`setSecure` trong `guard.ts`) (Plus/Pro tắt mọi quảng cáo; flow_check bỏ qua các bước quảng cáo khi gói không phải free);
   bản AAB lên Play dùng gói thật và quảng cáo thật.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).
@@ -129,7 +129,8 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   = khoá tải lên + biến `PLAY_CERT_SHA256`) -> tạm dừng kim cương thưởng (điểm danh, quảng cáo; `rewardsAllowed`), bản APK thử không chặn.
   Gói Plus/Pro chỉ tính giao dịch có chữ ký hợp lệ (`subs`, khoá công khai `PLAY_LICENSE_KEY`). Hai biến đặt ở GitHub Variables/Secrets,
   CI kiểm tra định dạng (bước "Anti-tamper config"); chưa có thì bỏ qua bước kiểm tra tương ứng.
-- Chặn chụp / quay màn hình (FLAG_SECURE, `useSecureScreen`): trình đọc, bảng phân tích tên (`NerSheet`), từ điển tên của truyện (`DictSheet`).
+- Điện thoại (smallestScreenWidthDp < 600) luôn màn hình dọc (`MainActivity`); máy tính bảng xoay tự do. Ô nhập link (thêm nguồn, thêm truyện) nhận cả link không có https:// (`normalizeLink`).
+- Chặn chụp / quay màn hình (FLAG_SECURE, `useSecureScreen`, trừ bản APK thử): trình đọc, bảng phân tích tên (`NerSheet`), từ điển tên của truyện (`DictSheet`).
 - Tiền trong app là kim cương (không dùng chữ "linh thạch"). Quảng cáo: UMP trước khi khởi tạo AdMob; app open chỉ từ lần mở thứ 2, tối đa 1 lần/5 phút; rewarded +5 kim cương, tối đa 10/ngày (chỉ tải khi bấm xem); xen kẽ (interstitial, secret `ADMOB_INTERSTITIAL`) mỗi 50 lần chuyển chương trong trình đọc (`onChapterChange`, không tính khi đang nghe TTS); nghe TTS (chạy cả nền) đủ 1 giờ thì khi app đang trên màn hình (hoặc lúc quay lại app) tạm dừng giọng đọc, hiện xen kẽ, đóng xong đọc tiếp; đang nghe thì quay lại app không hiện quảng cáo mở app (mỗi lần chỉ một quảng cáo toàn màn hình); không ở lần mở đầu tiên, cách quảng cáo toàn màn hình trước ≥ 4 phút; banner hiện sau quảng cáo mở app, các quảng cáo tải lần lượt không chồng nhau; điểm danh +1/ngày, đủ 30 ngày liên tiếp thưởng ngẫu nhiên 1–100 (`src/core/stones.ts`).
 - File EPUB xuất ra (`epubWrite.ts`) phải nhẹ nhất: gộp 20 chương mỗi file xhtml (`PER_FILE`, giảm ~24% so với mỗi chương một file),
   nén mức 6 (mức 9 không nhỏ hơn mà chậm hơn), chương convert theo lô 40 chương (`convertMany`, nhanh ~2,5 lần), ảnh bìa thu về ≤ 600×900 JPEG (`compactCover`); mục lục trỏ `pN.xhtml#cK`, mỗi chương sang trang mới.
@@ -147,7 +148,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   Lượt tải mỗi ngày (`DL_LIMIT`): miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương (`buyDownloads`,
   `dlBonus` giữ tới khi dùng hết); hết lượt thì các truyện tạm dừng (`limit`), mua thêm / sang ngày mới thì tải tiếp. Hàng tải theo truyện:
   Free/Plus 1 truyện một lúc, Pro 3 (`dlParallel`), truyện khác chờ theo thứ tự; danh sách lưu kv `dl:queue`, mở lại app thì tải tiếp.
-  Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi chương cách nhau ngẫu nhiên 5–10 giây
+  Menu thanh trên → "Tải xuống": lượt tải hôm nay, nút mua, các truyện đang tải/chờ (huỷ được). Mỗi chương cách nhau ngẫu nhiên 3–5 giây
   cho mọi nguồn (`DELAY` trong `download.ts`; adapter có thể đặt `dlDelay` riêng, hiện không trang nào đặt); dòng trạng thái có ước lượng
   thời gian còn lại (`dlEta`: tốc độ đo được sau ≥ 3 chương, chưa đủ thì khoảng chờ trung bình + 2 giây); chương lỗi thử lại một lượt rồi bỏ qua. Không có nút tải từng chương
   trong mục lục; chương đọc (hoặc biên tập) vẫn được lưu luôn trên máy (`ensureSource` mặc định `save=true`, không tính lượt tải).

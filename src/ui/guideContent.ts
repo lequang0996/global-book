@@ -42,7 +42,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (mỗi chương 5–10 giây, có ước lượng thời gian tải xong): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (mỗi chương 3–5 giây, có ước lượng thời gian tải xong): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
   },
   {
     icon: 'speaker',
@@ -141,7 +141,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
       'On a story page, "Analyze Names" analyses the chapters already downloaded to your device.',
-      '"Download" on a story page saves the whole story (one chapter every 5–10 seconds; the Downloads list shows about how long is left). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
+      '"Download" on a story page saves the whole story (one chapter every 3–5 seconds; the Downloads list shows about how long is left). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
       'Menu → Downloads lists the stories downloading and waiting. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],
   },

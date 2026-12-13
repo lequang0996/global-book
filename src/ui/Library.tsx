@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { Icon } from "./icons";
 import { Cover, go, goHub, Sheet, toast, pickFile, TextInput } from "./kit";
 import { stories, importText, importEpub, importUrl } from "../core/library";
+import { normalizeLink } from "../core/web/sources";
 import { settings } from "../core/settings";
 import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
 import { webBookKey } from "../core/web/sites";
@@ -339,8 +340,8 @@ export function AddSheet() {
   };
 
   const onLink = async () => {
-    const u = url.trim();
-    if (!webBookKey(u)) {
+    const u = normalizeLink(url); // nhận cả link không có https:// (vd. sto9.com/book/123)
+    if (!u || !webBookKey(u)) {
       toast(t("unsupportedUrl"));
       return;
     }
@@ -391,9 +392,12 @@ export function AddSheet() {
         <div class="stack">
           <div class="field">
             <label>{t("pasteLink")}</label>
-            <input
+            <TextInput
               class="input"
               inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellcheck={false}
               autoFocus
               placeholder={t("linkPlaceholder")}
               value={url}

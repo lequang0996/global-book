@@ -1,7 +1,7 @@
 /**
  * Tải nguyên văn chương (truyện online) để đọc offline / xuất EPUB / phân tích tên — chỉ khi người dùng bấm "Tải xuống".
  * Hàng tải theo truyện: gói miễn phí / Plus tải 1 truyện một lúc (truyện khác chờ), Pro 3 truyện cùng lúc.
- * Mỗi truyện 1 luồng, 1 chương / giây (Cloudflare: ngẫu nhiên 5–10 giây); chương lỗi thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
+ * Mỗi truyện 1 luồng, 1 chương mỗi 3–5 giây (ngẫu nhiên); chương lỗi thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
  * Lượt tải mỗi ngày: miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương
  * (lượt mua giữ tới khi dùng hết). Hết lượt thì các truyện tạm dừng, mua thêm / sang ngày mới thì tải tiếp.
  * Danh sách truyện đang tải lưu trên máy (kv `dl:queue`), mở lại app thì tải tiếp.
@@ -45,11 +45,11 @@ const storyOf = new Map<string, Story>();
 const cancelled = new Set<string>();
 const active = new Set<string>(); // `${storyId}|${idx}` đang tải
 const running = new Set<string>(); // truyện đang chạy
-const DELAY: [number, number] = [5000, 10000]; // mọi nguồn: 1 chương mỗi 5–10 giây (ngẫu nhiên), adapter có thể đặt riêng (dlDelay)
+const DELAY: [number, number] = [3000, 5000]; // mọi nguồn: 1 chương mỗi 3–5 giây (ngẫu nhiên), adapter có thể đặt riêng (dlDelay)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const delayOf = (story: Story): [number, number] => (story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined) || DELAY;
-/** Khoảng chờ trước chương tiếp theo: ngẫu nhiên trong khoảng của trang nguồn, mặc định 5–10 s. */
+/** Khoảng chờ trước chương tiếp theo: ngẫu nhiên trong khoảng của trang nguồn, mặc định 3–5 s. */
 export function chapterDelay(story: Story): number {
   const d = delayOf(story);
   return Math.round(d[0] + Math.random() * (d[1] - d[0]));
@@ -70,7 +70,7 @@ export function dlEta(j: DlJob): number | null {
   return left * per;
 }
 
-/** Nhịp tải để hiện cho người dùng ("5–10" giây). */
+/** Nhịp tải để hiện cho người dùng ("3–5" giây). */
 export function chapterPace(story: Story): string {
   const d = delayOf(story);
   return `${d[0] / 1000}–${d[1] / 1000}`;

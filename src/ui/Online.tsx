@@ -174,11 +174,14 @@ function AddSourceSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div class="row" style={{ gap: '8px' }}>
-        <input
+        <TextInput
           class="input grow"
-          type="url"
+          type="text"
           inputMode="url"
-          placeholder="https://sto9.com/"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellcheck={false}
+          placeholder="sto9.com"
           value={link}
           autoFocus
           onInput={(e) => setLink((e.target as HTMLInputElement).value)}

@@ -13,6 +13,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GuardPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // điện thoại luôn màn hình dọc (máy tính bảng / màn hình lớn vẫn xoay tự do)
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
         try {
             android.os.Bundle md = getPackageManager()
                 .getApplicationInfo(getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;

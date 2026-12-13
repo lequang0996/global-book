@@ -60,7 +60,8 @@ export async function verifiedSubs(): Promise<string[] | null> {
 
 let secureCount = 0;
 function setSecure(on: boolean) {
-  if (isNative) void Guard.setSecure({ on }).catch(() => {});
+  // bản APK thử: không chặn chụp / quay màn hình (để quay video, chụp ảnh kiểm tra)
+  if (isNative && !ADS_TEST) void Guard.setSecure({ on }).catch(() => {});
 }
 /** Chặn chụp / quay màn hình trong lúc component đang hiện. */
 export function useSecureScreen(active = true) {

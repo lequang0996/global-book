@@ -47,6 +47,23 @@ let gateStory: Story | null = null;
 const gateWhy = (v: Tab): '' | 'key' => (v !== 'edit' && v !== 'tr' ? '' : needsGemini(gateStory, v) && !hasGeminiKey() ? 'key' : '');
 const gateTab = (v: Tab): Tab => (gateWhy(v) || ((v === 'edit' || v === 'tr') && !canEdit(gateStory)) ? 'convert' : v);
 const gateGo = (_v: Tab) => void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
+/** Tab người dùng tự chọn cho từng truyện: sang chương khác vẫn giữ đúng tab đó (không tự đổi Convert ↔ Biên tập). */
+const tabKey = (id: string) => `gb.tab.${id}`;
+const savedTab = (id: string): Tab | null => {
+  try {
+    const v = localStorage.getItem(tabKey(id));
+    return v === 'raw' || v === 'convert' || v === 'edit' || v === 'tr' ? v : null;
+  } catch {
+    return null;
+  }
+};
+const saveTab = (id: string, v: Tab) => {
+  try {
+    localStorage.setItem(tabKey(id), v);
+  } catch {
+    /* bỏ qua */
+  }
+};
 
 export function Reader({ id, idx }: { id: string; idx: number }) {
   useSecureScreen(); // không cho chụp / quay màn hình nội dung chương
@@ -57,6 +74,9 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
     const [sid, sidx, stab] = k.split('|');
     if (sid === id && Number(sidx) === idx && stab) return gateTab(stab as Tab);
+    const saved = savedTab(id);
+    // đã chọn bản dịch nhưng nay đọc tiếng Việt (hoặc ngược lại): về bản tương ứng
+    if (saved && !(saved === 'tr' && !translating()) && !(saved === 'edit' && translating())) return gateTab(saved);
     return gateTab(translating() ? 'tr' : 'edit');
   });
   // tab Biên tập / Bản dịch cần API key Gemini: chưa có thì ở lại Convert
@@ -116,11 +136,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       c.edit = await getText(story.id, ch.idx, 'edit');
       if (c.edit?.length && ch.number) c.edit = checkHeading(c.edit, c.edit[0], ch); // bản cũ có thể còn dòng tiêu đề lặp
       c.tr = translating() ? await getText(story.id, ch.idx, trKind()) : null;
-      const want: Tab = translating() ? 'tr' : c.edit ? 'edit' : 'convert';
-      const k = tts.ttsState.value !== 'stopped' ? tts.ttsSeg.value?.key || '' : '';
-      const listeningHere = k.startsWith(`${story.id}|${ch.idx}|`);
-      // đang nghe chương này -> giữ chế độ xem của TTS (không đổi tab giữa chừng)
-      if (!listeningHere) setTab((cur) => (cur === 'raw' || cur === 'convert' ? cur : want === 'tr' ? 'tr' : c.edit ? 'edit' : cur === 'edit' ? 'convert' : want));
+      // giữ nguyên tab đang chọn khi sang chương (chương chưa có bản biên tập thì tab Biên tập hiện trạng thái chờ / nút biên tập)
       const src = await ensureSource(story, ch, true, interactive);
       c.raw = rawView(story, [sourceHeading(story, ch), ...new JunkCleaner(appConfig.value).apply(src)]);
       if (story.lang === 'vi' || dictReady.value) c.convert = await convertChapter(story, ch);
@@ -134,7 +150,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
 
   useEffect(() => {
     if (!story || !ch) return;
-    void loadChapter();
+    const loaded = loadChapter();
     void touchStory(story, { lastChapter: ch.idx });
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
@@ -154,10 +170,30 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         const two = chs.slice(pos, pos + 2);
         // chương đang đọc: dùng chung lượt tải của trình đọc; chương sau: việc nền (không chen trước thao tác của người dùng)
         for (const c of two) await ensureSource(story, c, true, false, c.idx !== here.idx).catch(() => {});
-        await reconvert(await autoNames(story, two.map((c) => c.idx)));
+        const n = await autoNames(story, two.map((c) => c.idx));
+        // convert lần đầu (dựng bộ từ điển) có thể xong SAU khi đã lưu tên: chờ nó xong rồi mới convert lại,
+        // nếu không bản convert chưa có tên sẽ ghi đè bản đã áp tên
+        await loaded;
+        await reconvert(n);
       })();
     }
   }, [story?.id, ch?.idx]);
+
+  // mô hình phân tích tên nạp xong SAU khi đã mở chương (lần đầu mở app): phân tích chương đang đọc rồi convert lại
+  const lacOk = lacReady.value;
+  const lacWas = useRef(lacOk);
+  useEffect(() => {
+    const was = lacWas.current;
+    lacWas.current = lacOk;
+    if (was || !lacOk || story?.lang !== 'zh' || !ch) return;
+    const here = ch;
+    void (async () => {
+      const n = await autoNames(story, [here.idx]);
+      if (!n || !dictReady.value) return;
+      const conv = await convertChapter(story, here);
+      setContent((c) => ({ ...c, convert: conv }));
+    })();
+  }, [lacOk]);
 
   // biên tập chạy ngầm chỉ khi đang đọc ở Convert / Biên tập (hoặc Bản dịch); xem nguyên văn thì không tự biên tập
   // mở chương khi từ điển chưa sẵn sàng (lần đầu cài, đang tải lại): tải xong thì convert lại chương đang mở
@@ -171,10 +207,15 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     void autoQueue(story, ch.idx);
   }, [story?.id, ch?.idx, tab]);
 
-  // TTS tự sang chương (kể cả khi ở nền) -> giao diện mở theo
+  // TTS tự sang chương (kể cả khi ở nền) -> giao diện mở theo.
+  // Chỉ theo khi TTS VỪA sang chương (n tăng) và đang nghe; không chạy lúc mở trình đọc, nếu không giá trị cũ của lần nghe trước
+  // kéo người dùng về chương cũ mỗi khi mở chương khác (không xem lại được chương thấp hơn)
+  const ttsN = useRef(tts.ttsChapter.peek()?.n ?? 0);
   useEffect(() => {
     const c = tts.ttsChapter.value;
-    if (!c) return;
+    if (!c || c.n === ttsN.current) return;
+    ttsN.current = c.n;
+    if (tts.ttsState.peek() === 'stopped') return;
     const [sid, sidx, stab] = c.key.split('|');
     if (sid === id && Number(sidx) !== idx) {
       if (stab) setTab(stab as Tab);
@@ -215,7 +256,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
         const edit = await getText(id, idx, 'edit');
         const tr = translating() ? await getText(id, idx, trKind()) : null;
         setContent((c) => ({ ...c, edit, tr }));
-        if (d.kind === 'edit' && tab === 'convert' && !translating() && !tts.ttsSeg.value?.key.startsWith(`${id}|${idx}|`)) setTab('edit');
         const list = await listChapters(id);
         setChs(list);
       })();
@@ -490,6 +530,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const v: Tab = code === 'vi' ? 'edit' : 'tr';
     if (gateTab(v) !== v) gateGo(v);
     setTab(v);
+    saveTab(id, v);
     void loadChapter();
   };
   const openCfg = (p: CfgPane) => (setCfgPane(p), setSheet('config'));
@@ -677,6 +718,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
                         if (gateTab(x.v) !== x.v) return gateGo(x.v);
                         tts.stop();
                         setTab(x.v);
+                        saveTab(id, x.v);
                       }}
                     >
                       {x.label}
