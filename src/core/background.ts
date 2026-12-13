@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { isNative } from './platform';
 import { dlJobs } from './download';
 import { active, queue } from './queue';
-import { ReaderAudio, ttsState } from './tts';
+import { ReaderAudio } from './tts';
 
 let lastText = '';
 let on = false;
@@ -38,7 +38,7 @@ export function initBackgroundWork() {
         on = false;
         lastText = '';
         void ReaderAudio.work({ on: false }).catch(() => {});
-        if (ttsState.peek() === 'stopped') void ReaderAudio.keepAlive({ on: false }).catch(() => {});
+        void ReaderAudio.keepAlive({ on: false }).catch(() => {});
       }, 8000) as unknown as number;
       return;
     }

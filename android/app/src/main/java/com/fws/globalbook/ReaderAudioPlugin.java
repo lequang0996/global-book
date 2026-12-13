@@ -31,6 +31,11 @@ public class ReaderAudioPlugin extends Plugin {
             if (p == null) return;
             // giữ sự kiện quan trọng tới khi JS nhận (JS có thể đang bị hệ thống tạm dừng)
             boolean retain = !"seg".equals(ev);
+            if ("state".equals(ev) && !data.optBoolean("active", true)) {
+                // dừng nghe từ thông báo / tai nghe: thôi giữ WebView chạy cho TTS
+                p.ttsKeep = false;
+                p.keepRenderer();
+            }
             p.notifyListeners(ev, data, retain);
         };
     }
@@ -87,7 +92,8 @@ public class ReaderAudioPlugin extends Plugin {
         askNotificationPermission();
         applyOptions(call);
         TtsPlayer.get(getContext()).play(chapterOf(call), call.getInt("start", 0));
-        keepRenderer(true);
+        ttsKeep = true;
+        keepRenderer();
         call.resolve();
     }
 
@@ -150,7 +156,8 @@ public class ReaderAudioPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         TtsPlayer.get(getContext()).stop();
-        keepRenderer(false);
+        ttsKeep = false;
+        keepRenderer();
         call.resolve();
     }
 
@@ -220,19 +227,53 @@ public class ReaderAudioPlugin extends Plugin {
      * Việc nền (tải, biên tập) chạy bằng JS trong WebView. Mặc định Android hạ ưu tiên tiến trình hiển thị của WebView khi app
      * không còn trên màn hình; khi đang nghe / tải / biên tập thì giữ ưu tiên cao, xong thì trả lại mặc định.
      */
-    private void keepRenderer(boolean on) {
-        if (getActivity() == null) return;
-        getActivity().runOnUiThread(() -> {
+    private boolean ttsKeep = false;
+    private boolean workKeep = false;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    /**
+     * Khi app ở nền và màn hình tắt, WebView dừng mọi hẹn giờ của trang (setTimeout, fetch, Worker đều đứng: đo trên Redmi / HyperOS),
+     * nên vòng tải chương / biên tập (JS) đứng hẳn dù dịch vụ nền vẫn chạy. Trong lúc có việc nền thì cứ 3 giây gọi lại resumeTimers().
+     */
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!(ttsKeep || workKeep)) return;
+            try {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) {
+                    wv.resumeTimers();
+                    wv.onResume();
+                }
+            } catch (Exception ignored) {}
+            ui.postDelayed(this, 3000);
+        }
+    };
+
+    private void keepRenderer() {
+        final boolean on = ttsKeep || workKeep;
+        ui.post(() -> {
             try {
                 WebView wv = getBridge().getWebView();
                 if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
             } catch (Exception ignored) {}
+            ui.removeCallbacks(tick);
+            if (on) ui.post(tick);
         });
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        if (ttsKeep || workKeep) {
+            ui.removeCallbacks(tick);
+            ui.postDelayed(tick, 500);
+        }
     }
 
     @PluginMethod
     public void keepAlive(PluginCall call) {
-        keepRenderer(call.getBoolean("on", false));
+        workKeep = call.getBoolean("on", false);
+        keepRenderer();
         call.resolve();
     }
 
