@@ -25,6 +25,7 @@ import { saveFile } from '../core/files';
 import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
+import { bgHint } from './bgHint';
 import { siteFor } from '../core/web/sites';
 
 export function StoryPage({ id }: { id: string }) {
@@ -82,6 +83,7 @@ export function StoryPage({ id }: { id: string }) {
     if (!r.added) return toast(t('dlAlready'));
     if (dlQuota().left <= 0) toast(t('dlAddedLimit', { n: r.added }), 4000);
     else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
+    void bgHint();
   };
   const onEditAll = async () => {
     if (translating() && !settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
@@ -91,6 +93,7 @@ export function StoryPage({ id }: { id: string }) {
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
     const kind = translating() ? trKind() : 'edit';
     enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind, user: true })));
+    void bgHint();
     toast(t('editAllQueued', { n: todo.length }), 3500);
   };
   const onDelete = async () => {

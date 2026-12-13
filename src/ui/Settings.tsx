@@ -11,6 +11,7 @@ import { listChapters, textHeads, type Chapter } from '../core/db';
 import { storyTitle } from './Library';
 import { appConfig, loadCachedConfig } from '../core/config';
 import { voices, preview } from '../core/tts';
+import { openBattery } from './bgHint';
 import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
 import { resStatus, dictReady, lacReady, mtReady, cfgSynced, syncResources, resPercent, fmtMB } from '../core/resources';
@@ -242,6 +243,12 @@ export function SettingsPage() {
           <button class="btn btn-soft" onClick={() => preview(ttsLang === 'vi' ? 'Xin chào, đây là giọng đọc của Global Book.' : 'Hello, this is the Global Book reading voice.', ttsLang)}>
             <Icon name="speaker" size={18} /> {t('ttsTest')}
           </button>
+          {isNative && (
+            <button class="btn btn-soft" onClick={openBattery}>
+              <Icon name="gauge" size={18} /> {t('bgBattery')}
+            </button>
+          )}
+          {isNative && <div class="muted small">{t('bgBatterySub')}</div>}
         </div>
 
         <div class="set-label">{t('secData')}</div>

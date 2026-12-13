@@ -332,6 +332,7 @@ async function main() {
     }, { soft: true });
 
     await step('Quảng cáo xen kẽ (chuyển chương thứ 50)', async () => {
+      if ((await ev(`return ${T}.settings().tier`)) !== 'free') return 'gói Pro (bản APK thử): không có quảng cáo, bỏ qua';
       // đặt số đếm 49 rồi bấm "Chương sau": lần thứ 50 phải hiện quảng cáo xen kẽ (test)
       await ev(`${T}.patchSettings({interChapters:49,lastInter:0,lastAppOpen:0,launches:5});${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
       await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
@@ -352,6 +353,7 @@ async function main() {
     }, { soft: true });
 
     await step('Quảng cáo khi nghe TTS đủ 1 giờ (tạm dừng, xem xong đọc tiếp)', async () => {
+      if ((await ev(`return ${T}.settings().tier`)) !== 'free') return 'gói Pro (bản APK thử): không có quảng cáo, bỏ qua';
       await ev(`${T}.patchSettings({lastInter:0,lastAppOpen:0,launches:5});${T}.go({name:'reader',id:'${fileId}',idx:0});return 1`);
       await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>5`, 30000);
       await ev(`document.querySelector('.reader-body')?.click();return 1`);
@@ -465,6 +467,7 @@ async function main() {
   }, { soft: true });
 
   await step('Quảng cáo tặng thưởng (test)', async () => {
+    if ((await ev(`return ${T}.settings().tier`)) !== 'free') return 'gói Pro (bản APK thử): không có quảng cáo, bỏ qua';
     await ev(`${T}.goTab({name:'stones'});return 1`);
     await sleep(1500);
     if (!(await clickText('/Xem quảng cáo/'))) return warn('không thấy nút xem quảng cáo');

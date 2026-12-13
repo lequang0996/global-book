@@ -11,12 +11,14 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.support.v4.media.session.MediaSessionCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 
 /**
- * Dịch vụ nền (foreground service, loại mediaPlayback) giữ ứng dụng hoạt động khi nghe truyện bằng TTS
- * lúc tắt màn hình hoặc chuyển sang ứng dụng khác. Hiện thông báo có nút Tạm dừng / Tiếp tục / Dừng.
+ * Dịch vụ nền (foreground service, loại mediaPlayback) giữ ứng dụng hoạt động khi nghe truyện
+ * lúc tắt màn hình hoặc chuyển sang ứng dụng khác. Vòng đọc nằm ở TtsPlayer (code Android);
+ * dịch vụ hiện thông báo kiểu trình phát nhạc (MediaStyle) có nút Chương trước / Tạm dừng / Chương sau / Dừng.
  */
 public class ReaderAudioService extends Service {
 
@@ -26,9 +28,6 @@ public class ReaderAudioService extends Service {
     static final String ACTION_CONTROL = "com.fws.globalbook.audio.CONTROL";
 
     private PowerManager.WakeLock wakeLock;
-    private String title = "";
-    private String text = "";
-    private boolean playing = true;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -46,24 +45,27 @@ public class ReaderAudioService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_CONTROL.equals(intent.getAction())) {
-            String cmd = intent.getStringExtra("cmd");
-            ReaderAudioPlugin.emit(cmd);
-            if ("stop".equals(cmd)) {
-                stopSelf();
-                return START_NOT_STICKY;
-            }
+        TtsPlayer p = TtsPlayer.get(this);
+        // luôn gọi startForeground trước (bắt buộc sau startForegroundService)
+        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0;
+        try {
+            ServiceCompat.startForeground(this, NOTIF_ID, build(p), type);
+        } catch (Exception e) {
+            stopSelf();
             return START_NOT_STICKY;
         }
-        if (intent != null) {
-            if (intent.hasExtra("title")) title = intent.getStringExtra("title");
-            if (intent.hasExtra("text")) text = intent.getStringExtra("text");
-            playing = intent.getBooleanExtra("playing", true);
+        if (intent != null && ACTION_CONTROL.equals(intent.getAction())) {
+            String cmd = intent.getStringExtra("cmd");
+            if ("pause".equals(cmd)) p.pause();
+            else if ("play".equals(cmd)) p.resume();
+            else if ("next".equals(cmd)) p.nextChapter();
+            else if ("prev".equals(cmd)) ReaderAudioPlugin.emit("prev");
+            else if ("stop".equals(cmd)) {
+                p.stop();
+                return START_NOT_STICKY;
+            }
         }
-        Notification n = build();
-        int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0;
-        ServiceCompat.startForeground(this, NOTIF_ID, n, type);
-        if (playing) {
+        if (p.isPlaying()) {
             if (!wakeLock.isHeld()) wakeLock.acquire(6 * 60 * 60 * 1000L);
         } else if (wakeLock.isHeld()) {
             wakeLock.release();
@@ -73,7 +75,9 @@ public class ReaderAudioService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        ReaderAudioPlugin.emit("stop");
+        // vuốt tắt app: dừng nghe (vị trí đã lưu sau mỗi câu)
+        TtsPlayer p = TtsPlayer.peek();
+        if (p != null) p.stop();
         stopSelf();
         super.onTaskRemoved(rootIntent);
     }
@@ -89,27 +93,34 @@ public class ReaderAudioService extends Service {
         return PendingIntent.getService(this, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private Notification build() {
+    private Notification build(TtsPlayer p) {
         Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
         PendingIntent content = open == null
             ? null
             : PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        boolean playing = p.isPlaying();
+        String title = p.title();
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher_monochrome)
             .setContentTitle(title == null || title.isEmpty() ? getString(R.string.app_name) : title)
-            .setContentText(text)
+            .setContentText(p.notifText())
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_LOW);
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setDeleteIntent(control("stop", 16));
         if (content != null) b.setContentIntent(content);
-        b.addAction(0, "⏮", control("prev", 11));
-        if (playing) b.addAction(0, "⏸", control("pause", 12));
-        else b.addAction(0, "▶", control("play", 13));
-        b.addAction(0, "⏭", control("next", 14));
-        b.addAction(0, "✕", control("stop", 15));
+        b.addAction(android.R.drawable.ic_media_previous, "⏮", control("prev", 11));
+        if (playing) b.addAction(android.R.drawable.ic_media_pause, "⏸", control("pause", 12));
+        else b.addAction(android.R.drawable.ic_media_play, "▶", control("play", 13));
+        b.addAction(android.R.drawable.ic_media_next, "⏭", control("next", 14));
+        b.addAction(android.R.drawable.ic_menu_close_clear_cancel, "✕", control("stop", 15));
+        androidx.media.app.NotificationCompat.MediaStyle style = new androidx.media.app.NotificationCompat.MediaStyle().setShowActionsInCompactView(0, 1, 2);
+        MediaSessionCompat.Token tok = p.sessionToken();
+        if (tok != null) style.setMediaSession(tok);
+        b.setStyle(style);
         return b.build();
     }
 

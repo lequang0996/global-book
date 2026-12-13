@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     allowMixedContent: false,
-    captureInput: true,
+    captureInput: false, // true làm WebView báo ô nhập là TYPE_NULL: Gboard không ghép dấu Telex/VNI được
     webContentsDebuggingEnabled: false,
   },
   plugins: {

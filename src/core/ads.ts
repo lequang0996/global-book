@@ -13,8 +13,8 @@ import { AD_IDS, ADS_TEST } from './env';
 import { isNative, todayKey } from './platform';
 import { settings, patchSettings, isPremium } from './settings';
 
-/** Plus/Pro tắt quảng cáo; bản APK thử (quảng cáo test) luôn chạy gói Pro nhưng vẫn hiện quảng cáo test để kiểm tra. */
-const adFree = () => isPremium() && !ADS_TEST;
+/** Plus/Pro tắt toàn bộ quảng cáo (cả bản APK thử, vốn luôn chạy gói Pro). */
+const adFree = () => isPremium();
 import { ttsState, pause as ttsPause, resume as ttsResume } from './tts';
 import { rewardsAllowed } from './guard';
 

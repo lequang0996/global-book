@@ -64,6 +64,7 @@ async function boot() {
   await refreshStories();
   void import('./core/download').then((m) => m.restoreDownloads()); // tải tiếp các truyện còn trong hàng
   void import('./core/queue').then((m) => m.restoreEdits()); // biên tập tiếp các chương người dùng đã xếp
+  void import('./core/background').then((m) => m.initBackgroundWork()); // đang tải / biên tập: dịch vụ nền giữ app chạy khi ở nền
   await refreshReadyFlags();
 
   render(<App onLanguageChosen={() => void startServices()} />, document.getElementById('app')!);

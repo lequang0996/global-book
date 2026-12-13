@@ -23,6 +23,7 @@ import { toSimplified, type LineResult, type Kind, type Token } from '../core/qt
 import { pinyinName } from '../core/ner/names';
 import { addLocalJunk, removeLocalJunk, appConfig, localJunk, localFix, addLocalFix, removeLocalFix, applyLocalFix } from '../core/config';
 import { junkPatternFor, compileJunk, JunkCleaner } from '../core/postprocess';
+import { bgHint } from './bgHint';
 import * as tts from '../core/tts';
 import { Ring } from './TtsMini';
 import { reportTarget } from './Report';
@@ -319,9 +320,10 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const keyIdx = () => Number((tts.ttsSeg.value?.key || ttsKey).split('|')[1]);
     tts.speak(ttsKey, lines, fromLine, ttsLang, {
       title: chTitle || storyTitle(story!),
-      next: () => chapterFor(1, keyIdx()),
+      next: (k?: string) => chapterFor(1, k ? Number(k.split('|')[1]) : keyIdx()),
       prev: () => chapterFor(-1, keyIdx()),
     });
+    void bgHint();
   };
 
   const tabs: { v: Tab; label: string }[] = [];

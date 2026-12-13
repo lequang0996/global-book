@@ -93,10 +93,16 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   không dùng `<input value=…>` có điều khiển: app ghi lại giá trị làm hỏng chữ đang soạn của bàn phím Telex/VNI trên điện thoại.
 - Mục lục (`ChapterList` trong `Story.tsx`, dùng ở trang truyện và trình đọc): nút sắp xếp Tăng dần / Giảm dần (nhớ trên máy, `gb.tocDesc`),
   nút lên đầu / xuống cuối chỉ hiện khi đang lướt danh sách (> 30 chương).
-- Nghe (TTS, `tts.ts`): nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ;
-  khi đang nghe `ReaderAudioPlugin` giữ ưu tiên tiến trình WebView cả lúc chạy nền (`setRendererPriorityPolicy`, không thì Android đóng băng vòng đọc sau vài phút);
-  quay lại app mà câu đang đọc kẹt quá lâu thì đọc lại câu đó. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe: cho thông báo điều khiển nghe nền.
-- Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nhưng vẫn hiện quảng cáo test (`adFree` trong `ads.ts`);
+- Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn 3 chương kế
+  (`setQueue`, `AHEAD`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
+  `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
+  app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
+  phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.
+- Tải chương / biên tập khi chạy nền (`src/core/background.ts`): có việc thì bật `WorkService` (foreground service dataSync, thông báo "đang làm việc nền")
+  và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
+  của app (`bgHint.ts`, `openBatterySettings`); Cài đặt → Giọng đọc có nút "Cho phép chạy nền". Hướng dẫn sử dụng (cả hai bản) có mục Chạy nền.
+- `capacitor.config.ts` giữ `captureInput: false`: bật thì WebView báo ô nhập là TYPE_NULL, Gboard gửi từng phím thô và không ghép dấu tiếng Việt (Telex/VNI).
+- Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nên không hiện quảng cáo (Plus/Pro tắt mọi quảng cáo; flow_check bỏ qua các bước quảng cáo khi gói không phải free);
   bản AAB lên Play dùng gói thật và quảng cáo thật.
 - Chỉ dùng icon SVG tự vẽ trong `src/ui/icons.tsx`; không thêm thư viện icon.
 - Chuỗi giao diện thêm ở cả `src/i18n/vi.ts` và `src/i18n/en.ts` (en được kiểm kiểu theo khoá của vi).

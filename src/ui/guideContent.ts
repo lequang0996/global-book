@@ -47,7 +47,16 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'speaker',
     title: 'Nghe truyện',
-    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo.',
+    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó.',
+  },
+  {
+    icon: 'gauge',
+    title: 'Chạy nền (nghe, tải, biên tập)',
+    steps: [
+      'Khi nghe, tải chương hoặc biên tập, app hiện một thông báo để tiếp tục chạy lúc tắt màn hình. Cho phép app gửi thông báo khi được hỏi.',
+      'Máy Xiaomi / Redmi / POCO hay tự dừng app chạy nền: vào Cài đặt của app → Giọng đọc → "Cho phép chạy nền (cài đặt pin)", chọn Tiết kiệm pin → Không hạn chế, và bật Tự khởi chạy nếu có.',
+      'Máy hãng khác (Samsung, Oppo, Vivo…): vào Cài đặt điện thoại → Ứng dụng → Global Book → Pin, chọn Không hạn chế / Cho phép chạy nền.',
+    ],
   },
   {
     icon: 'globe',
@@ -142,7 +151,17 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Tap Listen in the reader. The app reads the version on screen with your phone\'s voice for that language and highlights the current sentence.',
       'If there is no voice for your language, install one in Android Settings → Text-to-speech.',
-      'Playback continues with the screen off or in other apps, and moves on to the next chapter by itself. Control it from the notification.',
+      'Playback continues with the screen off or in other apps, and moves on to the next chapter by itself. Control it from the notification, the lock screen or your headphone buttons.',
+      'If you close the app while listening, the next time you listen it picks up at the same sentence.',
+    ],
+  },
+  {
+    icon: 'gauge',
+    title: 'Background work (listening, downloads, editing)',
+    steps: [
+      'While listening, downloading chapters or editing, the app shows a notification so it can keep running with the screen off. Allow notifications when asked.',
+      'Xiaomi / Redmi / POCO phones often stop apps in the background: open the app\'s Settings → Voice → "Allow background activity (battery)", set Battery saver → No restrictions, and turn on Autostart if you see it.',
+      'Other brands (Samsung, Oppo, Vivo…): open phone Settings → Apps → Global Book → Battery and choose Unrestricted / Allow background activity.',
     ],
   },
   {

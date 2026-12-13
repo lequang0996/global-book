@@ -1,0 +1,493 @@
+package com.fws.globalbook;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.support.v4.media.MediaMetadataCompat;
+import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Vòng đọc TTS chạy trong code Android (giống các app đọc truyện như vBook), không phụ thuộc JS của WebView:
+ * đọc từng câu của chương, đọc xong tự sang chương kế (JS nạp sẵn bằng setNext), giữ quyền phát âm thanh (audio focus)
+ * và MediaSession như app nghe nhạc. Nhờ vậy HyperOS/MIUI (Greeze) không đóng băng app khi chạy nền.
+ * Vị trí đang đọc lưu ngay sau mỗi câu (SharedPreferences) để app bị tắt vẫn nghe tiếp đúng chỗ.
+ */
+public class TtsPlayer {
+
+    interface Events {
+        void emit(String event, JSObject data);
+    }
+
+    static class Chapter {
+        String key = "";
+        String title = "";
+        String[] texts = new String[0];
+        int[] lines = new int[0];
+    }
+
+    private static TtsPlayer instance;
+
+    static synchronized TtsPlayer get(Context ctx) {
+        if (instance == null) instance = new TtsPlayer(ctx.getApplicationContext());
+        return instance;
+    }
+
+    static TtsPlayer peek() {
+        return instance;
+    }
+
+    private final Context ctx;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final SharedPreferences prefs;
+    private final AudioManager audio;
+    private TextToSpeech tts;
+    private boolean ready = false;
+    private boolean initFailed = false;
+    private Runnable pendingStart;
+
+    Events events;
+    private Chapter cur = new Chapter();
+    /** các chương kế tiếp JS nạp sẵn (tự đọc tiếp khi JS bị hệ thống tạm dừng) */
+    private final ArrayList<Chapter> queue = new ArrayList<>();
+    private int pos = 0;
+    private boolean playing = false;
+    private boolean active = false; // đang có phiên nghe (đang đọc hoặc tạm dừng)
+    private int token = 0;
+    private String lang = "vi-VN";
+    private float rate = 1f;
+    private float pitch = 1f;
+    private int voice = -1;
+    private long sleepAt = 0; // hết giờ hẹn: đọc nốt chương rồi dừng
+    private boolean stopAtEnd = false;
+    private boolean autoNext = true;
+    private String notifText = "";
+
+    private AudioFocusRequest focusReq;
+    private boolean hasFocus = false;
+    private boolean pausedByFocus = false;
+    private MediaSessionCompat session;
+
+    private TtsPlayer(Context ctx) {
+        this.ctx = ctx;
+        prefs = ctx.getSharedPreferences("gb_tts", Context.MODE_PRIVATE);
+        audio = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    // ------------------------------------------------------------------ khởi tạo engine
+    private void ensureTts(Runnable then) {
+        if (ready) {
+            then.run();
+            return;
+        }
+        pendingStart = then;
+        if (tts != null && !initFailed) return;
+        initFailed = false;
+        tts = new TextToSpeech(ctx, status -> main.post(() -> {
+            if (status != TextToSpeech.SUCCESS) {
+                initFailed = true;
+                emit("error", new JSObject().put("message", "TTS_INIT"));
+                return;
+            }
+            ready = true;
+            tts.setAudioAttributes(
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            );
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override
+                public void onStart(String id) {}
+
+                @Override
+                public void onDone(String id) {
+                    main.post(() -> onUtteranceEnd(id));
+                }
+
+                @Override
+                public void onError(String id) {
+                    main.post(() -> onUtteranceEnd(id));
+                }
+
+                @Override
+                public void onStop(String id, boolean interrupted) {}
+            });
+            Runnable r = pendingStart;
+            pendingStart = null;
+            if (r != null) r.run();
+        }));
+    }
+
+    // ------------------------------------------------------------------ lệnh từ JS
+    void setOptions(String lang, float rate, float pitch, int voice, boolean autoNext) {
+        if (lang != null && !lang.isEmpty()) this.lang = lang;
+        this.rate = rate > 0 ? rate : 1f;
+        this.pitch = pitch > 0 ? pitch : 1f;
+        this.voice = voice;
+        this.autoNext = autoNext;
+    }
+
+    void setNotifText(String text) {
+        if (text != null) notifText = text;
+    }
+
+    void play(Chapter ch, int start) {
+        cur = ch;
+        queue.clear();
+        pos = Math.max(0, Math.min(start, Math.max(0, ch.texts.length - 1)));
+        stopAtEnd = false;
+        active = true;
+        playing = true;
+        pausedByFocus = false;
+        startService();
+        requestFocus();
+        updateSession();
+        ensureTts(this::speakCurrent);
+    }
+
+    void setQueue(ArrayList<Chapter> list) {
+        queue.clear();
+        queue.addAll(list);
+    }
+
+    void pause() {
+        if (!active || !playing) return;
+        playing = false;
+        token++;
+        if (tts != null) tts.stop();
+        saveResume();
+        updateSession();
+        updateNotif();
+        emitState();
+    }
+
+    void resume() {
+        if (!active || playing) return;
+        playing = true;
+        pausedByFocus = false;
+        requestFocus();
+        updateSession();
+        updateNotif();
+        emitState();
+        ensureTts(this::speakCurrent);
+    }
+
+    void seek(int p) {
+        if (!active || cur.texts.length == 0) return;
+        pos = Math.max(0, Math.min(cur.texts.length - 1, p));
+        if (playing) ensureTts(this::speakCurrent);
+        else emitSeg();
+    }
+
+    /** Sang chương kế đã nạp sẵn; chưa có thì nhờ JS (lệnh next). */
+    void nextChapter() {
+        if (!active) return;
+        if (!queue.isEmpty()) {
+            switchToNext();
+            if (playing) ensureTts(this::speakCurrent);
+        } else emit("control", new JSObject().put("cmd", "next"));
+    }
+
+    void stop() {
+        boolean was = active;
+        token++;
+        active = false;
+        playing = false;
+        queue.clear();
+        if (tts != null) tts.stop();
+        if (was) saveResume();
+        abandonFocus();
+        releaseSession();
+        ctx.stopService(new Intent(ctx, ReaderAudioService.class));
+        if (was) emitState();
+    }
+
+    void setSleep(long at, boolean chapter) {
+        sleepAt = at;
+        stopAtEnd = chapter;
+    }
+
+    JSObject state() {
+        JSObject o = new JSObject();
+        o.put("active", active);
+        o.put("playing", playing);
+        o.put("key", active ? cur.key : prefs.getString("key", ""));
+        o.put("pos", pos);
+        o.put("line", active && pos < cur.lines.length ? cur.lines[pos] : prefs.getInt("line", -1));
+        o.put("title", cur.title);
+        o.put("savedKey", prefs.getString("key", ""));
+        o.put("savedLine", prefs.getInt("line", -1));
+        return o;
+    }
+
+    boolean isPlaying() {
+        return playing;
+    }
+
+    String title() {
+        return cur.title;
+    }
+
+    String notifText() {
+        return notifText;
+    }
+
+    // ------------------------------------------------------------------ vòng đọc
+    private void speakCurrent() {
+        if (!active || !playing || tts == null) return;
+        if (pos >= cur.texts.length) {
+            chapterEnd();
+            return;
+        }
+        if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
+            sleepAt = 0;
+            stopAtEnd = true;
+            emit("sleep", new JSObject().put("chapter", true));
+        }
+        int my = ++token;
+        applyVoice();
+        Bundle params = new Bundle();
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
+        saveResume();
+        emitSeg();
+        tts.speak(cur.texts[pos], TextToSpeech.QUEUE_FLUSH, params, my + "#" + pos);
+    }
+
+    private void onUtteranceEnd(String id) {
+        if (id == null || !active || !playing) return;
+        int hash = id.indexOf('#');
+        if (hash < 0) return;
+        int my;
+        try {
+            my = Integer.parseInt(id.substring(0, hash));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (my != token) return; // câu cũ (đã nhảy / tạm dừng)
+        pos++;
+        speakCurrent();
+    }
+
+    private void chapterEnd() {
+        if (stopAtEnd) {
+            stopAtEnd = false;
+            emit("end", new JSObject().put("reason", "sleep"));
+            stop();
+            return;
+        }
+        if (autoNext && !queue.isEmpty()) {
+            switchToNext();
+            speakCurrent();
+            return;
+        }
+        if (autoNext) {
+            // JS chưa kịp nạp chương kế: nhờ JS nạp rồi gọi play; quá 30 giây không có thì dừng
+            emit("needNext", new JSObject().put("key", cur.key));
+            final String k = cur.key;
+            main.postDelayed(() -> {
+                if (active && playing && k.equals(cur.key) && pos >= cur.texts.length) {
+                    emit("end", new JSObject().put("reason", "noNext"));
+                    stop();
+                }
+            }, 30000);
+            return;
+        }
+        emit("end", new JSObject().put("reason", "done"));
+        stop();
+    }
+
+    private void switchToNext() {
+        cur = queue.remove(0);
+        pos = 0;
+        JSObject o = new JSObject();
+        o.put("key", cur.key);
+        o.put("title", cur.title);
+        emit("chapter", o);
+        updateSession();
+        updateNotif();
+    }
+
+    private void applyVoice() {
+        try {
+            tts.setLanguage(Locale.forLanguageTag(lang));
+            tts.setSpeechRate(rate);
+            tts.setPitch(pitch);
+            if (voice >= 0) {
+                // cùng thứ tự với plugin @capacitor-community/text-to-speech (sắp theo tên) để chỉ số giọng trong Cài đặt khớp
+                Set<Voice> set = tts.getVoices();
+                if (set != null) {
+                    ArrayList<Voice> list = new ArrayList<>(set);
+                    Collections.sort(list, (a, b) -> a.getName().compareTo(b.getName()));
+                    if (voice < list.size()) tts.setVoice(list.get(voice));
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // ------------------------------------------------------------------ nhớ chỗ đang nghe
+    private void saveResume() {
+        if (cur.key.isEmpty() || cur.lines.length == 0) return;
+        int p = Math.min(pos, cur.lines.length - 1);
+        prefs.edit().putString("key", cur.key).putInt("line", cur.lines[p]).apply();
+    }
+
+    // ------------------------------------------------------------------ audio focus
+    private final AudioManager.OnAudioFocusChangeListener focusListener = change -> main.post(() -> {
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            // app khác phát nhạc / video lâu dài: tạm dừng (bấm nghe lại để tiếp tục)
+            hasFocus = false;
+            pausedByFocus = false;
+            pause();
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            // cuộc gọi, thông báo giọng nói…: tạm dừng, lấy lại quyền thì đọc tiếp
+            if (playing) {
+                pause();
+                pausedByFocus = true;
+            }
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            hasFocus = true;
+            if (pausedByFocus) {
+                pausedByFocus = false;
+                resume();
+            }
+        }
+    });
+
+    private void requestFocus() {
+        if (hasFocus) return;
+        try {
+            if (focusReq == null) {
+                focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(
+                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                    )
+                    .setOnAudioFocusChangeListener(focusListener, main)
+                    .setWillPauseWhenDucked(false)
+                    .build();
+            }
+            hasFocus = audio.requestAudioFocus(focusReq) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        } catch (Exception ignored) {}
+    }
+
+    private void abandonFocus() {
+        try {
+            if (focusReq != null) audio.abandonAudioFocusRequest(focusReq);
+        } catch (Exception ignored) {}
+        hasFocus = false;
+        pausedByFocus = false;
+    }
+
+    // ------------------------------------------------------------------ MediaSession (nút tai nghe, màn hình khoá)
+    MediaSessionCompat.Token sessionToken() {
+        return session != null ? session.getSessionToken() : null;
+    }
+
+    private void updateSession() {
+        try {
+            if (session == null) {
+                session = new MediaSessionCompat(ctx, "GlobalBookTts");
+                session.setCallback(new MediaSessionCompat.Callback() {
+                    @Override
+                    public void onPlay() {
+                        resume();
+                    }
+
+                    @Override
+                    public void onPause() {
+                        pause();
+                    }
+
+                    @Override
+                    public void onStop() {
+                        stop();
+                    }
+
+                    @Override
+                    public void onSkipToNext() {
+                        nextChapter();
+                    }
+
+                    @Override
+                    public void onSkipToPrevious() {
+                        emit("control", new JSObject().put("cmd", "prev"));
+                    }
+                });
+            }
+            session.setMetadata(
+                new MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, cur.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Global Book")
+                    .build()
+            );
+            session.setPlaybackState(
+                new PlaybackStateCompat.Builder()
+                    .setActions(
+                        PlaybackStateCompat.ACTION_PLAY |
+                        PlaybackStateCompat.ACTION_PAUSE |
+                        PlaybackStateCompat.ACTION_PLAY_PAUSE |
+                        PlaybackStateCompat.ACTION_STOP |
+                        PlaybackStateCompat.ACTION_SKIP_TO_NEXT |
+                        PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+                    )
+                    .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 1f)
+                    .build()
+            );
+            session.setActive(true);
+        } catch (Exception ignored) {}
+    }
+
+    private void releaseSession() {
+        try {
+            if (session != null) {
+                session.setActive(false);
+                session.release();
+            }
+        } catch (Exception ignored) {}
+        session = null;
+    }
+
+    // ------------------------------------------------------------------ dịch vụ nền + thông báo
+    private void startService() {
+        try {
+            Intent i = new Intent(ctx, ReaderAudioService.class).setAction(ReaderAudioService.ACTION_UPDATE);
+            ContextCompat.startForegroundService(ctx, i);
+        } catch (Exception ignored) {}
+    }
+
+    private void updateNotif() {
+        if (!active) return;
+        try {
+            ctx.startService(new Intent(ctx, ReaderAudioService.class).setAction(ReaderAudioService.ACTION_UPDATE));
+        } catch (Exception ignored) {}
+    }
+
+    // ------------------------------------------------------------------ sự kiện cho JS
+    private void emitSeg() {
+        JSObject o = new JSObject();
+        o.put("key", cur.key);
+        o.put("pos", pos);
+        o.put("line", pos < cur.lines.length ? cur.lines[pos] : -1);
+        emit("seg", o);
+    }
+
+    private void emitState() {
+        emit("state", new JSObject().put("playing", playing).put("active", active));
+    }
+
+    private void emit(String ev, JSObject data) {
+        if (events != null) events.emit(ev, data);
+    }
+}

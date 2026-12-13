@@ -1,11 +1,12 @@
 /**
  * Đọc truyện bằng giọng nói (TTS của máy: Android TextToSpeech / Web Speech). Đọc từng câu, tô sáng câu đang đọc.
  *
- * Nghe nền: trên Android bật dịch vụ nền ReaderAudio (foreground service + thông báo điều khiển) để tiếp tục đọc
- * khi tắt màn hình / chuyển ứng dụng. Việc sang chương sau do chính module này làm (không chờ giao diện vẽ lại),
- * nên vẫn chạy khi ứng dụng ở nền. Có hẹn giờ tắt (theo phút hoặc hết chương).
+ * Android: vòng đọc chạy trong code Android (`TtsPlayer.java` qua plugin ReaderAudio, giống các app đọc truyện như vBook):
+ * JS gửi các câu của chương + nạp sẵn vài chương kế (`setQueue`), phần Android tự đọc từng câu, tự sang chương, giữ quyền
+ * phát âm thanh + MediaSession + dịch vụ nền, nên HyperOS/MIUI không đóng băng app khi nghe nền. JS chỉ nhận sự kiện để tô sáng.
+ * Web: vòng đọc JS (Web Speech qua plugin text-to-speech). Có hẹn giờ tắt (theo phút hoặc hết chương).
  */
-import { signal } from '@preact/signals';
+import { signal, effect } from '@preact/signals';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { settings } from './settings';
@@ -25,17 +26,54 @@ export interface TtsChapter {
 }
 export interface SpeakOpts {
   title: string;
-  next?: () => Promise<TtsChapter | null>;
+  /** chương sau chương `fromKey` (mặc định: chương đang đọc) */
+  next?: (fromKey?: string) => Promise<TtsChapter | null>;
   prev?: () => Promise<TtsChapter | null>;
 }
 
-interface ReaderAudioPlugin {
-  start(o: { title: string; text: string; playing: boolean }): Promise<void>;
-  update(o: { title: string; text: string; playing: boolean }): Promise<void>;
-  stop(): Promise<void>;
-  addListener(ev: 'control', fn: (d: { cmd: string }) => void): Promise<PluginListenerHandle>;
+interface NativeChapter {
+  key: string;
+  title: string;
+  texts: string[];
+  lines: number[];
 }
-const ReaderAudio = registerPlugin<ReaderAudioPlugin>('ReaderAudio');
+interface NativeOpts {
+  lang: string;
+  rate: number;
+  pitch: number;
+  voice: number;
+  autoNext: boolean;
+  text: string;
+}
+interface NativeState {
+  active: boolean;
+  playing: boolean;
+  key: string;
+  pos: number;
+  line: number;
+}
+export interface ReaderAudioPlugin {
+  play(o: NativeChapter & NativeOpts & { start: number }): Promise<void>;
+  setOptions(o: NativeOpts): Promise<void>;
+  setQueue(o: { chapters: NativeChapter[] }): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  seek(o: { pos: number }): Promise<void>;
+  stop(): Promise<void>;
+  setSleep(o: { at: number; chapter: boolean }): Promise<void>;
+  state(): Promise<NativeState>;
+  /** dịch vụ nền khi đang tải / biên tập */
+  work(o: { on: boolean; title?: string; text?: string }): Promise<void>;
+  keepAlive(o: { on: boolean }): Promise<void>;
+  openBatterySettings(): Promise<{ ok: boolean; xiaomi: boolean }>;
+  deviceInfo(): Promise<{ manufacturer: string; xiaomi: boolean }>;
+  addListener(ev: string, fn: (d: any) => void): Promise<PluginListenerHandle>;
+}
+export const ReaderAudio = registerPlugin<ReaderAudioPlugin>('ReaderAudio');
+/** Android: vòng đọc ở code Android */
+const NATIVE = isNative;
+/** số chương nạp sẵn cho phần Android (đọc tiếp khi JS bị hệ thống tạm dừng) */
+const AHEAD = 3;
 
 export const ttsState = signal<'stopped' | 'playing' | 'paused'>('stopped');
 export const ttsSeg = signal<{ key: string; line: number; start: number; end: number } | null>(null);
@@ -52,6 +90,9 @@ let lang = 'vi-VN';
 let opts: SpeakOpts = { title: '' };
 let bgOn = false;
 let listening = false;
+/** Android: các chương đã nạp sẵn cho TtsPlayer (nối tiếp chương đang đọc, theo thứ tự) */
+let ahead: TtsChapter[] = [];
+let aheadBusy = 0;
 /** lúc bắt đầu đọc câu hiện tại (phát hiện câu bị kẹt: giọng đọc bị app khác ngắt mà không báo xong) */
 let segAt = 0;
 
@@ -77,31 +118,115 @@ export async function voices() {
   }
 }
 
-// ---------------------------------------------------------------- dịch vụ nền (Android)
-function ensureListener() {
-  if (listening || !isNative) return;
-  listening = true;
-  void ReaderAudio.addListener('control', ({ cmd }) => {
-    if (cmd === 'pause') pause();
-    else if (cmd === 'play') resume();
-    else if (cmd === 'stop') stop();
-    else if (cmd === 'next') void jump(opts.next);
-    else if (cmd === 'prev') void jump(opts.prev);
-  }).catch(() => {});
+// ---------------------------------------------------------------- Android: TtsPlayer
+const notifText = () => (settings.value.uiLang === 'en' ? 'Global Book · listening' : 'Global Book · đang nghe truyện');
+function nativeOpts(): NativeOpts {
+  const st = settings.value;
+  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: st.ttsVoice, autoNext: !!st.ttsAutoNext, text: notifText() };
+}
+const toNative = (ch: { key: string; title: string }, ss: Seg[]): NativeChapter => ({
+  key: ch.key,
+  title: ch.title,
+  texts: ss.map((x) => x.text),
+  lines: ss.map((x) => x.line),
+});
+
+function setSegFromPos() {
+  const sg = segs[pos];
+  if (!sg) return;
+  ttsSeg.value = { key, line: sg.line, start: sg.start, end: sg.end };
+  segAt = Date.now();
+  remember();
 }
 
-function bg(playing: boolean) {
-  if (!isNative) return;
-  ensureListener();
-  const o = { title: opts.title, text: settings.value.uiLang === 'en' ? 'Global Book · listening' : 'Global Book · đang nghe truyện', playing };
-  const p = bgOn ? ReaderAudio.update(o) : ReaderAudio.start(o);
-  bgOn = true;
-  void p.catch(() => {});
+/** nạp sẵn AHEAD chương sau chương đang đọc cho phần Android */
+async function fillAhead() {
+  if (!NATIVE || !settings.value.ttsAutoNext || !opts.next) return;
+  const my = ++aheadBusy;
+  const list: TtsChapter[] = [];
+  let from = key;
+  for (let i = 0; i < AHEAD; i++) {
+    const ch = ahead[i] ?? (await opts.next(from).catch(() => null));
+    if (my !== aheadBusy || ttsState.value === 'stopped') return;
+    if (!ch || !ch.lines.length) break;
+    list.push(ch);
+    from = ch.key;
+  }
+  ahead = list;
+  void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
 }
-function bgStop() {
-  if (!isNative || !bgOn) return;
+
+function ensureListener() {
+  if (listening || !NATIVE) return;
+  listening = true;
+  const on = (ev: string, fn: (d: any) => void) => void ReaderAudio.addListener(ev, fn).catch(() => {});
+  on('seg', (d: { key: string; pos: number }) => {
+    if (ttsState.value === 'stopped' || d.key !== key) return;
+    pos = d.pos;
+    setSegFromPos();
+  });
+  on('chapter', (d: { key: string }) => {
+    if (ttsState.value === 'stopped') return;
+    const i = ahead.findIndex((c) => c.key === d.key);
+    if (i < 0) return;
+    const ch = ahead[i];
+    ahead = ahead.slice(i + 1);
+    key = ch.key;
+    segs = splitSegments(ch.lines);
+    pos = 0;
+    opts = { ...opts, title: ch.title };
+    ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
+    setSegFromPos();
+    void fillAhead();
+  });
+  on('needNext', () => {
+    // phần Android đọc hết chương mà chưa có chương kế: lấy rồi đọc
+    if (ttsState.value === 'playing') void jump(opts.next);
+  });
+  on('state', (d: { playing: boolean; active: boolean }) => {
+    if (!d.active) {
+      if (ttsState.value !== 'stopped') stopLocal();
+    } else ttsState.value = d.playing ? 'playing' : 'paused';
+  });
+  on('sleep', () => {
+    sleepTimer.value = 'chapter';
+  });
+  on('end', (d: { reason: string }) => {
+    if (d.reason === 'sleep') sleepTimer.value = null;
+    stopLocal();
+  });
+  on('control', (d: { cmd: string }) => {
+    if (d.cmd === 'next') void jump(opts.next);
+    else if (d.cmd === 'prev') void jump(opts.prev);
+  });
+  on('error', () => stopLocal());
+}
+
+/** phát `segs` từ `pos` bằng phần Android */
+function nativePlay() {
+  ensureListener();
+  bgOn = true;
+  ttsState.value = 'playing';
+  setSegFromPos();
+  void ReaderAudio.play({ ...toNative({ key, title: opts.title }, segs), ...nativeOpts(), start: pos }).catch(() => stopLocal());
+  syncSleep();
+  void fillAhead();
+}
+
+function syncSleep() {
+  if (!NATIVE || !bgOn) return;
+  const s = sleepTimer.value;
+  void ReaderAudio.setSleep({ at: typeof s === 'number' ? s : 0, chapter: s === 'chapter' }).catch(() => {});
+}
+
+/** dừng phía JS (phần Android đã dừng hoặc sẽ được gọi dừng) */
+function stopLocal() {
+  token++;
+  aheadBusy++;
+  ahead = [];
   bgOn = false;
-  void ReaderAudio.stop().catch(() => {});
+  ttsState.value = 'stopped';
+  ttsSeg.value = null;
 }
 
 // ---------------------------------------------------------------- vòng đọc
@@ -159,7 +284,6 @@ function load(ch: TtsChapter) {
   pos = 0;
   opts = { ...opts, title: ch.title };
   ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
-  if (bgOn) bg(true);
 }
 
 async function jump(fn?: () => Promise<TtsChapter | null>) {
@@ -167,8 +291,13 @@ async function jump(fn?: () => Promise<TtsChapter | null>) {
   const ch = await fn().catch(() => null);
   if (!ch) return;
   token++;
-  void TextToSpeech.stop().catch(() => {});
   load(ch);
+  if (NATIVE) {
+    ahead = [];
+    nativePlay();
+    return;
+  }
+  void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'playing';
   void loop(token);
 }
@@ -177,14 +306,18 @@ async function jump(fn?: () => Promise<TtsChapter | null>) {
 /** language: mã ngôn ngữ đọc (vi, en, es…) */
 export function speak(k: string, lines: string[], startLine: number, language: string, o: SpeakOpts) {
   token++;
-  void TextToSpeech.stop().catch(() => {});
   key = k;
   lang = langInfo(language).tts;
   segs = splitSegments(lines);
   pos = Math.max(0, segs.findIndex((s) => s.line >= startLine));
   opts = o;
+  if (NATIVE) {
+    ahead = [];
+    nativePlay();
+    return;
+  }
+  void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'playing';
-  bg(true);
   void loop(token);
 }
 
@@ -194,6 +327,10 @@ export function skip(d: number) {
   pos = Math.max(0, Math.min(segs.length - 1, pos + d));
   const s = segs[pos];
   ttsSeg.value = { key, line: s.line, start: s.start, end: s.end };
+  if (NATIVE) {
+    void ReaderAudio.seek({ pos }).catch(() => {});
+    return;
+  }
   if (ttsState.value === 'playing') {
     token++;
     void TextToSpeech.stop().catch(() => {});
@@ -214,29 +351,43 @@ export function progress(): number {
 export function pause() {
   if (ttsState.value !== 'playing') return;
   token++;
-  void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'paused';
-  bg(false);
+  if (NATIVE) {
+    void ReaderAudio.pause().catch(() => {});
+    return;
+  }
+  void TextToSpeech.stop().catch(() => {});
 }
 
 export function resume() {
   if (ttsState.value !== 'paused') return;
   ttsState.value = 'playing';
-  bg(true);
+  if (NATIVE) {
+    void ReaderAudio.resume().catch(() => {});
+    return;
+  }
   void loop(++token);
 }
 
 export function stop() {
-  token++;
+  const was = bgOn;
+  stopLocal();
+  if (NATIVE) {
+    if (was) void ReaderAudio.stop().catch(() => {});
+    return;
+  }
   void TextToSpeech.stop().catch(() => {});
-  ttsState.value = 'stopped';
-  ttsSeg.value = null;
-  bgStop();
 }
 
 /** Hẹn giờ tắt: số phút, 'chapter' (hết chương hiện tại) hoặc null (tắt hẹn giờ). */
 export function setSleep(v: number | 'chapter' | null) {
   sleepTimer.value = typeof v === 'number' ? Date.now() + v * 60_000 : v;
+  syncSleep();
+}
+
+/** Đổi tốc độ / giọng trong Cài đặt khi đang nghe (Android: áp từ câu sau). */
+export function applySettings() {
+  if (NATIVE && bgOn) void ReaderAudio.setOptions(nativeOpts()).catch(() => {});
 }
 
 export async function preview(text: string, language: string) {
@@ -252,9 +403,24 @@ export async function preview(text: string, language: string) {
 }
 
 // quay lại app mà câu đang đọc đã quá lâu không xong (giọng đọc bị app khác chiếm âm thanh, bị hệ thống ngắt) -> đọc lại từ câu đó
+// Android: hỏi phần Android câu đang đọc để tô sáng đúng chỗ
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || ttsState.value !== 'playing' || !segs[pos]) return;
+    if (document.visibilityState !== 'visible' || ttsState.value === 'stopped') return;
+    if (NATIVE) {
+      void ReaderAudio.state()
+        .then((st) => {
+          if (!st.active) return stopLocal();
+          ttsState.value = st.playing ? 'playing' : 'paused';
+          if (st.key === key && segs[st.pos]) {
+            pos = st.pos;
+            setSegFromPos();
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+    if (ttsState.value !== 'playing' || !segs[pos]) return;
     const rate = Math.max(0.3, settings.value.ttsRate || 1);
     const limit = (segs[pos].text.length * 250) / rate + 20_000;
     if (Date.now() - segAt < limit) return;
@@ -289,3 +455,11 @@ export function close() {
   remember();
   stop();
 }
+
+// đổi tốc độ / cao độ / giọng / tự sang chương trong Cài đặt khi đang nghe: báo phần Android
+if (NATIVE)
+  effect(() => {
+    const st = settings.value;
+    void [st.ttsRate, st.ttsPitch, st.ttsVoice, st.ttsAutoNext, st.uiLang];
+    applySettings();
+  });

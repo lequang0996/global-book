@@ -7,13 +7,17 @@ import android.os.Build;
 import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Cầu nối JS ↔ ReaderAudioService: bật/cập nhật/tắt dịch vụ nghe nền, nhận lệnh từ thông báo. */
+/**
+ * Cầu nối JS ↔ TtsPlayer (vòng đọc TTS trong code Android) + dịch vụ nền cho việc tải / biên tập (WorkService).
+ * Sự kiện gửi lên JS: seg (câu đang đọc), chapter (tự sang chương kế), needNext, end, state, sleep, control (prev / next khi chưa nạp sẵn).
+ */
 @CapacitorPlugin(name = "ReaderAudio")
 public class ReaderAudioPlugin extends Plugin {
 
@@ -22,6 +26,13 @@ public class ReaderAudioPlugin extends Plugin {
     @Override
     public void load() {
         instance = this;
+        TtsPlayer.get(getContext()).events = (ev, data) -> {
+            ReaderAudioPlugin p = instance;
+            if (p == null) return;
+            // giữ sự kiện quan trọng tới khi JS nhận (JS có thể đang bị hệ thống tạm dừng)
+            boolean retain = !"seg".equals(ev);
+            p.notifyListeners(ev, data, retain);
+        };
     }
 
     static void emit(String cmd) {
@@ -31,53 +42,189 @@ public class ReaderAudioPlugin extends Plugin {
         instance.notifyListeners("control", data, true);
     }
 
-    @PluginMethod
-    public void start(PluginCall call) {
-        askNotificationPermission();
-        send(call, true);
+    private static TtsPlayer.Chapter chapterOf(PluginCall call) {
+        return chapterOf(call.getData());
+    }
+
+    private static TtsPlayer.Chapter chapterOf(JSObject o) {
+        TtsPlayer.Chapter ch = new TtsPlayer.Chapter();
+        ch.key = o.getString("key", "");
+        ch.title = o.getString("title", "");
+        try {
+            org.json.JSONArray t = o.optJSONArray("texts");
+            org.json.JSONArray l = o.optJSONArray("lines");
+            if (t == null) t = new org.json.JSONArray();
+            if (l == null) l = new org.json.JSONArray();
+            ch.texts = new String[t.length()];
+            ch.lines = new int[t.length()];
+            for (int i = 0; i < t.length(); i++) {
+                ch.texts[i] = t.getString(i);
+                ch.lines[i] = i < l.length() ? l.getInt(i) : 0;
+            }
+        } catch (Exception e) {
+            ch.texts = new String[0];
+            ch.lines = new int[0];
+        }
+        return ch;
+    }
+
+    private void applyOptions(PluginCall call) {
+        TtsPlayer p = TtsPlayer.get(getContext());
+        Double rate = call.getDouble("rate");
+        Double pitch = call.getDouble("pitch");
+        p.setOptions(
+            call.getString("lang", "vi-VN"),
+            rate == null ? 1f : rate.floatValue(),
+            pitch == null ? 1f : pitch.floatValue(),
+            call.getInt("voice", -1),
+            call.getBoolean("autoNext", true)
+        );
+        p.setNotifText(call.getString("text", ""));
     }
 
     @PluginMethod
-    public void update(PluginCall call) {
-        send(call, false);
+    public void play(PluginCall call) {
+        askNotificationPermission();
+        applyOptions(call);
+        TtsPlayer.get(getContext()).play(chapterOf(call), call.getInt("start", 0));
+        keepRenderer(true);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setOptions(PluginCall call) {
+        applyOptions(call);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setQueue(PluginCall call) {
+        java.util.ArrayList<TtsPlayer.Chapter> list = new java.util.ArrayList<>();
+        try {
+            JSArray arr = call.getArray("chapters", new JSArray());
+            for (int i = 0; i < arr.length(); i++) {
+                TtsPlayer.Chapter ch = chapterOf(JSObject.fromJSONObject(arr.getJSONObject(i)));
+                if (ch.texts.length > 0) list.add(ch);
+            }
+        } catch (Exception ignored) {}
+        TtsPlayer.get(getContext()).setQueue(list);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void pause(PluginCall call) {
+        TtsPlayer.get(getContext()).pause();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void resume(PluginCall call) {
+        TtsPlayer.get(getContext()).resume();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void seek(PluginCall call) {
+        TtsPlayer.get(getContext()).seek(call.getInt("pos", 0));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void nextChapter(PluginCall call) {
+        TtsPlayer.get(getContext()).nextChapter();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setSleep(PluginCall call) {
+        Double at = call.getDouble("at");
+        TtsPlayer.get(getContext()).setSleep(at == null ? 0 : at.longValue(), call.getBoolean("chapter", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void state(PluginCall call) {
+        call.resolve(TtsPlayer.get(getContext()).state());
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
-        getContext().stopService(new Intent(getContext(), ReaderAudioService.class));
+        TtsPlayer.get(getContext()).stop();
         keepRenderer(false);
         call.resolve();
     }
 
-    private void send(PluginCall call, boolean start) {
+    // ------------------------------------------------------------------ dịch vụ nền cho tải chương / biên tập
+    @PluginMethod
+    public void work(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        Intent i = new Intent(getContext(), WorkService.class);
         try {
-            Intent i = new Intent(getContext(), ReaderAudioService.class)
-                .setAction(ReaderAudioService.ACTION_UPDATE)
-                .putExtra("title", call.getString("title", ""))
-                .putExtra("text", call.getString("text", ""))
-                .putExtra("playing", call.getBoolean("playing", true));
-            ContextCompat.startForegroundService(getContext(), i);
-            keepRenderer(true);
-            call.resolve();
-        } catch (Exception e) {
-            call.reject(e.getMessage());
+            if (on) {
+                askNotificationPermission();
+                i.putExtra("title", call.getString("title", ""));
+                i.putExtra("text", call.getString("text", ""));
+                ContextCompat.startForegroundService(getContext(), i);
+            } else getContext().stopService(i);
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
+
+    /** Mở trang cài đặt pin của app (Xiaomi: "Tiết kiệm pin" → Không hạn chế; máy khác: thông tin ứng dụng). */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        boolean ok = false;
+        if (Build.MANUFACTURER != null && Build.MANUFACTURER.toLowerCase().matches(".*(xiaomi|redmi|poco).*")) {
+            try {
+                Intent mi = new Intent("miui.intent.action.HIDDEN_APPS_CONFIG_ACTIVITY");
+                mi.putExtra("package_name", pkg);
+                mi.putExtra("package_label", getContext().getString(R.string.app_name));
+                mi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(mi);
+                ok = true;
+            } catch (Exception ignored) {}
         }
+        if (!ok) {
+            try {
+                Intent d = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + pkg));
+                d.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(d);
+                ok = true;
+            } catch (Exception ignored) {}
+        }
+        JSObject r = new JSObject();
+        r.put("ok", ok);
+        r.put("xiaomi", Build.MANUFACTURER != null && Build.MANUFACTURER.toLowerCase().matches(".*(xiaomi|redmi|poco).*"));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void deviceInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("manufacturer", Build.MANUFACTURER);
+        r.put("xiaomi", Build.MANUFACTURER != null && Build.MANUFACTURER.toLowerCase().matches(".*(xiaomi|redmi|poco).*"));
+        call.resolve(r);
     }
 
     /**
-     * Vòng đọc TTS chạy bằng JS trong WebView. Mặc định Android hạ ưu tiên tiến trình hiển thị của WebView khi app
-     * không còn trên màn hình (sang app khác, tắt màn hình), sau vài phút có thể bị đóng băng / đóng -> giọng đọc tắt.
-     * Khi đang nghe thì giữ ưu tiên cao cả lúc chạy nền; tắt nghe thì trả lại mặc định.
+     * Việc nền (tải, biên tập) chạy bằng JS trong WebView. Mặc định Android hạ ưu tiên tiến trình hiển thị của WebView khi app
+     * không còn trên màn hình; khi đang nghe / tải / biên tập thì giữ ưu tiên cao, xong thì trả lại mặc định.
      */
     private void keepRenderer(boolean on) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getActivity() == null) return;
+        if (getActivity() == null) return;
         getActivity().runOnUiThread(() -> {
             try {
                 WebView wv = getBridge().getWebView();
                 if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) {}
         });
+    }
+
+    @PluginMethod
+    public void keepAlive(PluginCall call) {
+        keepRenderer(call.getBoolean("on", false));
+        call.resolve();
     }
 
     private void askNotificationPermission() {
