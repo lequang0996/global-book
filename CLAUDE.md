@@ -104,7 +104,8 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Hẹn giờ trên đường chạy nền (vòng tải, chờ giữa các lần gọi, lưu cài đặt…) dùng `sleep` / `later` trong `platform.ts`: Android chờ bằng hẹn giờ
   của code Android (`ReaderAudio.sleep`, Handler.postDelayed; như vBook giữ nhịp ở code Android), KHÔNG dùng setTimeout: app ở nền và tắt màn hình thì
   WebView kìm setTimeout / fetch (đo trên Redmi: hẹn 0,3 giây chạy sau 30 giây, vòng tải đứng hẳn) nhưng lời gọi plugin (CapacitorHttp, IndexedDB) vẫn chạy.
-  Gemini khi app ở nền gọi kiểu thường qua CapacitorHttp (không SSE bằng fetch). Khi có việc nền `ReaderAudioPlugin` còn gọi `resumeTimers()` mỗi 3 giây.
+  Gemini khi app ở nền gọi kiểu thường qua CapacitorHttp (không SSE bằng fetch). Khi có việc nền (tải, biên tập, nghe) `ReaderAudioPlugin` cứ 3 giây báo WebView cửa sổ đang hiện
+  (`dispatchWindowVisibilityChanged(VISIBLE)`: app ra nền thì Chromium coi trang là tab nền và kìm hẳn hẹn giờ / mạng / phản hồi plugin) + `resumeTimers()`; hết việc thì trả lại trạng thái thật.
 - `capacitor.config.ts` giữ `captureInput: false`: bật thì WebView báo ô nhập là TYPE_NULL, Gboard gửi từng phím thô và không ghép dấu tiếng Việt (Telex/VNI).
 - Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nên không hiện quảng cáo, xuất EPUB / danh sách tên không giới hạn (`exportsLeft`), không chặn chụp / quay màn hình (`setSecure` trong `guard.ts`) (Plus/Pro tắt mọi quảng cáo; flow_check bỏ qua các bước quảng cáo khi gói không phải free);
   bản AAB lên Play dùng gói thật và quảng cáo thật.

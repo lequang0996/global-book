@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.view.View;
 import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -231,8 +232,10 @@ public class ReaderAudioPlugin extends Plugin {
     private boolean workKeep = false;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     /**
-     * Khi app ở nền và màn hình tắt, WebView dừng mọi hẹn giờ của trang (setTimeout, fetch, Worker đều đứng: đo trên Redmi / HyperOS),
-     * nên vòng tải chương / biên tập (JS) đứng hẳn dù dịch vụ nền vẫn chạy. Trong lúc có việc nền thì cứ 3 giây gọi lại resumeTimers().
+     * Khi app ra nền, Android báo cửa sổ của WebView bị ẩn; Chromium coi trang là tab nền và kìm hẳn mọi việc của trang
+     * (setTimeout 0,3 giây thành 30 giây, fetch / phản hồi của plugin đứng; đo trên Redmi / HyperOS khi tắt màn hình), nên vòng tải chương /
+     * biên tập (JS) đứng dù dịch vụ nền vẫn chạy. Trong lúc có việc nền: cứ 3 giây báo lại cho WebView là cửa sổ đang hiện
+     * (trang chạy như khi màn hình bật) + resumeTimers(); hết việc thì trả lại trạng thái thật của cửa sổ.
      */
     private final Runnable tick = new Runnable() {
         @Override
@@ -241,6 +244,7 @@ public class ReaderAudioPlugin extends Plugin {
             try {
                 WebView wv = getBridge().getWebView();
                 if (wv != null) {
+                    if (wv.getWindowVisibility() != View.VISIBLE) wv.dispatchWindowVisibilityChanged(View.VISIBLE);
                     wv.resumeTimers();
                     wv.onResume();
                 }
@@ -254,7 +258,11 @@ public class ReaderAudioPlugin extends Plugin {
         ui.post(() -> {
             try {
                 WebView wv = getBridge().getWebView();
-                if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+                if (wv != null) {
+                    wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
+                    // hết việc nền: trả lại trạng thái thật của cửa sổ (app đang ở nền thì trang lại là tab nền)
+                    if (!on) wv.dispatchWindowVisibilityChanged(wv.getWindowVisibility());
+                }
             } catch (Exception ignored) {}
             ui.removeCallbacks(tick);
             if (on) ui.post(tick);
