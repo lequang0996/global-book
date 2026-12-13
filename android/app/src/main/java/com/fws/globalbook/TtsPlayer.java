@@ -211,7 +211,14 @@ public class TtsPlayer {
         if (was) saveResume();
         abandonFocus();
         releaseSession();
-        ctx.stopService(new Intent(ctx, ReaderAudioService.class));
+        // dừng qua lệnh (dịch vụ gọi startForeground trước rồi mới dừng), tránh ForegroundServiceDidNotStartInTimeException
+        if (was) {
+            try {
+                ctx.startService(new Intent(ctx, ReaderAudioService.class).setAction(ReaderAudioService.ACTION_STOP));
+            } catch (Exception e) {
+                ctx.stopService(new Intent(ctx, ReaderAudioService.class));
+            }
+        }
         if (was) emitState();
     }
 

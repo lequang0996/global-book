@@ -26,6 +26,7 @@ public class ReaderAudioService extends Service {
     static final int NOTIF_ID = 4107;
     static final String ACTION_UPDATE = "com.fws.globalbook.audio.UPDATE";
     static final String ACTION_CONTROL = "com.fws.globalbook.audio.CONTROL";
+    static final String ACTION_STOP = "com.fws.globalbook.audio.STOP";
 
     private PowerManager.WakeLock wakeLock;
 
@@ -51,6 +52,12 @@ public class ReaderAudioService extends Service {
         try {
             ServiceCompat.startForeground(this, NOTIF_ID, build(p), type);
         } catch (Exception e) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            if (wakeLock.isHeld()) wakeLock.release();
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }

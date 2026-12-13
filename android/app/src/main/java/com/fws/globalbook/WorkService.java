@@ -22,6 +22,7 @@ public class WorkService extends Service {
 
     static final String CHANNEL = "background_work";
     static final int NOTIF_ID = 4109;
+    static final String ACTION_STOP = "com.fws.globalbook.work.STOP";
     private PowerManager.WakeLock wakeLock;
 
     @Override
@@ -68,6 +69,12 @@ public class WorkService extends Service {
             ServiceCompat.startForeground(this, NOTIF_ID, n, type);
         } catch (Exception e) {
             // Android 15: hết hạn mức dataSync trong ngày hoặc không được chạy từ nền -> bỏ qua
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            // tắt: đã gọi startForeground ở trên (bắt buộc sau startForegroundService) rồi mới dừng
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }

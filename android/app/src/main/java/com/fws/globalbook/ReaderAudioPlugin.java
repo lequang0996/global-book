@@ -165,7 +165,16 @@ public class ReaderAudioPlugin extends Plugin {
                 i.putExtra("title", call.getString("title", ""));
                 i.putExtra("text", call.getString("text", ""));
                 ContextCompat.startForegroundService(getContext(), i);
-            } else getContext().stopService(i);
+            } else {
+                // không gọi stopService ngay: nếu dịch vụ chưa kịp startForeground thì Android giết app
+                // (ForegroundServiceDidNotStartInTimeException); gửi lệnh dừng để dịch vụ tự dừng sau startForeground
+                i.setAction(WorkService.ACTION_STOP);
+                try {
+                    getContext().startService(i);
+                } catch (Exception e) {
+                    getContext().stopService(new Intent(getContext(), WorkService.class));
+                }
+            }
         } catch (Exception ignored) {}
         call.resolve();
     }
