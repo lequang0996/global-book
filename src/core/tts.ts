@@ -7,11 +7,11 @@
  * Web: vòng đọc JS (Web Speech qua plugin text-to-speech). Có hẹn giờ tắt (theo phút hoặc hết chương).
  */
 import { signal, effect } from '@preact/signals';
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { settings } from './settings';
 import { langInfo } from './langs';
-import { isNative } from './platform';
+import { isNative, ReaderAudioRaw } from './platform';
 
 export interface Seg {
   line: number;
@@ -69,7 +69,7 @@ export interface ReaderAudioPlugin {
   deviceInfo(): Promise<{ manufacturer: string; xiaomi: boolean }>;
   addListener(ev: string, fn: (d: any) => void): Promise<PluginListenerHandle>;
 }
-export const ReaderAudio = registerPlugin<ReaderAudioPlugin>('ReaderAudio');
+export const ReaderAudio = ReaderAudioRaw as ReaderAudioPlugin;
 /** Android: vòng đọc ở code Android */
 const NATIVE = isNative;
 /** số chương nạp sẵn cho phần Android (đọc tiếp khi JS bị hệ thống tạm dừng) */

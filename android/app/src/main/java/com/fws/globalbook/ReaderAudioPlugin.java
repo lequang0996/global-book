@@ -270,6 +270,16 @@ public class ReaderAudioPlugin extends Plugin {
         }
     }
 
+    /**
+     * Chờ ms mili giây bằng hẹn giờ của code Android rồi trả về JS. Khi app ở nền và tắt màn hình, WebView kìm setTimeout
+     * (0,3 giây thành 30 giây) nhưng lời gọi plugin vẫn trả về ngay: vòng tải / biên tập dùng hẹn giờ này (như vBook giữ nhịp ở code Android).
+     */
+    @PluginMethod
+    public void sleep(PluginCall call) {
+        int ms = Math.max(0, call.getInt("ms", 0));
+        ui.postDelayed(call::resolve, ms);
+    }
+
     @PluginMethod
     public void keepAlive(PluginCall call) {
         workKeep = call.getBoolean("on", false);

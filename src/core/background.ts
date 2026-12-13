@@ -5,14 +5,14 @@
  */
 import { effect } from '@preact/signals';
 import { t } from '../i18n';
-import { isNative } from './platform';
+import { isNative, later } from './platform';
 import { dlJobs } from './download';
 import { active, queue } from './queue';
 import { ReaderAudio } from './tts';
 
 let lastText = '';
 let on = false;
-let offTimer = 0;
+let offCancel: (() => void) | null = null;
 
 export function initBackgroundWork() {
   if (!isNative) return;
@@ -27,19 +27,19 @@ export function initBackgroundWork() {
     }
     if (ed) parts.push(t('bgEdit', { n: ed }));
     const text = parts.join(' · ');
-    if (offTimer) clearTimeout(offTimer);
-    offTimer = 0;
+    offCancel?.();
+    offCancel = null;
     if (busy === on && text === lastText) return;
     if (!busy) {
       // hết việc: chờ vài giây mới tắt (giữa hai chương / hai việc không bật tắt dịch vụ liên tục)
-      offTimer = setTimeout(() => {
-        offTimer = 0;
+      offCancel = later(() => {
+        offCancel = null;
         if (!on) return;
         on = false;
         lastText = '';
         void ReaderAudio.work({ on: false }).catch(() => {});
         void ReaderAudio.keepAlive({ on: false }).catch(() => {});
-      }, 8000) as unknown as number;
+      }, 8000);
       return;
     }
     const was = on;

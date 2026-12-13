@@ -10,7 +10,7 @@
 import { appConfig } from './config';
 import { settings, translating } from './settings';
 import { HttpError, httpText } from './http';
-import { sleep } from './platform';
+import { sleep, isNative } from './platform';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models/';
 // truyện (đánh nhau, chết chóc, tu tiên…) hay bị bộ lọc an toàn chặn nhầm khi chỉ biên tập câu chữ -> tắt bộ lọc có thể chỉnh
@@ -175,7 +175,8 @@ async function callOnce(model: string, keys: string[], keyIdx: number, system: s
   const timeout = Number(g.request_timeout ?? 180) * 1000;
   const url = `${API}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(keys[keyIdx])}`;
   const payload = JSON.stringify(body);
-  if (onText) {
+  // app ở nền (Android): fetch của WebView bị treo khi tắt màn hình -> gọi kiểu thường qua mạng của code Android
+  if (onText && !(isNative && typeof document !== 'undefined' && document.hidden)) {
     const out = await callStream(url, payload, timeout, onText);
     if (out !== null) return out;
   }

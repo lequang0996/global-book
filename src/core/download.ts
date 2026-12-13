@@ -12,7 +12,7 @@ import { ensureSource } from './library';
 import { ChallengeError } from './web/webpage';
 import { siteFor } from './web/sites';
 import { settings, patchSettings, isPro, isPremium } from './settings';
-import { todayKey } from './platform';
+import { todayKey, sleep } from './platform';
 import { spendStones } from './stones';
 
 export type DlState = 'queued' | 'running' | 'limit' | 'done' | 'stopped';
@@ -47,7 +47,6 @@ const active = new Set<string>(); // `${storyId}|${idx}` đang tải
 const running = new Set<string>(); // truyện đang chạy
 const DELAY: [number, number] = [3000, 5000]; // mọi nguồn: 1 chương mỗi 3–5 giây (ngẫu nhiên), adapter có thể đặt riêng (dlDelay)
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const delayOf = (story: Story): [number, number] => (story.kind === 'web' ? siteFor(story.url)?.dlDelay : undefined) || DELAY;
 /** Khoảng chờ trước chương tiếp theo: ngẫu nhiên trong khoảng của trang nguồn, mặc định 3–5 s. */
 export function chapterDelay(story: Story): number {

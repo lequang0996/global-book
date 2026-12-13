@@ -1,6 +1,7 @@
 import { signal, effect } from '@preact/signals';
 import { Preferences } from '@capacitor/preferences';
 import { kvGet, kvSet } from './db';
+import { later } from './platform';
 import { packWallet, unpackWallet, pickWallet, stripWallet, WALLET_MARK } from './wallet';
 
 export type UiLang = 'vi' | 'en';
@@ -113,13 +114,13 @@ export async function loadSettings(): Promise<void> {
     /* giữ mặc định */
   }
   settingsReady.value = true;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancel: (() => void) | undefined;
   let chain = Promise.resolve();
   effect(() => {
     const v = settings.value;
-    clearTimeout(timer);
-    // ghi lần lượt (mã hoá là bất đồng bộ: bản cũ không được ghi đè bản mới)
-    timer = setTimeout(() => {
+    cancel?.();
+    // ghi lần lượt (mã hoá là bất đồng bộ: bản cũ không được ghi đè bản mới); `later` chạy được cả khi app ở nền
+    cancel = later(() => {
       chain = chain.then(() => saveSettings(v)).catch(() => {});
     }, 150);
   });
