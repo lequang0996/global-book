@@ -108,7 +108,7 @@ export const en: Record<keyof typeof vi, string> = {
   exportTxt: 'Export TXT',
   editAll: 'Edit the whole story',
   resMt: 'Dedicated on-device editing AI',
-  resMtSub: 'Vietnamese editing without an API key (~95 MB)',
+  resMtSub: 'Vietnamese editing without an API key (~50 MB)',
   mtSpecTitle: 'Device requirements for on-device editing',
   mtSpecMin: 'Minimum',
   mtSpecRec: 'Recommended',

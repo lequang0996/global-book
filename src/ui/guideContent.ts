@@ -88,7 +88,7 @@ export const GUIDE_EN: GuideSection[] = [
     steps: [
       'Original: the Chinese text exactly as published.',
       'Convert: an instant, rough Vietnamese version made on your phone by a built-in dictionary. It works offline but reads like a word-for-word draft.',
-      'Edit: smooth, natural Vietnamese. For Chinese stories this is made on your phone by a dedicated AI, a small translation model downloaded with the other resources (about 95 MB): no internet, no API key, names follow the story dictionary. Stories in other languages are read as they are. Edited chapters are saved only on your device. Select text in the Edit tab → "Fix" to correct a phrase everywhere (stored only on this device).',
+      'Edit: smooth, natural Vietnamese. For Chinese stories this is made on your phone by a dedicated AI, a small translation model downloaded with the other resources (about 50 MB): no internet, no API key, names follow the story dictionary. Stories in other languages are read as they are. Edited chapters are saved only on your device. Select text in the Edit tab → "Fix" to correct a phrase everywhere (stored only on this device).',
       'Your language (English, Español, 日本語…): Gemini translates the edited Vietnamese version into the language you chose. This is the version you normally read. It is stored only on your device.',
     ],
   },

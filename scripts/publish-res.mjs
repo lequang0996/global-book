@@ -106,7 +106,7 @@ function stamp(name, sha) {
 // ---- đóng gói
 const used = new Set();
 let newBytes = 0;
-function pack(name, buf, updated) {
+function pack(name, buf, updated, orig = buf) {
   const parts = [];
   for (let o = 0; o < buf.length || o === 0; o += PART) {
     const sealed = sealPart(buf.subarray(o, o + PART));
@@ -121,7 +121,9 @@ function pack(name, buf, updated) {
     if (!buf.length) break;
   }
   const id = createHash('sha256').update(buf).digest('hex').slice(0, 24);
-  return { name, id, updated: updated || stamp(name, id), size: buf.length, parts };
+  // mốc phiên bản theo nội dung gốc (hachimi.zip gói lại kèm ort.wasm vẫn giữ mốc cũ nếu model không đổi)
+  const origId = orig === buf ? id : createHash('sha256').update(orig).digest('hex').slice(0, 24);
+  return { name, id, updated: updated || stamp(name, origId), size: buf.length, parts };
 }
 
 if (!DRY) {
@@ -149,11 +151,12 @@ function withWasm(name, b) {
   if (!/^hachimi\.zip$/i.test(name)) return b;
   const z = unzipSync(new Uint8Array(b));
   z['ort.wasm'] = new Uint8Array(readFileSync(ORT_WASM));
-  return Buffer.from(zipSync(z, { level: 0 }));
+  return Buffer.from(zipSync(z, { level: 6 })); // nén lại (phần mã hoá không nén được nữa)
 }
 for (const f of nerList) {
-  const b = withWasm(f.name, await driveFile(f));
-  ner.push(pack(f.name, b));
+  const raw = await driveFile(f);
+  const b = withWasm(f.name, raw);
+  ner.push(pack(f.name, b, undefined, raw));
   nerNames.add(f.name.toLowerCase());
   console.log(`NER ${f.name}: ${mb(b.length)}`);
 }
@@ -162,8 +165,9 @@ for (const dir of [join(ROOT, '.devdrive', 'ner'), join(ROOT, '.devdrive', 'mt')
   if (!existsSync(dir)) continue;
   for (const n of readdirSync(dir)) {
     if (nerNames.has(n.toLowerCase()) || !/\.zip$/i.test(n)) continue;
-    const b = withWasm(n, readFileSync(join(dir, n)));
-    ner.push(pack(n, b));
+    const raw = readFileSync(join(dir, n));
+    const b = withWasm(n, raw);
+    ner.push(pack(n, b, undefined, raw));
     nerNames.add(n.toLowerCase());
     console.log(`NER (máy dev) ${n}: ${mb(b.length)}`);
   }

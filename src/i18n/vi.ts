@@ -111,7 +111,7 @@ export const vi = {
   exportTxt: 'Xuất file TXT',
   editAll: 'Biên tập cả truyện',
   resMt: 'AI chuyên dụng biên tập trên máy',
-  resMtSub: 'Biên tập tiếng Việt không cần API key (~95 MB)',
+  resMtSub: 'Biên tập tiếng Việt không cần API key (~50 MB)',
   mtSpecTitle: 'Cấu hình máy để biên tập trên máy',
   mtSpecMin: 'Tối thiểu',
   mtSpecRec: 'Nên dùng',
