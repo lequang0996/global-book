@@ -85,7 +85,9 @@ export function PipeMeters({ rows, busy }: { rows: PipeRow[]; busy?: boolean }) 
               <i style={{ width: `${pct}%` }} />
             </span>
             <span class="act-num">
-              <b>{r.a.toLocaleString(lang.value)}</b>/<em>{r.b.toLocaleString(lang.value)}</em>
+              <b>{r.a.toLocaleString(lang.value)}</b>
+              {' / '}
+              <em>{r.b.toLocaleString(lang.value)}</em>
             </span>
           </span>
         );
