@@ -9,7 +9,7 @@ import { lacReady } from '../core/resources';
 import { analyzeStory, NER_TYPES, type NameCandidate, type NamesResult, type NerType } from '../core/ner/analyze';
 
 const PAGE = 120;
-const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('nerLoc') : t('nerOrg'));
+export const typeLabel = (x: string) => (x === 'PER' ? t('nerPer') : x === 'LOC' ? t('nerLoc') : t('nerOrg'));
 
 /**
  * Phân tích tên (LAC). positions bỏ trống = CẢ TRUYỆN (mở từ trang truyện);

@@ -11,11 +11,12 @@ import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
-import { enqueue, doneTick, dropStory } from '../core/queue';
+import { enqueue, doneTick, dropStory, afterDownload, pipeCanEdit, editPending, cancelEdit } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings, canEdit } from '../core/settings';
-import { mtReady, lacReady } from '../core/resources';
-import { startNer } from '../core/nerJobs';
+import { mtReady } from '../core/resources';
+import { usePipeCounts, pipeRows, PipeMeters } from './Pipeline';
+import { SkippedSheet } from './SkippedNames';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
@@ -23,7 +24,7 @@ import { unlockExport, leftLabel } from './Unlock';
 import { dlJobs, dlDone, isDownloaded, cancelDownload, downloadChapters, chapterPace, dlQuota } from '../core/download';
 import { dlStateText, DlQuotaCard } from './Downloads';
 import { saveFile } from '../core/files';
-import { exportFileName, exportNames, type NameCandidate } from '../core/ner/analyze';
+import { exportFileName, exportNames, getSkipped, type NameCandidate } from '../core/ner/analyze';
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
 import { bgHint } from './bgHint';
@@ -52,9 +53,13 @@ export function StoryPage({ id }: { id: string }) {
     void load();
   }, [id, tick]);
 
+  // số chương đã tải / đã phân tích Names / đã biên tập (nút Tải xuống gộp 3 bước)
+  const pc = usePipeCounts(id);
   if (!story) return <div class="page" />;
   const title = storyTitle(story);
   const edited = chs.filter((c) => c.edited).length;
+  const dj = dlJobs.value[story.id];
+  const pipeBusy = (!!dj && dj.state !== 'done' && dj.state !== 'stopped') || editPending(story.id) > 0;
 
   const onCheckNew = async () => {
     setBusy('new');
@@ -68,25 +73,22 @@ export function StoryPage({ id }: { id: string }) {
       setBusy('');
     }
   };
-  // phân tích tên cả truyện: chỉ dùng chương đã tải (không tự tải; muốn đủ thì bấm Tải xuống)
-  // số chương đã tải / đã biên tập (hiện trên nút Tải xuống / Biên tập cả truyện)
-  const nDownloaded = chs.filter((c) => isDownloaded(c)).length;
-  const nEdited = chs.filter((c) => c.edited).length;
-  // phân tích nền (menu → Phân tích Names), xong tự lưu tên mới, bỏ qua tên dính chữ / từ thường
-  const onNerAll = () => {
-    if (!lacReady.value) return toast(t('nerNeedModel'), 4000);
-    const have = story.kind === 'web' ? chs.filter((c) => isDownloaded(c)).length : chs.length;
-    if (!startNer(story)) return toast(t('nerJobAlready'));
-    toast(t('nerJobAdded', { n: have, total: chs.length }), 4500);
-  };
-  // tải xuống cả truyện: theo lượt tải trong ngày của gói, truyện khác đang tải thì vào hàng đợi
-  const onDownload = () => {
+  // Tải xuống = tải -> phân tích Names -> biên tập. Chương chưa có: tải (theo lượt tải trong ngày của gói, truyện khác đang tải thì chờ),
+  // tải xong từng chương tự phân tích Names rồi biên tập; chương đã tải: chỉ phân tích Names + biên tập
+  const onDownload = async () => {
     const missing = chs.filter((c) => !isDownloaded(c));
-    if (!missing.length) return toast(t('dlAllDone', { n: chs.length }));
-    const r = downloadChapters(story, missing);
-    if (!r.added) return toast(t('dlAlready'));
-    if (dlQuota().left <= 0) toast(t('dlAddedLimit', { n: r.added }), 4000);
-    else toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
+    const have = chs.filter((c) => isDownloaded(c));
+    const editable = pipeCanEdit(story);
+    const todo = story.lang !== 'zh' ? [] : editable ? have.filter((c) => c.number && !c.edited) : have;
+    if (!missing.length && !todo.length) return toast(t('pipeAllDone', { n: chs.length }));
+    if (todo.length) await afterDownload(story.id, todo.map((c) => c.idx));
+    if (missing.length) {
+      const r = downloadChapters(story, missing);
+      if (!r.added && !todo.length) return toast(t('dlAlready'));
+      if (dlQuota().left <= 0) toast(t('dlAddedLimit', { n: r.added }), 4000);
+      else if (r.added) toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);
+    } else toast(t(editable ? 'pipeQueued' : 'pipeNerQueued', { n: todo.length }), 3500);
+    if (story.lang === 'zh' && canEdit(story) && !editable) setTimeout(() => toast(translating() ? t('needGeminiKey') : t('mtMissing'), 4500), 3600);
     void bgHint();
   };
   const onEditAll = async () => {
@@ -103,6 +105,7 @@ export function StoryPage({ id }: { id: string }) {
   const onDelete = async () => {
     if (!(await confirmBox(t('deleteStoryConfirm', { name: title }), { danger: true, okText: t('delete') }))) return;
     dropStory(story.id);
+    cancelEdit(story.id);
     cancelDownload(story.id);
     await deleteStory(story.id);
     await refreshStories();
@@ -153,35 +156,34 @@ export function StoryPage({ id }: { id: string }) {
               </div>
             </div>
             <div class="actions">
+              {(story.kind === 'web' || canEdit(story)) && (
+                <button
+                  class={`action pipe${pipeBusy ? ' busy' : ''}`}
+                  onClick={story.kind === 'web' ? onDownload : onEditAll}
+                  data-dl-count={`${pc?.dl ?? 0}/${chs.length}`}
+                  data-ed-count={`${pc?.ed ?? edited}/${chs.length}`}
+                >
+                  <span class="pipe-head">
+                    <span class="act-ic">
+                      <Icon name={story.kind === 'web' ? 'download' : 'sparkles'} size={20} />
+                    </span>
+                    <span class="act-body">
+                      <span class="act-label">{story.kind === 'web' ? t('dlStory') : t('editAll')}</span>
+                      {story.lang === 'zh' && <small class="pipe-sub">{t(story.kind === 'web' ? 'pipeSub' : 'pipeSubLocal')}</small>}
+                    </span>
+                    {pipeBusy && <span class="pipe-live" aria-hidden="true" />}
+                  </span>
+                  {pc && <PipeMeters rows={pipeRows(story, pc)} busy={pipeBusy} />}
+                </button>
+              )}
               {story.kind === 'web' && (
                 <button class="action" onClick={onCheckNew} disabled={!!busy}>
                   {busy === 'new' ? <div class="spinner" /> : <Icon name="refresh" size={20} />} {t('checkNew')}
                 </button>
               )}
-              {story.kind === 'web' && (
-                <button class="action" onClick={onDownload} data-dl-count={`${nDownloaded}/${chs.length}`}>
-                  <Icon name="download" size={20} /> {t('dlStory')}
-                  <span class={`badge ${nDownloaded >= chs.length && chs.length ? 'gold' : ''}`} style={{ marginLeft: 'auto' }}>
-                    {t('xOfY', { a: nDownloaded, b: chs.length })}
-                  </span>
-                </button>
-              )}
-              {story.lang === 'zh' && (
-                <button class="action" onClick={onNerAll}>
-                  <Icon name="userSearch" size={20} /> {t('analyzeNames')}
-                </button>
-              )}
               {story.lang === 'zh' && (
                 <button class="action" onClick={() => setSheet('dict')}>
                   <Icon name="book" size={20} /> {t('storyDict')}
-                </button>
-              )}
-              {canEdit(story) && (
-                <button class="action" onClick={onEditAll} data-ed-count={`${nEdited}/${chs.length}`}>
-                  <Icon name="sparkles" size={20} /> {t('editAll')}
-                  <span class={`badge ${nEdited >= chs.length && chs.length ? 'gold' : ''}`} style={{ marginLeft: 'auto' }}>
-                    {t('xOfY', { a: nEdited, b: chs.length })}
-                  </span>
                 </button>
               )}
               <button class="action" onClick={() => setSheet('export')}>
@@ -386,6 +388,14 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
     setNames(names!.filter((x) => x.han !== n.han));
   };
   const list = (names || []).filter((n) => !q || `${n.han} ${n.vi} ${n.pinyin}`.toLowerCase().includes(q.toLowerCase()));
+  // tên bỏ qua khi phân tích Names (dính chữ / trùng từ thường): người dùng tự xem và thêm
+  const [skipN, setSkipN] = useState(0);
+  const [skipOpen, setSkipOpen] = useState(false);
+  const reload = () => {
+    void listNames(story.id).then((l) => setNames(l.sort((a, b) => b.count - a.count)));
+    void getSkipped(story.id).then((l) => setSkipN(l.length));
+  };
+  useEffect(() => void getSkipped(story.id).then((l) => setSkipN(l.length)), [story.id]);
   const doExport = async () => {
     if (!names?.length || !(await unlockExport(t('dictExport'), 'dict'))) return;
     const text = exportNames(names.map((n) => ({ han: n.han, vi: n.vi, pinyin: n.pinyin }) as NameCandidate));
@@ -407,6 +417,19 @@ function DictSheet({ story, onClose }: { story: S; onClose: () => void }) {
           <small>{t('dictCount', { n: (names?.length || 0).toLocaleString(lang.value) })}</small>
         </div>
       </div>
+      {skipN > 0 && (
+        <button class="dict-skip" onClick={() => setSkipOpen(true)} data-skip-open>
+          <span class="act-ic">
+            <Icon name="userSearch" size={18} />
+          </span>
+          <span class="grow">
+            <b>{t('nerSkipTitle', { n: skipN.toLocaleString(lang.value) })}</b>
+            <small>{t('nerSkipHint')}</small>
+          </span>
+          <Icon name="chevronRight" size={18} />
+        </button>
+      )}
+      {skipOpen && <SkippedSheet storyId={story.id} onClose={() => setSkipOpen(false)} onAdded={reload} />}
       {names && names.length === 0 && <div class="empty">{t('dictEmpty')}</div>}
       {names && names.length > 0 && (
         <>

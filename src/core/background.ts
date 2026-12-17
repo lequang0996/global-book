@@ -8,7 +8,6 @@ import { effect } from '@preact/signals';
 import { t } from '../i18n';
 import { isNative, later } from './platform';
 import { active, queue } from './queue';
-import { nerActiveCount } from './nerJobs';
 import { ReaderAudio } from './tts';
 
 let lastText = '';
@@ -19,9 +18,8 @@ export function initBackgroundWork() {
   if (!isNative) return;
   effect(() => {
     const ed = active.value.length + queue.value.length;
-    const ner = nerActiveCount();
-    const busy = ed > 0 || ner > 0;
-    const text = [ed ? t('bgEdit', { n: ed }) : '', ner ? t('bgNer', { n: ner }) : ''].filter(Boolean).join(' · ');
+    const busy = ed > 0;
+    const text = ed ? t('bgEdit', { n: ed }) : '';
     offCancel?.();
     offCancel = null;
     if (busy === on && text === lastText) return;

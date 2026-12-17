@@ -467,18 +467,30 @@ async function main() {
   }, { soft: true });
 
   if (fileId) {
-    await step('Phân tích Names chạy nền (menu Phân tích Names)', async () => {
-      if (!(await ev(`return ${T}.startNer('${fileId}')`))) return warn('không xếp được việc phân tích tên');
-      const j = await waitFor(`const j=${T}.nerJobs()['${fileId}'];return j&&(j.state==='done'||j.state==='error')?j:null`, 180000, 2000);
-      if (!j) return warn('phân tích tên chưa xong sau 3 phút');
-      if (j.state === 'error') fail(`phân tích tên lỗi: ${j.error || ''}`);
-      return `xong: ${JSON.stringify(j).slice(0, 160)}`;
+    await step('Phân tích Names cả truyện + tên bỏ qua (Từ điển riêng)', async () => {
+      const n = await ev(`return await ${T}.autoNames('${fileId}')`, 240000);
+      if (n < 0) return warn('không thấy truyện để phân tích tên');
+      const sk = await ev(`return (await ${T}.skipped('${fileId}')).length`);
+      return `lưu ${n} tên mới, ${sk} tên bỏ qua`;
     }, { soft: true });
 
-    await step('Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y', async () => {
+    await step('Trang truyện: một nút gộp (Names + biên tập) ghi số chương x/y từng bước', async () => {
       await ev(`${T}.go({name:'story',id:'${fileId}'});return 1`);
-      const t = await waitFor(`const b=[...document.querySelectorAll('[data-ed-count],[data-dl-count]')].map(x=>x.dataset.edCount||x.dataset.dlCount);return b.length?b.join(' · '):null`, 8000, 500);
-      return t || warn('không thấy số chương x/y trên nút');
+      const t = await waitFor(`const b=[...document.querySelectorAll('.action.pipe [data-pipe]')].map(x=>x.dataset.pipe+' '+x.dataset.count);return b.length?b.join(' · '):null`, 8000, 500);
+      const n = await ev(`return document.querySelectorAll('.action.pipe').length`);
+      if (n !== 1) fail(`trang truyện có ${n} nút gộp (cần 1)`);
+      return t || warn('không thấy tiến độ x/y trên nút');
+    }, { soft: true });
+
+    await step('Menu: chỉ còn mục Tải xuống (gồm cả 3 bước)', async () => {
+      await ev(`${T}.goTab({name:'library'});return 1`);
+      await sleep(800);
+      await ev(`document.querySelector('.hd-menu-btn').click();return 1`);
+      await sleep(500);
+      const items = await ev(`return [...document.querySelectorAll('.hd-drop button')].map(b=>b.innerText.split('\\n')[0].trim())`);
+      await ev(`document.querySelector('.hd-menu-btn').click();return 1`);
+      if (items.some((x) => /^Biên tập$|^Phân tích Names$/.test(x))) fail(`menu còn mục cũ: ${items.join(', ')}`);
+      return items.join(', ');
     }, { soft: true });
   }
 

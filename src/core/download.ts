@@ -21,6 +21,7 @@ import { todayKey, sleep, isNative, later } from './platform';
 import { appConfig } from './config';
 import { t } from '../i18n';
 import { spendStones } from './stones';
+import { afterDownload } from './queue';
 
 export type DlState = 'queued' | 'running' | 'limit' | 'done' | 'stopped' | 'paused';
 export interface DlJob {
@@ -264,6 +265,7 @@ async function run(id: string) {
         if (ok) {
           consume();
           markDone(id, ch.idx);
+          void afterDownload(id, [ch.idx]); // tải xong -> phân tích Names -> biên tập
           if (j) patchJob(id, second ? { failed: Math.max(0, j.failed - 1) } : { done: j.done + 1 });
         } else if (!second) {
           // lỗi: thử lại một lượt sau khi tải hết các chương khác
@@ -465,7 +467,10 @@ async function doIngest() {
         markDone(sid, ch.idx);
         consume();
       }
-      if (changed.length) await putChapters(changed);
+      if (changed.length) {
+        await putChapters(changed);
+        void afterDownload(sid, changed.map((c) => c.idx)); // tải xong -> phân tích Names -> biên tập
+      }
     }
     if (keys.length) await Engine.ackStaged({ keys }).catch(() => {});
     sendConfig();

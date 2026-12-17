@@ -8,7 +8,7 @@
  *  5. Đánh dấu đã có trong từ điển riêng của truyện / Names chung; tick sẵn tên chưa có trong từ điển riêng và đủ phiên âm.
  *  6. Sắp theo mã Unicode của chữ Hán; xuất file `Hán=Hán Việt` giống hệt file Name_<truyện>_<ngày giờ>.txt.
  */
-import { blobGet, getText, kvGet, kvSet, listChapters, listNames, putNames, type Chapter, type Story } from '../db';
+import { blobGet, db, getText, kvGet, kvSet, listChapters, listNames, putNames, type Chapter, type Story } from '../db';
 import { dictStore, firstMeaning } from '../qt/dict';
 import { engine, toSimplified } from '../qt/engine';
 import { appConfig } from '../config';
@@ -193,6 +193,11 @@ function snippet(line: string, key: string, width = 14): string {
   return (a ? '…' : '') + line.slice(a, b) + (b < line.length ? '…' : '');
 }
 
+/** Số chương của truyện đã phân tích Names (có kết quả LAC lưu trên máy): hiện trên nút "Phân tích Names" của trang truyện. */
+export async function nerAnalyzedCount(storyId: string): Promise<number> {
+  return (await db()).count('kv', IDBKeyRange.bound(`ner3:${storyId}:`, `ner3:${storyId}:\uffff`));
+}
+
 // ---------------------------------------------------------------- phân tích
 export async function analyzeStory(story: Story, opts: AnalyzeOpts = {}): Promise<NamesResult> {
   if (!(await blobGet('lac:weights'))) throw new Error('LAC_MISSING');
@@ -372,10 +377,58 @@ export async function autoNames(story: Story, idxs: number[]): Promise<number> {
     const res = await analyzeStory(story, { positions });
     const pick = res.candidates.filter((c) => c.checked);
     if (pick.length) await putNames(pick.map((c) => ({ storyId: story.id, han: c.han, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count })));
+    await noteSkipped(story.id, res.candidates.filter((c) => c.exists === null && (c.split || c.common)));
     return pick.length;
   } catch {
     return 0;
   } finally {
     autoRunning.delete(lock);
   }
+}
+
+// ---------------------------------------------------------------- tên bỏ qua
+/**
+ * Tên KHÔNG được tự lưu vì có thể dính chữ của từ bên cạnh (`split`) hoặc trùng từ thường (`common`): gom lại theo truyện
+ * (kv `ner:skip:<id>`, cộng dồn số lần gặp) để người dùng tự xem và thêm ở Từ điển riêng của truyện.
+ */
+export interface SkippedName {
+  han: string;
+  vi: string;
+  pinyin: string;
+  type: NerType;
+  count: number;
+  /** tên đã biết mà tên này có vẻ dính chữ (splitGuard) */
+  split?: string;
+  /** nghĩa từ thường trùng (markCommonWords) */
+  common?: string;
+  /** ngữ cảnh ở chương đầu tiên gặp */
+  sample: string;
+}
+const skipKey = (id: string) => `ner:skip:${id}`;
+let skipChain: Promise<unknown> = Promise.resolve();
+function noteSkipped(storyId: string, cands: NameCandidate[]): Promise<unknown> {
+  if (!cands.length) return skipChain;
+  return (skipChain = skipChain
+    .then(async () => {
+      const list = await kvGet<SkippedName[]>(skipKey(storyId), []);
+      const by = new Map(list.map((x) => [x.han, x] as const));
+      for (const c of cands) {
+        const old = by.get(c.dictKey);
+        if (old) old.count += c.count;
+        else by.set(c.dictKey, { han: c.dictKey, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count, split: c.split, common: c.common, sample: c.sample });
+      }
+      await kvSet(skipKey(storyId), [...by.values()]);
+    })
+    .catch(() => {}));
+}
+/** Tên bỏ qua của truyện (bỏ các tên đã có trong từ điển riêng), nhiều lần gặp trước. */
+export async function getSkipped(storyId: string): Promise<SkippedName[]> {
+  await skipChain;
+  const have = new Set((await listNames(storyId)).map((n) => n.han));
+  return (await kvGet<SkippedName[]>(skipKey(storyId), [])).filter((x) => !have.has(x.han)).sort((a, b) => b.count - a.count);
+}
+/** Thêm các tên đã chọn vào từ điển riêng của truyện; trả về danh sách bỏ qua còn lại. */
+export async function addSkipped(storyId: string, picked: SkippedName[]): Promise<SkippedName[]> {
+  if (picked.length) await putNames(picked.map((x) => ({ storyId, han: x.han, vi: x.vi.trim(), pinyin: x.pinyin.trim(), type: x.type, count: x.count })));
+  return getSkipped(storyId);
 }

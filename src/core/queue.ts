@@ -234,6 +234,39 @@ async function work() {
  * (chương đang đọc luôn được, trình đọc đang lưu nó). Chương chưa có bản biên tập trên máy thì biên tập (editChapter); kết quả chỉ lưu trên máy.
  * Chỉ chạy một truyện một lúc (mở truyện khác thì bỏ hàng chờ của truyện cũ).
  */
+/** Phân tích Names (không biên tập được) xong một lượt: trang truyện / Tải xuống cập nhật số chương. */
+export const nerTick = signal(0);
+let nerChain: Promise<unknown> = Promise.resolve();
+/** Bước biên tập của "Tải xuống" chạy được không: truyện Trung + AI chuyên dụng (bản dịch: thêm API key Gemini). */
+export const pipeCanEdit = (story: Story) => canEdit(story) && mtReady.value && (!translating() || settings.value.geminiKeys.some((k) => k.trim()));
+/**
+ * "Tải xuống" gộp 3 bước: mỗi chương tải xong -> phân tích Names -> biên tập. Chương được xếp biên tập (`user`, lưu trên máy);
+ * bước biên tập tự phân tích Names của chương trước (autoNames) để dùng đúng tên. Không biên tập được (chưa có AI chuyên dụng /
+ * bản dịch chưa có API key) thì chỉ phân tích Names. Gọi khi chương tải xong (download.ts) và khi bấm Tải xuống với các chương đã có.
+ */
+export async function afterDownload(storyId: string, idxs: number[]) {
+  if (!idxs.length) return;
+  const story = await getStory(storyId);
+  if (!story || story.lang !== 'zh') return;
+  const want = new Set(idxs);
+  const chs = (await listChapters(storyId)).filter((c) => want.has(c.idx));
+  if (pipeCanEdit(story)) {
+    const kind: Job['kind'] = translating() ? trKind() : 'edit';
+    const jobs = chs
+      .filter((c) => c.number && !(kind === 'edit' && c.edited)) // chương không có số: không tự biên tập
+      .map((c): Job => ({ storyId, idx: c.idx, kind, user: true }))
+      .filter((j) => !failedToday(j));
+    enqueue(jobs);
+    return;
+  }
+  nerChain = nerChain
+    .then(() => autoNames(story, chs.map((c) => c.idx)))
+    .then(
+      () => void nerTick.value++,
+      () => {},
+    );
+}
+
 /** số chương sau chương đang đọc được tự biên tập */
 const AUTO_AHEAD = 2;
 

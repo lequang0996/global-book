@@ -1,4 +1,7 @@
-/** Tải xuống: lượt tải trong ngày (mua thêm bằng kim cương) và danh sách truyện đang tải / đang chờ (menu thanh trên). */
+/**
+ * Tải xuống (menu thanh trên, mục duy nhất cho cả 3 bước): lượt tải trong ngày (mua thêm bằng kim cương) và các truyện đang
+ * tải -> phân tích Names -> biên tập, tiến độ từng bước, thời gian còn lại, huỷ.
+ */
 import { Sheet, Cover, go, toast } from './kit';
 import { Icon } from './icons';
 import { t } from '../i18n';
@@ -6,9 +9,19 @@ import { stories } from '../core/library';
 import { settings, isPro, isPremium } from '../core/settings';
 import { dlJobs, dlQuota, dlParallel, dlWaiting, buyDownloads, cancelDownload, dlStory, clearFinished, dlEta, type DlJob } from '../core/download';
 import { storyTitle } from './Library';
+import { translating } from '../core/settings';
+import { mtReady } from '../core/resources';
+import { editStats, editPending, editEta, cancelEdit, clearEditFinished, active, lastError } from '../core/queue';
+import { usePipeCounts, pipeRows, PipeMeters } from './Pipeline';
 
-/** Số truyện đang tải + đang chờ (huy hiệu ở menu). */
-export const dlActiveCount = () => Object.values(dlJobs.value).filter((j) => j.state !== 'done' && j.state !== 'stopped').length;
+const dlLive = (j?: DlJob) => !!j && j.state !== 'done' && j.state !== 'stopped';
+/** Số truyện đang tải / phân tích / biên tập hoặc đang chờ (huy hiệu ở menu). */
+export const pipeActiveCount = () => {
+  const ids = new Set<string>();
+  for (const j of Object.values(dlJobs.value)) if (dlLive(j)) ids.add(j.storyId);
+  for (const id of Object.keys(editStats.value)) if (editPending(id) > 0) ids.add(id);
+  return ids.size;
+};
 
 /** Thẻ lượt tải hôm nay; Free/Plus có nút mua thêm (1 kim cương = 1 chương). */
 export function DlQuotaCard() {
@@ -73,52 +86,81 @@ export function dlStateText(j: DlJob): string {
 }
 
 export function DownloadsSheet({ onClose }: { onClose: () => void }) {
-  const jobs = Object.values(dlJobs.value).sort((a, b) => a.at - b.at);
-  const finished = jobs.some((j) => j.state === 'done' || j.state === 'stopped');
+  // mọi truyện có việc: đang / đã tải và đang / đã biên tập, theo thứ tự xếp
+  const at = new Map<string, number>();
+  for (const j of Object.values(dlJobs.value)) at.set(j.storyId, j.at);
+  for (const r of Object.values(editStats.value)) if (!at.has(r.storyId)) at.set(r.storyId, r.at);
+  const ids = [...at.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  const finished = ids.some((id) => !dlLive(dlJobs.value[id]) && !editPending(id));
+  const clear = () => {
+    clearFinished();
+    clearEditFinished();
+  };
   return (
     <Sheet onClose={onClose} title={t('dlNav')}>
       <DlQuotaCard />
-      <div class="tiny faint" style={{ margin: '10px 2px' }}>
+      <div class="pipe-note">
+        <Icon name="sparkles" size={16} />
+        <span>
+          {t('pipeNote')} {translating() ? t('edNoteGemini') : mtReady.value ? t('edNoteMt') : t('mtMissing')}
+        </span>
+      </div>
+      <div class="tiny faint" style={{ margin: '8px 2px 10px' }}>
         {t('dlParallelNote', { n: dlParallel() })}
       </div>
-      {jobs.length === 0 ? (
+      {lastError.value && <div class="small" style={{ color: 'var(--danger)', margin: '0 2px 10px' }}>{lastError.value}</div>}
+      {ids.length === 0 ? (
         <div class="empty">{t('dlEmpty')}</div>
       ) : (
         <div class="dl-list">
-          {jobs.map((j) => {
-            const st = stories.value.find((x) => x.id === j.storyId) || dlStory(j.storyId);
-            const name = st ? storyTitle(st) : j.storyId;
-            const live = j.state !== 'done' && j.state !== 'stopped';
-            return (
-              <div class={`dl-row ${j.state}`} key={j.storyId}>
-                <button class="dl-open" onClick={() => (onClose(), go({ name: 'story', id: j.storyId }))}>
-                  <Cover title={name} src={st?.cover} width={40} seal="書" />
-                  <span class="grow" style={{ minWidth: '0px' }}>
-                    <b class="ellipsis">{name}</b>
-                    <small>
-                      {dlStateText(j)}
-                      {j.failed > 0 && ` · ${t('dlFailed', { n: j.failed })}`}
-                    </small>
-                    <span class="progress" style={{ marginTop: '6px' }}>
-                      <i style={{ width: `${Math.round((j.done / Math.max(1, j.total)) * 100)}%` }} />
-                    </span>
-                  </span>
-                </button>
-                {live && (
-                  <button class="icon-btn plain" onClick={() => cancelDownload(j.storyId)} aria-label={t('dlCancel')}>
-                    <Icon name="close" size={18} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {ids.map((id) => (
+            <PipeJobRow key={id} id={id} onClose={onClose} />
+          ))}
         </div>
       )}
       {finished && (
-        <button class="btn btn-ghost btn-block" style={{ marginTop: '12px' }} onClick={clearFinished}>
+        <button class="btn btn-ghost btn-block" style={{ marginTop: '12px' }} onClick={clear}>
           {t('dlClear')}
         </button>
       )}
     </Sheet>
+  );
+}
+
+/** Một truyện trong Tải xuống: trạng thái bước đang chạy + tiến độ 3 bước + huỷ. */
+function PipeJobRow({ id, onClose }: { id: string; onClose: () => void }) {
+  const st = stories.value.find((x) => x.id === id) || dlStory(id);
+  const name = st ? storyTitle(st) : id;
+  const j = dlJobs.value[id];
+  const c = usePipeCounts(id);
+  const edLeft = editPending(id);
+  const edRun = active.value.some((a) => a.storyId === id);
+  const live = dlLive(j) || edLeft > 0;
+  let line = '';
+  if (dlLive(j)) line = dlStateText(j!) + (j!.failed > 0 ? ` · ${t('dlFailed', { n: j!.failed })}` : '');
+  else if (edLeft) {
+    const eta = editEta(id);
+    line = t(edRun ? 'pipeEditing' : 'pipeEditWait', { n: edLeft }) + (eta != null ? ` · ${t('dlEta', { t: fmtDuration(eta) })}` : '');
+  } else if (j) line = dlStateText(j) + (j.failed > 0 ? ` · ${t('dlFailed', { n: j.failed })}` : '');
+  else line = t('pipeDone');
+  const r = editStats.value[id];
+  if (r?.failed) line += ` · ${t('edFailed', { n: r.failed })}`;
+  const state = dlLive(j) ? j!.state : edRun ? 'running' : edLeft ? 'queued' : 'done';
+  return (
+    <div class={`dl-row ${state}`} data-pipe-job={id}>
+      <button class="dl-open" onClick={() => (onClose(), go({ name: 'story', id }))}>
+        <Cover title={name} src={st?.cover} width={40} seal="書" />
+        <span class="grow" style={{ minWidth: '0px' }}>
+          <b class="ellipsis">{name}</b>
+          <small>{line}</small>
+          {st && c && <PipeMeters rows={pipeRows(st, c)} busy={live} />}
+        </span>
+      </button>
+      {live && (
+        <button class="icon-btn plain" onClick={() => (cancelDownload(id), cancelEdit(id))} aria-label={t('dlCancel')}>
+          <Icon name="close" size={18} />
+        </button>
+      )}
+    </div>
   );
 }

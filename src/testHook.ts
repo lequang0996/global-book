@@ -13,7 +13,7 @@ import { ttsState } from './core/tts';
 import { reportTarget, type ReportTarget } from './ui/Report';
 import { Preferences } from '@capacitor/preferences';
 import { integrity } from './core/guard';
-import { nerJobs, startNer } from './core/nerJobs';
+import { autoNames, getSkipped } from './core/ner/analyze';
 import { setTestTier } from './core/billing';
 import { Engine } from './core/web/site';
 import { installVoices, voiceError } from './core/voices';
@@ -51,11 +51,12 @@ export function installTestHook() {
     editMt: (id: string, idx: number) => enqueue([{ storyId: id, idx, kind: 'edit', force: true }], true),
     edited: (id: string, idx: number) => getText(id, idx, 'edit'),
     editError: () => lastError.value,
-    nerJobs: () => nerJobs.value,
-    startNer: (id: string) => {
-      const st = stories.value.find((s) => s.id === id);
-      return st ? startNer(st) : false;
+    // phân tích Names cả truyện (chương đã có) rồi xem danh sách tên bỏ qua (Từ điển riêng)
+    autoNames: async (id: string) => {
+      const st = stories.value.find((x) => x.id === id);
+      return st ? autoNames(st, (await listChapters(id)).map((c) => c.idx)) : -1;
     },
+    skipped: (id: string) => getSkipped(id),
     setTestTier,
     voiceStatus: () => Engine.voiceStatus(),
     /** tải model giọng AI (CI: từ kho cache của CI) và chờ xong; trả nguồn đã dùng */

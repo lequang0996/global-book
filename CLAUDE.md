@@ -77,10 +77,17 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   (`AUTO_AHEAD`), và 2 chương sau chỉ khi đã tải (không tự tải thêm để biên tập); chương chưa có bản biên tập trên máy thì biên tập
   (cần Gemini mà chưa có API key, hoặc chưa có HachimiMT thì không làm gì). Một truyện một lúc (việc người dùng tự xếp `user` được giữ),
   tối đa 2 lệnh Gemini cùng lúc, HachimiMT 1 chương (`maxParallel`).
-  Menu thanh trên → "Biên tập" (`src/ui/Edits.tsx`, giống Tải xuống): các truyện đang biên tập / chờ, số chương, ước lượng thời gian (`editEta`), huỷ;
-  "Biên tập cả truyện" xếp việc `user`, lưu kv `ed:queue`, mở lại app thì làm tiếp (`restoreEdits`).
-- Phân tích tên khi đọc: chương đang đọc + chương tiếp theo. Nút "Phân tích tên" ở trang truyện chỉ phân tích các chương đã tải
-  (báo số chương đã tải, KHÔNG tự tải thêm).
+  Tiến độ biên tập hiện trong menu → "Tải xuống" (ước lượng thời gian `editEta`, huỷ);
+  "Biên tập cả truyện" (truyện nhập từ máy) / "Tải xuống" xếp việc `user`, lưu kv `ed:queue`, mở lại app thì làm tiếp (`restoreEdits`).
+- Phân tích tên khi đọc: chương đang đọc + chương tiếp theo.
+- "Tải xuống" GỘP 3 bước (chốt với chủ app): mỗi chương tải xong -> phân tích Names (tự lưu tên mới) -> biên tập (`afterDownload` trong `queue.ts`,
+  gọi từ `download.ts` khi chương tải xong (web: vòng tải; Android: `doIngest`) và khi bấm nút với các chương đã tải: chương đã tải chỉ Names + biên tập).
+  Chương được xếp biên tập `user` (bước biên tập tự `autoNames` chương đó trước); không biên tập được (chưa có AI chuyên dụng / bản dịch chưa có key)
+  thì chỉ phân tích Names. Giới hạn gói theo logic Tải xuống (lượt tải/ngày, số truyện cùng lúc); bước Names/biên tập không có giới hạn riêng.
+  Trang truyện chỉ còn MỘT nút (truyện online "Tải xuống", truyện nhập từ máy "Biên tập cả truyện") với tiến độ x/y từng bước (`Pipeline.tsx`:
+  `usePipeCounts`, `PipeMeters`, số chương đã phân tích = kết quả LAC lưu `ner3:` (`nerAnalyzedCount`)); menu thanh trên chỉ còn mục "Tải xuống"
+  (`Downloads.tsx`) gồm cả 3 bước (không còn mục Biên tập / Phân tích Names riêng). Tên bỏ qua khi tự lưu (dính chữ / trùng từ thường) được gom
+  theo truyện (kv `ner:skip:<id>`, `getSkipped`/`addSkipped` trong `analyze.ts`) và xem / tự thêm ở Từ điển riêng của truyện → "tên bỏ qua" (`SkippedNames.tsx`).
 - Tab Bản dịch, và tab Biên tập của truyện không phải tiếng Trung (`needsGemini` trong `settings.ts`), bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ).
 - Góp ý (menu thanh trên, `src/ui/Feedback.tsx`, `src/core/feedback.ts`): tối đa 3000 từ (không phải ký tự), 3 ảnh (thu nhỏ ≤ 1600px JPEG),
@@ -104,8 +111,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   adapter proxy trên Android, bản web dùng adapter thật). Tải chương là hàng đợi của code Android (`Downloader.java`, luồng riêng, lưu `files/dl/state.json`,
   chương tải xong ghi file tạm `files/staged/` (`Staged.java`), JS nạp vào IndexedDB khi mở app / quay lại (`ingestStaged` trong `download.ts`));
   tải xong lượt đầu thì tự tải lại các chương lỗi MỘT lần. Gói Pro: `UpdateWorker` (WorkManager, mỗi giờ) kiểm tra chương mới mỗi truyện một lần/ngày ở phút ngẫu nhiên
-  riêng của truyện (`slot`), có chương mới thì tự tải (`updates.ts` gửi danh sách truyện). Phân tích tên cả truyện chạy nền (`nerJobs.ts`, menu "Phân tích Names" `NerJobs.tsx`),
-  xong thì tự lưu tên mới, bỏ qua tên dính chữ và từ thường (`autoPick`).
+  riêng của truyện (`slot`), có chương mới thì tự tải (`updates.ts` gửi danh sách truyện). Tải chương nào thì chương đó tự phân tích Names + biên tập (`afterDownload`).
 - Biên tập / phân tích tên khi chạy nền (`src/core/background.ts`): có việc thì bật `WorkService` (foreground service dataSync, chủ `dl`/`edit`, thông báo có icon app;
   đang chạy thì chỉ cập nhật thông báo) và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
   của app (`bgHint.ts`, `openBatterySettings`); Cài đặt → Giọng đọc có nút "Cho phép chạy nền". Hướng dẫn sử dụng (cả hai bản) có mục Chạy nền.
@@ -164,7 +170,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định 4 bước khử nhiễu;
   lỗi 3 lần liền thì quay về giọng của máy.
 - Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);
-  tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y.
+  tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: một nút Tải xuống (truyện nhập từ máy: Biên tập cả truyện) với số chương x/y của từng bước.
 - Mẫu xoá rác chung thêm từ repo: `tools/junk_rules.json` → CI (`scripts/junk-append.mjs`, configAppend) thêm vào `regex_rules.json` trên Drive, mẫu đã có thì bỏ qua.
 - Gói Plus/Pro có huy hiệu PLUS/PRO trên thanh trên (thư viện, màn chọn chế độ; `TierBadge.tsx`). Bản web dev (`npm run dev`) chạy gói Pro
   (`initBilling`); bản web xin `navigator.storage.persist()` để trình duyệt không tự xoá dữ liệu.

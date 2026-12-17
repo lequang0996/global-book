@@ -42,7 +42,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải và chạy nền: xong thì tự lưu các tên mới, bỏ qua tên dính chữ và từ thường; menu thanh trên → Phân tích Names xem tiến độ và mở lại bảng để duyệt. Nút "Tải xuống" ghi rõ số chương đã tải / tổng số, tải cả truyện về máy (mỗi chương 3–5 giây, có ước lượng thời gian), tải xong lần đầu thì tự tải lại các chương lỗi một lần: gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc). Gói Pro: mỗi truyện tự kiểm tra chương mới một lần mỗi ngày (mỗi truyện một giờ khác nhau), có chương mới thì tự tải.',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Tải xuống" ở trang truyện làm cả 3 bước cho từng chương: tải về máy → phân tích Names (tự lưu tên mới vào từ điển riêng) → biên tập; chương đã tải thì chỉ phân tích Names và biên tập. Nút ghi số chương x/y của từng bước. Mỗi chương tải cách nhau 3–5 giây, tải xong lần đầu thì tự tải lại các chương lỗi một lần: gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Truyện nhập từ máy dùng nút "Biên tập cả truyện" (phân tích Names + biên tập). Tên có thể dính chữ hoặc trùng từ thường không được tự lưu: xem và tự thêm ở Từ điển riêng của truyện → "tên bỏ qua". Menu thanh trên → Tải xuống xem tiến độ cả 3 bước của các truyện (Pro tải 3 truyện cùng lúc). Gói Pro: mỗi truyện tự kiểm tra chương mới một lần mỗi ngày (mỗi truyện một giờ khác nhau), có chương mới thì tự tải.',
   },
   {
     icon: 'speaker',
@@ -140,9 +140,10 @@ export const GUIDE_EN: GuideSection[] = [
     title: 'Names and downloads',
     steps: [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
-      'On a story page, "Analyze Names" analyses the chapters already downloaded to your device in the background, then saves the new names by itself (skipping names glued to a neighbouring word and common words). Menu → Analyze Names shows the progress and lets you review the results.',
-      '"Download" on a story page shows how many chapters are downloaded out of the total and saves the whole story (one chapter every 3–5 seconds; the Downloads list shows about how long is left). When the first pass ends, chapters that failed are tried once more. Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
-      'Menu → Downloads lists the stories downloading and waiting. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
+      '"Download" on a story page does three steps for every chapter: it downloads the chapter, analyses its names (new names are saved to the story dictionary by themselves) and then edits it. Chapters you already downloaded are only analysed and edited. The button shows x/y chapters for each step.',
+      'Downloads go one chapter every 3–5 seconds; the Downloads list shows about how long is left. When the first pass ends, chapters that failed are tried once more. Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter. Stories imported from a file use "Edit whole story" (names + editing).',
+      'Names that may be glued to a neighbouring word or that match a common word are not saved by themselves: open the story dictionary → "skipped names" to review them and add the right ones.',
+      'Menu → Downloads shows all three steps for every story. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],
   },
   {

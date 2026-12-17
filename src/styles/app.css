@@ -2169,6 +2169,188 @@ input[type='range'] {
 .action .icon {
   color: var(--accent);
 }
+/* nút Tải xuống gộp 3 bước (tải -> phân tích Names -> biên tập) + tiến độ từng bước, dùng chung ở trang truyện và menu Tải xuống */
+.action.pipe {
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent-soft) 70%, var(--surface)) 0%, var(--surface) 70%);
+}
+.pipe-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.act-ic {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.action .act-ic .icon {
+  color: #fff;
+}
+.act-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.act-label {
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.pipe-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+.pipe-live {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
+  animation: pipe-pulse 1.6s ease-out infinite;
+}
+@keyframes pipe-pulse {
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+.pipe-meters {
+  display: grid;
+  gap: 7px;
+  width: 100%;
+}
+.dl-open .pipe-meters {
+  margin-top: 8px;
+}
+.pipe-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 92px) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.pipe-row > .icon {
+  color: var(--accent);
+}
+.pipe-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.act-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.act-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+.act-num {
+  min-width: 74px;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.act-num b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.pipe-row.full > .icon,
+.pipe-row.full .act-num b {
+  color: var(--gold);
+}
+.pipe-row.full .act-bar i {
+  background: var(--gold);
+}
+.pipe-row.busy .act-bar i {
+  background-color: var(--accent);
+  background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.5) 50%, transparent 100%);
+  background-size: 50px 100%;
+  background-repeat: no-repeat;
+  animation: act-shine 1.3s linear infinite;
+}
+@keyframes act-shine {
+  from {
+    background-position: -50px 0;
+  }
+  to {
+    background-position: calc(100% + 50px) 0;
+  }
+}
+.pipe-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.pipe-note .icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+/* Từ điển riêng: nút mở danh sách tên bỏ qua */
+.dict-skip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  text-align: left;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  background: color-mix(in srgb, var(--gold) 10%, var(--surface));
+}
+.dict-skip .act-ic {
+  width: 34px;
+  height: 34px;
+  background: var(--gold);
+  box-shadow: none;
+}
+.dict-skip .act-ic .icon {
+  color: #fff;
+}
+.dict-skip b {
+  display: block;
+  font-size: 14px;
+}
+.dict-skip small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
 @media (min-width: 900px) {
   .two-col {
     display: grid;
@@ -4534,3 +4716,15 @@ input[type='range'] {
 
 /* Giọng đọc AI (Cài đặt → Giọng đọc) */
 .ai-voices { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface-2); }
+
+/* bảng tên bỏ qua */
+.ner-skip-bar {
+  position: sticky;
+  bottom: -10px;
+  padding: 12px 0 4px;
+  background: linear-gradient(to bottom, transparent, var(--surface) 30%);
+}
+.dl-open .act-num b {
+  display: inline;
+  font-size: inherit;
+}
