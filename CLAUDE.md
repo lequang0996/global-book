@@ -82,7 +82,8 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Phân tích tên khi đọc: chương đang đọc + chương tiếp theo.
 - "Tải xuống" GỘP 3 bước (chốt với chủ app): mỗi chương tải xong -> phân tích Names (tự lưu tên mới) -> biên tập (`afterDownload` trong `queue.ts`,
   gọi từ `download.ts` khi chương tải xong (web: vòng tải; Android: `doIngest`) và khi bấm nút với các chương đã tải: chương đã tải chỉ Names + biên tập).
-  Chương được xếp biên tập `user` (bước biên tập tự `autoNames` chương đó trước); không biên tập được (chưa có AI chuyên dụng / bản dịch chưa có key)
+  Phân tích Names chạy trước trong hàng riêng (`nerChain`, nhanh); chương được xếp biên tập `user` (bước biên tập chỉ `autoNames` khi chương chưa phân tích, `nerDone`);
+  mục lục trang nguồn dạng "1.齊彧" nhận số chương bằng `tocHeading` (bản cũ đã lưu thì `repairNumbers` sửa khi mở trang truyện / khi tải), vì chương không có số không được tự biên tập; không biên tập được (chưa có AI chuyên dụng / bản dịch chưa có key)
   thì chỉ phân tích Names. Giới hạn gói theo logic Tải xuống (lượt tải/ngày, số truyện cùng lúc); bước Names/biên tập không có giới hạn riêng.
   Trang truyện chỉ còn MỘT nút (truyện online "Tải xuống", truyện nhập từ máy "Biên tập cả truyện") với tiến độ x/y từng bước (`Pipeline.tsx`:
   `usePipeCounts`, `PipeMeters`, số chương đã phân tích = kết quả LAC lưu `ner3:` (`nerAnalyzedCount`)); menu thanh trên chỉ còn mục "Tải xuống"

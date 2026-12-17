@@ -12,8 +12,8 @@ import { mtReady } from './resources';
 import { mtParallel } from './mt/hachimi';
 import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
-import { ensureSource } from './library';
-import { autoNames } from './ner/analyze';
+import { ensureSource, repairNumbers } from './library';
+import { autoNames, nerDone } from './ner/analyze';
 
 export interface Job {
   storyId: string;
@@ -185,8 +185,11 @@ async function work() {
       const skipNer = job.kind !== 'edit' && !!(await getText(story.id, ch.idx, 'edit'));
       if (story.lang === 'zh' && !skipNer) {
         await ensureSource(story, ch, true, false, true).catch(() => {});
-        const n = await autoNames(story, [ch.idx]);
-        if (n) log(`NER +${n}`);
+        // đã phân tích (hàng Names của Tải xuống / khi đọc) thì không chạy lại
+        if (!(await nerDone(story.id, ch.idx))) {
+          const n = await autoNames(story, [ch.idx]);
+          if (n) log(`NER +${n}`);
+        }
       }
       if (job.kind === 'edit') await editChapter(story, ch, my, log, onP, !!job.force);
       else await translateChapter(story, ch, job.kind.slice(3), my, log, onP);
@@ -249,7 +252,16 @@ export async function afterDownload(storyId: string, idxs: number[]) {
   const story = await getStory(storyId);
   if (!story || story.lang !== 'zh') return;
   const want = new Set(idxs);
-  const chs = (await listChapters(storyId)).filter((c) => want.has(c.idx));
+  const all = await listChapters(storyId);
+  await repairNumbers(story, all); // mục lục kiểu "1.齊彧" của bản cũ: nhận lại số chương để biên tập
+  const chs = all.filter((c) => want.has(c.idx));
+  // phân tích Names chạy trước, riêng một hàng (nhanh, vài giây mỗi chương); bước biên tập (chậm hơn) dùng lại kết quả
+  nerChain = nerChain
+    .then(() => autoNames(story, chs.map((c) => c.idx)))
+    .then(
+      () => void nerTick.value++,
+      () => {},
+    );
   if (pipeCanEdit(story)) {
     const kind: Job['kind'] = translating() ? trKind() : 'edit';
     const jobs = chs
@@ -257,14 +269,7 @@ export async function afterDownload(storyId: string, idxs: number[]) {
       .map((c): Job => ({ storyId, idx: c.idx, kind, user: true }))
       .filter((j) => !failedToday(j));
     enqueue(jobs);
-    return;
   }
-  nerChain = nerChain
-    .then(() => autoNames(story, chs.map((c) => c.idx)))
-    .then(
-      () => void nerTick.value++,
-      () => {},
-    );
 }
 
 /** số chương sau chương đang đọc được tự biên tập */

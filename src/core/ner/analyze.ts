@@ -193,6 +193,11 @@ function snippet(line: string, key: string, width = 14): string {
   return (a ? '…' : '') + line.slice(a, b) + (b < line.length ? '…' : '');
 }
 
+/** Chương đã phân tích Names (có kết quả LAC lưu trên máy). */
+export async function nerDone(storyId: string, idx: number): Promise<boolean> {
+  return !!(await kvGet<unknown>(cacheKey(storyId, idx), null));
+}
+
 /** Số chương của truyện đã phân tích Names (có kết quả LAC lưu trên máy): hiện trên nút "Phân tích Names" của trang truyện. */
 export async function nerAnalyzedCount(storyId: string): Promise<number> {
   return (await db()).count('kv', IDBKeyRange.bound(`ner3:${storyId}:`, `ner3:${storyId}:\uffff`));
@@ -414,7 +419,7 @@ function noteSkipped(storyId: string, cands: NameCandidate[]): Promise<unknown> 
       const by = new Map(list.map((x) => [x.han, x] as const));
       for (const c of cands) {
         const old = by.get(c.dictKey);
-        if (old) old.count += c.count;
+        if (old) old.count = Math.max(old.count, c.count); // cùng chương có thể được phân tích lại (khi đọc): không cộng dồn
         else by.set(c.dictKey, { han: c.dictKey, vi: c.vi, pinyin: c.pinyin, type: c.type, count: c.count, split: c.split, common: c.common, sample: c.sample });
       }
       await kvSet(skipKey(storyId), [...by.values()]);

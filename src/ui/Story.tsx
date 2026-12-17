@@ -9,7 +9,7 @@ import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, ask
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
-import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
+import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro, repairNumbers } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory, afterDownload, pipeCanEdit, editPending, cancelEdit, queue, active } from '../core/queue';
 import { formatHeading } from '../core/text';
@@ -45,6 +45,7 @@ export function StoryPage({ id }: { id: string }) {
     setStory(s);
     void ensureIntro(s).then((s2) => s2 !== s && setStory(s2));
     const list = await listChapters(id);
+    await repairNumbers(s, list); // mục lục "1.齊彧" lưu từ bản cũ: nhận lại số chương
     setChs(list);
     if (s.lang === 'zh' && list.some((c) => !c.viTitle)) {
       await fillViTitles(s, list);

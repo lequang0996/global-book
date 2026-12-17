@@ -40,6 +40,36 @@ function newStory(p: Partial<Story> & Pick<Story, 'name' | 'lang' | 'kind'>): St
   };
 }
 
+/**
+ * Tiêu đề trong mục lục trang nguồn: mẫu chương của cấu hình (第X章…), không khớp thì số Ả Rập đứng đầu + dấu ngăn
+ * ("1.齊彧", "12、聚首", "3 - 標題"): mỗi mục của mục lục là một chương nên số đứng đầu chính là số chương.
+ */
+const LEAD_NUM = /^\s*([0-9０-９]{1,5})\s*[.．、:：\-–—_)）]\s*(.+)$/;
+export function tocHeading(splitter: ChapterSplitter, title: string): [string, string] | null {
+  const h = splitter.matchHeading(title);
+  if (h) return [h[0], h[1]];
+  const m = LEAD_NUM.exec(title || '');
+  return m ? [m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)), m[2].trim()] : null;
+}
+/** Chương của truyện online lưu từ bản cũ chưa nhận ra số ("1.齊彧" -> number rỗng): sửa lại số + tên (lưu trên máy). */
+export async function repairNumbers(story: Story, chs: Chapter[]): Promise<Chapter[]> {
+  if (story.kind !== 'web') return [];
+  const fixed: Chapter[] = [];
+  for (const c of chs) {
+    if (c.number) continue;
+    const m = LEAD_NUM.exec(c.title || '');
+    if (!m) continue;
+    const n = chapterNumberInt(m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)));
+    if (n === null) continue;
+    c.number = String(n);
+    c.title = m[2].trim();
+    c.viTitle = '';
+    fixed.push(c);
+  }
+  if (fixed.length) await putChapters(fixed);
+  return fixed;
+}
+
 function chapterFrom(storyId: string, idx: number, num: string, title: string, url = '', hasSource = true): Chapter {
   const n = chapterNumberInt(num);
   return { storyId, idx, number: n !== null ? String(n) : num, title, viTitle: '', url, hasSource, edited: false, error: '' };
@@ -165,7 +195,7 @@ export async function importUrl(url: string): Promise<Story> {
   story.statusAt = Date.now();
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
   const chs = book.toc.map((t, i) => {
-    const h = splitter.matchHeading(t.title);
+    const h = tocHeading(splitter, t.title);
     return chapterFrom(story.id, i, h ? h[0] : '', h ? h[1] : t.title, t.url, false);
   });
   story.chapterCount = chs.length;
@@ -231,7 +261,7 @@ export async function addTocItems(story: Story, items: { u: string; t: string }[
   for (const it of items) {
     if (!it.u || known.has(it.u)) continue;
     known.add(it.u);
-    const h = splitter.matchHeading(it.t);
+    const h = tocHeading(splitter, it.t);
     add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : it.t, it.u, false));
   }
   if (add.length) {
@@ -258,7 +288,7 @@ export async function checkNewChapters(story: Story): Promise<number> {
   let idx = chs.length;
   for (const t of toc) {
     if (known.has(t.url)) continue;
-    const h = splitter.matchHeading(t.title);
+    const h = tocHeading(splitter, t.title);
     add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : t.title, t.url, false));
   }
   if (add.length) {
