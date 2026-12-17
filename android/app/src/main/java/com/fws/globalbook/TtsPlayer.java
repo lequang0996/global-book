@@ -80,7 +80,7 @@ public class TtsPlayer {
     /** giọng AI (KorvaTTS, gói Pro): tên giọng, rỗng = giọng TTS của máy */
     private String aiVoice = "";
     private int aiSteps = 8;
-    private AiSpeaker ai;
+    private AiVoice ai;
     private int aiFails = 0;
 
     private AudioFocusRequest focusReq;
@@ -151,7 +151,7 @@ public class TtsPlayer {
     }
 
     private boolean useAi() {
-        return !aiVoice.isEmpty() && aiFails < 3 && KorvaTts.installed(ctx);
+        return !aiVoice.isEmpty() && aiFails < 3 && VoiceFiles.installed(ctx) && VoiceModule.installed(ctx);
     }
 
     /** Bắt đầu đọc câu hiện tại bằng giọng AI hoặc giọng của máy. */
@@ -306,7 +306,13 @@ public class TtsPlayer {
         int my = ++token;
         if (aiOn) {
             if (tts != null) tts.stop();
-            if (ai == null) ai = new AiSpeaker(ctx);
+            if (ai == null) ai = VoiceModule.create(ctx);
+            if (ai == null) {
+                aiFails = 3;
+                emit("error", new JSObject().put("message", "AI_VOICE"));
+                begin();
+                return;
+            }
             saveResume();
             emitSeg();
             String next = pos + 1 < cur.texts.length ? cur.texts[pos + 1] : (!queue.isEmpty() && queue.get(0).texts.length > 0 ? queue.get(0).texts[0] : null);

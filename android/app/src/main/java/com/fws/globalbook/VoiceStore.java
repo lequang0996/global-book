@@ -14,8 +14,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Tải model giọng AI (KorvaTTS) về files/korva/ bằng code Android (file lớn, không đi qua WebView): một file zip
- * (bản nén int8 trên Drive của app) hoặc từng file rời (Hugging Face). Chỉ lưu model, không lưu file âm thanh nào.
+ * Tải model giọng AI (KorvaTTS) về files/korva/ bằng code Android (file lớn, không đi qua WebView): korva.zip trong gói tài nguyên
+ * mã hoá trên GitHub (nguồn chính, { parts, bases }), hoặc từng file rời (Hugging Face) / korva.zip trên Drive (dự phòng). Chỉ lưu model, không lưu file âm thanh nào.
  */
 final class VoiceStore {
 
@@ -36,7 +36,7 @@ final class VoiceStore {
         if (busy) return;
         busy = true;
         new Thread(() -> {
-            File root = KorvaTts.dir(c);
+            File root = VoiceFiles.dir(c);
             try {
                 long total = 0;
                 for (int i = 0; i < files.length(); i++) total += files.getJSONObject(i).optLong("size", 0);
@@ -53,6 +53,16 @@ final class VoiceStore {
                     dest.getParentFile().mkdirs();
                     File part = new File(dest.getPath() + ".part");
                     final long totalF = total;
+                    JSONArray packParts = f.optJSONArray("parts");
+                    if (packParts != null) {
+                        // gói tài nguyên GitHub (src/core/pack.ts): tải từng phần đã mã hoá, giải mã, ghép vào file
+                        fetchPack(packParts, f.getJSONArray("bases"), part, got[0], totalF, cb);
+                        if (part.length() != f.optLong("size", -1)) throw new java.io.IOException("PACK_SIZE");
+                        got[0] += part.length();
+                        unzip(part, root);
+                        part.delete();
+                        continue;
+                    }
                     // url chính rồi các url dự phòng (alt): kho cache của CI -> Drive
                     java.util.List<String> urls = new java.util.ArrayList<>();
                     urls.add(f.getString("url"));
@@ -84,10 +94,10 @@ final class VoiceStore {
                         part.delete();
                     } else if (!part.renameTo(dest)) throw new java.io.IOException("rename");
                 }
-                KorvaTts.release();
+                VoiceModule.releaseModel(c);
                 JSObject p = new JSObject();
                 p.put("done", true);
-                p.put("installed", KorvaTts.installed(c));
+                p.put("installed", VoiceFiles.installed(c));
                 cb.on(p);
             } catch (Exception e) {
                 Log.w(TAG, "install failed", e);
@@ -141,6 +151,50 @@ final class VoiceStore {
         throw new java.io.IOException("TOO_MANY_REDIRECTS");
     }
 
+    /** Các phần của một file trong gói GitHub -> file `out` (đã giải mã). bases: các địa chỉ gốc (GitHub, jsDelivr). */
+    private static void fetchPack(JSONArray parts, JSONArray bases, File out, long gotBefore, long total, Progress cb) throws Exception {
+        File tmp = new File(out.getPath() + ".enc");
+        long done = 0;
+        int base = 0;
+        try (FileOutputStream o = new FileOutputStream(out)) {
+            for (int i = 0; i < parts.length(); i++) {
+                JSONObject pt = parts.getJSONObject(i);
+                String name = pt.getString("p");
+                long n = pt.getLong("n");
+                if (!name.matches("[0-9a-f]{32}\\.bin")) throw new IllegalArgumentException("bad part");
+                Exception last = null;
+                boolean ok = false;
+                for (int k = 0; k < bases.length() * 2 && !ok; k++) {
+                    int b = (base + k) % bases.length();
+                    try {
+                        final long d0 = done;
+                        fetch(bases.getString(b) + name, tmp, x -> {
+                            JSObject p = new JSObject();
+                            p.put("got", gotBefore + d0 + x);
+                            p.put("total", total);
+                            cb.on(p);
+                        });
+                        if (tmp.length() != n) throw new java.io.IOException("size " + tmp.length() + " != " + n);
+                        base = b; // nguồn này chạy được: các phần sau dùng luôn
+                        ok = true;
+                    } catch (Exception e) {
+                        last = e;
+                        Log.w(TAG, "pack part failed, trying next source", e);
+                    }
+                }
+                if (!ok) throw last != null ? last : new java.io.IOException("download");
+                byte[] enc = new byte[(int) n];
+                try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(tmp))) {
+                    in.readFully(enc);
+                }
+                o.write(Pack.open(enc, enc.length));
+                done += n;
+            }
+        } finally {
+            tmp.delete();
+        }
+    }
+
     private static void unzip(File zip, File root) throws Exception {
         String base = root.getCanonicalPath() + File.separator;
         try (ZipInputStream z = new ZipInputStream(new java.io.FileInputStream(zip))) {
@@ -163,8 +217,8 @@ final class VoiceStore {
     }
 
     static void remove(Context c) {
-        KorvaTts.release();
-        deleteAll(KorvaTts.dir(c));
+        VoiceModule.releaseModel(c);
+        deleteAll(VoiceFiles.dir(c));
     }
 
     private static void deleteAll(File f) {
@@ -174,7 +228,7 @@ final class VoiceStore {
     }
 
     static long size(Context c) {
-        return sizeOf(KorvaTts.dir(c));
+        return sizeOf(VoiceFiles.dir(c));
     }
 
     private static long sizeOf(File f) {

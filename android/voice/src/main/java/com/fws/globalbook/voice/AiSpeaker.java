@@ -1,4 +1,6 @@
-package com.fws.globalbook;
+package com.fws.globalbook.voice;
+
+import com.fws.globalbook.AiVoice;
 
 import android.content.Context;
 import android.media.AudioAttributes;
@@ -14,12 +16,7 @@ import java.util.concurrent.Future;
  * Phát giọng đọc AI ({@link KorvaTts}) cho TtsPlayer: một luồng tổng hợp (tổng hợp sẵn câu kế tiếp trong lúc đọc câu hiện tại)
  * và một luồng phát (AudioTrack PCM float). Mỗi lệnh speak / stop tăng `gen`, câu cũ đang tổng hợp / phát bị bỏ.
  */
-final class AiSpeaker {
-
-    interface Done {
-        /** đọc xong câu (ok=false: lỗi tổng hợp) */
-        void done(String id, boolean ok);
-    }
+public final class AiSpeaker implements AiVoice {
 
     private final Context ctx;
     private final ExecutorService synthExec = Executors.newSingleThreadExecutor(r -> {
@@ -39,7 +36,7 @@ final class AiSpeaker {
     private AudioTrack track;
     private int trackRate = 0;
 
-    AiSpeaker(Context c) {
+    public AiSpeaker(Context c) {
         ctx = c.getApplicationContext();
     }
 
@@ -58,7 +55,8 @@ final class AiSpeaker {
     }
 
     /** Đọc `text`; `next` (có thể null) được tổng hợp sẵn ngay sau đó. */
-    void speak(String text, String next, String voice, float speed, int steps, String id, Done cb) {
+    @Override
+    public void speak(String text, String next, String voice, float speed, int steps, String id, Done cb) {
         final int my = ++gen;
         AudioTrack old = track;
         if (old != null) {
@@ -138,7 +136,8 @@ final class AiSpeaker {
     }
 
     /** Dừng câu đang đọc (tạm dừng / nhảy câu / dừng hẳn). */
-    void stop() {
+    @Override
+    public void stop() {
         gen++;
         AudioTrack t = track;
         if (t != null) {
@@ -151,7 +150,8 @@ final class AiSpeaker {
     }
 
     /** Bỏ hẳn (đổi sang giọng của máy): giải phóng AudioTrack và model. */
-    void shutdown() {
+    @Override
+    public void shutdown() {
         stop();
         synchronized (this) {
             cache.clear();

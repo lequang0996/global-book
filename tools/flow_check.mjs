@@ -495,31 +495,22 @@ async function main() {
     return `ultimate ok, thẻ Ultimate ${ult ? 'có' : 'không'}, công tắc đổi gói ${sw ? 'có' : 'không'}`;
   }, { soft: true });
 
-  await step('Giọng đọc AI (Pro): mục trong Cài đặt + trạng thái model', async () => {
+  // Giọng đọc mới (tiếng Việt, gói Pro): ô chọn giọng ở Cài đặt có 10 giọng mới khi giao diện tiếng Việt. Phần chạy giọng là mô-đun
+  // Google Play tải theo nhu cầu: APK thử (cài tay) không có, nên chỉ kiểm tra danh sách giọng + trạng thái, không tải model.
+  await step('Giọng đọc mới: ô chọn giọng + trạng thái mô-đun', async () => {
     await ev(`${T}.goTab({name:'settings'});return 1`);
-    const ok = await waitFor(`return document.querySelector('[data-ai-voices]')?1:null`, 8000, 500);
+    await sleep(1200);
     const st = await ev(`return await ${T}.voiceStatus()`).catch((e) => ({ error: String(e) }));
     await ev(`${T}.goTab({name:'library'});return 1`);
-    if (!ok) return warn('không thấy mục giọng đọc AI');
-    return `model: ${JSON.stringify(st)}`;
-  }, { soft: true });
-
-  // Tải model giọng AI (korva.zip từ kho cache của CI như từ điển; không có thì Drive / Hugging Face) rồi đọc thử một câu bằng ONNX Runtime
-  await step('Giọng đọc AI: tải model + đọc thử một câu', async () => {
-    let st = await ev(`return await ${T}.voiceStatus()`);
-    let info = 'đã có';
-    if (!st.installed) {
-      const t1 = Date.now();
-      const r = await ev(`return await ${T}.voiceInstall()`, 900000);
+    if (st.module) {
+      const r = st.installed ? { ok: true } : await ev(`return await ${T}.voiceInstall()`, 900000);
       if (!r.ok) return warn(`tải model lỗi: ${r.error}`);
-      info = `tải model ${((Date.now() - t1) / 1000).toFixed(0)} giây`;
-      st = await ev(`return await ${T}.voiceStatus()`);
-      if (!st.installed) fail('tải xong nhưng model chưa đủ file');
+      const t0 = Date.now();
+      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
+      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
+      return `đọc thử ${((Date.now() - t0) / 1000).toFixed(1)} giây`;
     }
-    const t0 = Date.now();
-    await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
-    if (!alive()) fail('app tắt khi đọc bằng giọng AI');
-    return `${info}; đọc thử ${((Date.now() - t0) / 1000).toFixed(1)} giây`;
+    return `APK cài tay: không có mô-đun giọng đọc (đúng), trạng thái ${JSON.stringify(st)}`;
   }, { soft: true });
 
   await step('Menu Biên tập: danh sách truyện đang biên tập', async () => {

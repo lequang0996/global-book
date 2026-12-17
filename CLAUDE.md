@@ -39,7 +39,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   từ khoá tiếng Việt vẫn dùng `zhQuery` (từ điển QT).
 - **Truyện luôn nằm trên máy người dùng**: nguyên văn, bản biên tập, bản dịch, từ điển tên riêng chỉ lưu trong IndexedDB,
   KHÔNG gửi lên Drive / Apps Script (Apps Script không có action nào nhận hay trả truyện; `proxy-check` kiểm tra putChapter/getChapter/findStory
-  bị từ chối). Apps Script chỉ còn: manifest/config (tải từ điển, model NER, cấu hình), configAppend (chỉ `regex_rules.json`), feedback.
+  bị từ chối). Apps Script chỉ còn: manifest/config (nguồn dự phòng của gói GitHub), configAppend (chỉ `regex_rules.json`), feedback.
   Truyện nhập từ file EPUB/TXT biên tập/dịch miễn phí như truyện online. Văn bản chỉ sửa tay bằng "Sửa" (bôi đen ở tab Biên tập; `localFix`,
   blob `local:fix` trong `config.ts`: thay cụm chữ cho MỌI chương khi hiển thị / nghe, chỉ lưu trên máy, xem / xoá ở nút "Chữ đã sửa" (bút chì) trên thanh trên của trình đọc),
   ngoài ra có "Biên tập lại chương này" (ghi đè bản trên máy) và ở tab bản dịch "Dịch lại chương này". Chương không có số (lời cảm tạ, thông báo…) có `number` rỗng,
@@ -154,9 +154,14 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Gói Ultimate (`premium_ultimate`, sản phẩm mua một lần INAPP, 100$, `PLAY_ONCE` trong `env.ts`): không quảng cáo, mở mọi tính năng, không giới hạn (`isPro` gồm ultimate);
   thẻ nền đỏ có tia sét chạy quanh (`Bolts` trong `Premium.tsx`). Không có nút "Quản lý gói đăng ký". Bản APK thử / web dev có công tắc đổi gói (`TestTierSwitch`,
   `setTestTier`, localStorage `gb.testTier`, mặc định Pro).
-- Giọng đọc AI (gói Pro, chỉ Android, chỉ tiếng Việt): KorvaTTS (dogenthq/KorvaTTS, Apache-2.0, 10 giọng) chạy bằng ONNX Runtime Android (MIT) trong code Android
-  (`KorvaTts.java`, `AiSpeaker.java`, gọi từ `TtsPlayer`), ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Model tải về `files/korva` bằng code Android
-  (`VoiceStore.java`, `src/core/voices.ts`): nguồn CHÍNH là file gốc fp32 (~400 MB) trên Hugging Face, lỗi thì dự phòng bản phụ `korva.zip` trong thư mục NER trên Drive (APK thử trên CI lấy từ kho cache của CI trước, như từ điển; `syncResources` không tải file này). Gói Pro / Ultimate chưa có model thì tự tải khi có Wi-Fi, sau khi tải xong từ điển (`initAutoVoices`); KHÔNG dùng bản int8 (quantize_dynamic Conv chậm ~10 lần). Mặc định 4 bước khử nhiễu. Cài đặt → Giọng đọc (`AiVoices.tsx`),
+- Giọng đọc: mặc định là giọng Google (TTS) của máy. Giao diện tiếng Việt: ô chọn giọng (`VoicePicker` trong `AiVoices.tsx`, dùng ở Cài đặt và trình đọc)
+  chỉ có "Giọng mặc định của máy" + 10 giọng tiếng Việt mới (gói Pro; `aiVoicesShown`); giao diện ngôn ngữ khác chỉ có các giọng Google của máy, không nhắc giọng mới
+  (kể cả quyền lợi Premium `proF6` và hướng dẫn tiếng Anh). Giọng mới = KorvaTTS (dogenthq/KorvaTTS, Apache-2.0) chạy bằng ONNX Runtime Android (MIT),
+  ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Phần chạy (ONNX Runtime + `KorvaTts.java`, `AiSpeaker.java`) là mô-đun Play Feature Delivery
+  tải theo nhu cầu `android/voice/` (on-demand, không gộp vào APK cài tay); app chính chỉ có giao diện `AiVoice`, `VoiceFiles`, `VoiceModule` (SplitInstall,
+  nạp lớp bằng tên sau `SplitCompat`). Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác. APK thử (cài tay) không có mô-đun -> báo chỉ có ở bản cài từ Play.
+  CHỈ tải khi người dùng chọn giọng mới (hỏi trước): mô-đun qua Google Play, rồi model về `files/korva` (`VoiceStore.java`, `src/core/voices.ts`):
+  korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định 4 bước khử nhiễu;
   lỗi 3 lần liền thì quay về giọng của máy.
 - Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);
   tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y.
@@ -190,12 +195,19 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   chữ tiếng Trung dịch bằng bộ QT trên máy (`web/vi.ts`; tìm kiếm tiếng Việt được dịch ngược sang chữ Hán bằng từ điển QT, `zhQuery`).
   Bản web dev không có WebView: thử adapter bằng HTML thật qua `window.__gbPageStub(url, opts)` (chỉ khi DEV, `webpage.ts`).
   Preact 11: số trong `style` không tự thêm px, dùng chuỗi ('12px').
+- Nguồn tài nguyên mặc định: gói mã hoá trên GitHub (repo công khai lequang0996/fwsandroid, `global-book/_res`, thư mục `_` nên Pages không xuất bản):
+  `src/core/pack.ts` (AES-GCM, khoá cố định K^X, phần ≤ 19 MiB, `manifest.bin` mã hoá chứa danh sách file + cấu hình đã bỏ API key), tải từ raw.githubusercontent,
+  lỗi thì jsDelivr; không đọc được gói thì Apps Script + Drive (dự phòng). Đóng gói / cập nhật bằng `node scripts/publish-res.mjs` trên máy dev
+  (`--cfg` cấu hình đã có trên máy khi thư mục cấu hình Drive không công khai, `--keep` mốc phiên bản để máy đã cài không tải lại). Apps Script còn dùng cho
+  góp ý / báo cáo (email) và làm nguồn dự phòng. `hachimi.zip` trong gói có thêm `ort.wasm` (onnxruntime-web): app KHÔNG đóng file .wasm 15 MB
+  (plugin `gb-drop-ort-wasm` trong `vite.config.ts`), `mt.worker.ts` nạp bằng `wasmBinary` (blob `mt:wasm`; chưa có thì tải một lần từ jsDelivr npm).
+  Dung lượng app: chỉ ABI arm64-v8a, armeabi-v7a, x86_64 (`abiFilters`).
 - Tải tài nguyên (`syncResources` trong `resources.ts`): config và manifest hỏi cùng lúc; mọi file (từ điển + model NER) tải song song (`DL_PARALLEL` = 4,
   mỗi file Drive chờ 1–2 giây mới có byte đầu), nạp vào máy lần lượt khi tải xong; màn chờ/trang Tài nguyên/thư viện hiện "Đã tải x / y MB" (`resPercent`, `fmtMB`).
 - Dữ liệu tải về (từ điển QT, model NER) được mã hoá AES-GCM khi lưu (`src/core/vault.ts`: `seal`/`unseal*`, khoá dẫn xuất từ bí mật
   CỐ ĐỊNH trong `vault.ts`, không được đổi theo bản build, nếu không bản cập nhật không đọc được dữ liệu); mọi chỗ đọc phải giải mã;
   không giải mã được (`vaultOk`) thì app tự tải lại. Đổi định dạng thì tăng `VAULT_VER` trong `resources.ts` (app tải lại và mã hoá lại).
-- Không dùng thư viện GPL (đã bỏ giọng Piper/espeak-ng); đọc truyện dùng giọng TTS của máy, gói Pro thêm giọng AI KorvaTTS (Apache-2.0, không cần espeak: tự chuẩn hoá chữ tiếng Việt).
+- Không dùng thư viện GPL (đã bỏ giọng Piper/espeak-ng); đọc truyện dùng giọng TTS của máy, gói Pro thêm giọng tiếng Việt mới KorvaTTS (Apache-2.0, không cần espeak: tự chuẩn hoá chữ tiếng Việt).
 - Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc

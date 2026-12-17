@@ -1,15 +1,15 @@
 /**
- * Model giọng đọc AI (KorvaTTS, gói Pro): tải về files/korva bằng code Android (VoiceStore.java), không tạo file âm thanh.
- * Nguồn: Hugging Face (dogenthq/KorvaTTS, bản gốc fp32) là nguồn CHÍNH; lỗi thì dự phòng bản phụ korva.zip trong thư mục NER
- * trên Drive của app (bản APK thử trên CI lấy korva.zip từ kho cache của CI trước, `dlMirrorUrl`, như từ điển).
- * Mua Pro / Ultimate (hoặc mở app khi đang là Pro) mà chưa có model thì tự tải khi có Wi-Fi (`initAutoVoices`).
+ * Giọng đọc mới tiếng Việt (KorvaTTS, gói Pro, chỉ giao diện tiếng Việt): CHỈ tải khi người dùng chọn giọng mới (hỏi trước).
+ * Hai phần: (1) mô-đun `voice` (ONNX Runtime) do Google Play tải theo nhu cầu (Play Feature Delivery; app không tự tải mã chạy),
+ * (2) model tải về files/korva bằng code Android (VoiceStore.java). Đọc thẳng ra loa, không tạo file âm thanh.
+ * Nguồn: korva.zip (fp32) trong gói tài nguyên mã hoá trên GitHub là nguồn CHÍNH; lỗi thì Hugging Face (dogenthq/KorvaTTS, file gốc),
+ * rồi korva.zip trong thư mục NER trên Drive của app (bản APK thử trên CI lấy korva.zip từ kho cache của CI trước, `dlMirrorUrl`, như từ điển).
  */
-import { signal, effect } from '@preact/signals';
-import { settings, isPro } from './settings';
+import { signal } from '@preact/signals';
 import { isNative } from './platform';
 import { Engine } from './web/site';
 import { remote, driveDownloadUrl, dlMirrorUrl } from './remote';
-import { dictReady } from './resources';
+import { fetchPackManifest, PACK_BASES } from './pack';
 
 export const VOICE_IDS = ['khanh_vy', 'bao_kim', 'ngoc_huyen', 'phuong_linh', 'quynh_nhu', 'gia_bao', 'hoang_nam', 'huu_dat', 'quang_huy', 'thanh_phong'] as const;
 const STYLE_SIZE: Record<string, number> = {
@@ -28,14 +28,28 @@ const HF_FILES: [string, number][] = [
 ];
 
 export interface VoiceSrc {
-  name: 'hf' | 'drive';
-  files: { url: string; alt?: string[]; path: string; size: number }[];
+  name: 'gh' | 'hf' | 'drive';
+  files: { url: string; alt?: string[]; path: string; size: number; parts?: { p: string; n: number }[]; bases?: string[] }[];
   bytes: number;
 }
 const hfSource = (): VoiceSrc => {
   const files = HF_FILES.map(([p, size]) => ({ url: HF + p, path: p, size }));
   return { name: 'hf', files, bytes: files.reduce((n, f) => n + f.size, 0) };
 };
+/** korva.zip trong gói tài nguyên mã hoá trên GitHub (nguồn chính, `core/pack.ts`). */
+async function packSource(): Promise<VoiceSrc | null> {
+  try {
+    const m = await fetchPackManifest(async (url) => {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
+    const z = m.ner.find((f) => /^korva\.zip$/i.test(f.name));
+    return z ? { name: 'gh', files: [{ url: '', path: 'korva.zip', size: z.size, parts: z.parts, bases: PACK_BASES }], bytes: z.size } : null;
+  } catch {
+    return null;
+  }
+}
 async function driveSource(): Promise<VoiceSrc | null> {
   try {
     const man = await remote.manifest();
@@ -53,6 +67,8 @@ export const voiceBytes = () => hfSource().bytes;
 
 export interface VoiceStatus {
   installed: boolean;
+  /** mô-đun giọng đọc (Google Play) đã cài */
+  module: boolean;
   busy: boolean;
   bytes: number;
 }
@@ -74,9 +90,14 @@ export async function refreshVoices(): Promise<VoiceStatus | null> {
 let listening = false;
 let running: Promise<boolean> | null = null;
 let waiter: ((p: any) => void) | null = null;
+let modWaiter: ((p: any) => void) | null = null;
 function listen() {
   if (listening) return;
   listening = true;
+  void Engine.addListener('voiceModule', (p: any) => {
+    if (p.total) voiceProgress.value = Math.round((p.got / p.total) * 100);
+    if (p.done || p.error) modWaiter?.(p);
+  });
   void Engine.addListener('voice', (p: any) => {
     if (p.total) voiceProgress.value = Math.round((p.got / p.total) * 100);
     if (p.done || p.error) waiter?.(p);
@@ -91,7 +112,21 @@ export function installVoices(): Promise<boolean> {
     voiceError.value = '';
     voiceProgress.value = 0;
     try {
-      for (const get of [async () => hfSource(), driveSource]) {
+      // 1) phần chạy giọng đọc (Google Play); bản cài tay (APK thử) không có -> MODULE_UNAVAILABLE
+      const st0 = await refreshVoices();
+      if (!st0?.module) {
+        const end = new Promise<any>((res) => (modWaiter = res));
+        await Engine.voiceModule();
+        const r = await end;
+        if (!r.done) {
+          voiceError.value = r.error || 'MODULE_UNAVAILABLE';
+          return false;
+        }
+        voiceProgress.value = 0;
+      }
+      if (st0?.installed) return true;
+      // 2) model
+      for (const get of [packSource, async () => hfSource(), driveSource]) {
         const src = await get();
         if (!src) continue;
         const end = new Promise<any>((res) => (waiter = res));
@@ -108,6 +143,7 @@ export function installVoices(): Promise<boolean> {
       return false;
     } finally {
       waiter = null;
+      modWaiter = null;
       voiceProgress.value = null;
       running = null;
       await refreshVoices();
@@ -119,29 +155,4 @@ export function installVoices(): Promise<boolean> {
 export async function removeVoices() {
   await Engine.voiceRemove();
   await refreshVoices();
-}
-
-/** Mạng có tính phí (4G…): model ~400 MB chỉ tự tải khi có Wi-Fi. */
-const metered = () => {
-  const c = (navigator as any).connection;
-  return !!c && (c.type === 'cellular' || c.saveData === true);
-};
-
-/** Gói Pro / Ultimate chưa có model giọng AI: tự tải (Wi-Fi), sau khi tải xong từ điển để không tranh mạng. */
-export function initAutoVoices() {
-  if (!isNative) return;
-  let tried = false;
-  const tryAuto = async () => {
-    if (tried || !isPro() || !dictReady.value || metered()) return;
-    const st = await refreshVoices();
-    if (!st || st.installed || st.busy || tried) return;
-    tried = true;
-    void installVoices();
-  };
-  effect(() => {
-    void settings.value.tier; // đổi gói (mua Pro / Ultimate) thì thử lại
-    void dictReady.value;
-    void tryAuto();
-  });
-  (navigator as any).connection?.addEventListener?.('change', () => void tryAuto());
 }

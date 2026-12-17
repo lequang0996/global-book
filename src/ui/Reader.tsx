@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { checkHeading } from '../core/editor';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, Select, askGeminiKey, TextInput, TextArea } from './kit';
+import { VoicePicker } from './AiVoices';
+import { back, go, Sheet, toast, Seg, Switch, ProgressRing, Cover, askGeminiKey, TextInput, TextArea } from './kit';
 import { ChapterList } from './Story';
 import { NerSheet } from './NerSheet';
 import { storyTitle } from './Library';
@@ -1216,15 +1217,7 @@ function ConfigSheet({ onClose, ttsLang, pane: initial = 'display' }: { onClose:
       )}
       {pane === 'voice' && (
         <div class="stack" style={{ gap: '18px' }}>
-          <div class="field">
-            <label>{t('ttsVoice')}</label>
-            <Select
-              title={t('ttsVoice')}
-              value={s.ttsVoice}
-              onChange={(v) => patchSettings({ ttsVoice: v })}
-              options={[{ v: -1, label: t('ttsVoiceDefault') }, ...vlist.map((v) => ({ v: v.i, label: v.name, sub: v.lang }))]}
-            />
-          </div>
+          <VoicePicker vlist={vlist} />
           <div class="field">
             <label>
               {t('ttsRate')} · {s.ttsRate.toFixed(1)}×

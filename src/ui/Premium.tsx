@@ -9,6 +9,7 @@ import { watchRewarded, rewardsLeftToday, MAX_REWARDS_PER_DAY, REWARD_STONES } f
 import { checkIn, checkedInToday, streak, CHECKIN_CYCLE } from '../core/stones';
 import { rewardsAllowed } from '../core/guard';
 import { isNative } from '../core/platform';
+import { aiVoicesShown } from './AiVoices';
 
 function Perk({ icon, text }: { icon: IconName; text: string }) {
   return (
@@ -88,7 +89,7 @@ export function PremiumPage() {
               <Perk icon="check" text={t('proF1')} />
               <Perk icon="download" text={t('proF4')} />
               <Perk icon="refresh" text={t('proF5')} />
-              <Perk icon="headphones" text={t('proF6')} />
+              {aiVoicesShown() && <Perk icon="headphones" text={t('proF6')} />}
               <Perk icon="book" text={t('proF2')} />
             </ul>
             <button class="btn btn-gold btn-block" disabled={s.tier === 'pro' || s.tier === 'ultimate' || !!busy} onClick={() => onBuy('pro')}>

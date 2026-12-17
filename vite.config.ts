@@ -6,7 +6,18 @@ import { gbDevProxy } from './scripts/dev-proxy.mjs';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'GB_DEV_');
   return {
-    plugins: [preact(), gbDevProxy(env)],
+    plugins: [
+      preact(),
+      gbDevProxy(env),
+      // onnxruntime-web .wasm (~15 MB) không đóng trong app: worker nạp bằng wasmBinary (tải cùng model HachimiMT, mt.worker.ts)
+      {
+        name: 'gb-drop-ort-wasm',
+        apply: 'build',
+        generateBundle(_o: unknown, bundle: Record<string, unknown>) {
+          for (const k of Object.keys(bundle)) if (/ort-wasm[^/]*\.wasm$/.test(k)) delete bundle[k];
+        },
+      },
+    ],
     base: './',
     build: {
       outDir: 'dist',

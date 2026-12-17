@@ -5,15 +5,28 @@
  * theo lô: các câu dài gần nhau chạy chung một lượt để tận dụng phép nhân ma trận.
  */
 import * as ort from 'onnxruntime-web/wasm';
-import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import mjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url';
-import { blobGet } from '../core/db';
+import { blobGet, blobSet } from '../core/db';
 import { unsealBin, unsealText } from '../core/vault';
 import { MarianTokenizer, type TokJson } from '../core/mt/tokenizer';
 
 type Msg = { type: 'translate'; id: number; segs: string[]; batch?: number } | { type: 'warm'; id: number };
 
-ort.env.wasm.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
+// File .wasm (~15 MB) KHÔNG đóng trong app: tải cùng model (ort.wasm trong hachimi.zip của gói GitHub, lưu mt:wasm);
+// gói cũ chưa có thì tải một lần từ jsDelivr (npm onnxruntime-web, đúng phiên bản) rồi lưu. Bản web dev dùng file trong node_modules.
+ort.env.wasm.wasmPaths = { mjs: mjsUrl };
+const ORT_VER = '1.31.1';
+const ORT_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/ort-wasm-simd-threaded.wasm`;
+async function wasmBinary(): Promise<Uint8Array> {
+  const have = await blobGet('mt:wasm');
+  if (have) return new Uint8Array(have.data as ArrayBuffer);
+  const url = import.meta.env.DEV ? (await import('onnxruntime-web/ort-wasm-simd-threaded.wasm?url')).default : ORT_CDN;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('MT_WASM ' + r.status);
+  const buf = await r.arrayBuffer();
+  if (!import.meta.env.DEV) await blobSet('mt:wasm', buf);
+  return new Uint8Array(buf);
+}
 ort.env.wasm.numThreads = 1; // WebView không bật crossOriginIsolated: không có luồng
 ort.env.logLevel = 'error';
 
@@ -23,6 +36,7 @@ async function load() {
   const [e, d, t] = await Promise.all([blobGet('mt:enc'), blobGet('mt:dec'), blobGet('mt:tok')]);
   if (!e || !d || !t) throw new Error('MT_MISSING');
   const tok = new MarianTokenizer(JSON.parse(await unsealText(t.data)) as TokJson);
+  ort.env.wasm.wasmBinary ??= await wasmBinary();
   const opt: ort.InferenceSession.SessionOptions = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
   const enc = await ort.InferenceSession.create(new Uint8Array((await unsealBin(e.data))!), opt);
   const dec = await ort.InferenceSession.create(new Uint8Array((await unsealBin(d.data))!), opt);

@@ -13,6 +13,9 @@ import { settings, isPro } from './settings';
 import { langInfo } from './langs';
 import { isNative, ReaderAudioRaw } from './platform';
 
+/** Giọng của máy đã chọn (-1 = mặc định). Giao diện tiếng Việt luôn dùng giọng mặc định của máy (ngoài các giọng mới). */
+const devVoice = () => (settings.value.uiLang === 'vi' ? -1 : settings.value.ttsVoice);
+
 export interface Seg {
   line: number;
   start: number;
@@ -125,8 +128,8 @@ const notifText = () => (settings.value.uiLang === 'en' ? 'Global Book · listen
 function nativeOpts(): NativeOpts {
   const st = settings.value;
   // giọng AI chỉ đọc tiếng Việt, chỉ gói Pro
-  const aiVoice = isPro() && st.ttsAi && /^vi/i.test(lang) ? st.ttsAi : '';
-  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: st.ttsVoice, autoNext: !!st.ttsAutoNext, text: notifText(), aiVoice, aiSteps: st.ttsAiSteps || 4 };
+  const aiVoice = isPro() && st.uiLang === 'vi' && st.ttsAi && /^vi/i.test(lang) ? st.ttsAi : ''; // giọng mới chỉ ở giao diện tiếng Việt
+  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: devVoice(), autoNext: !!st.ttsAutoNext, text: notifText(), aiVoice, aiSteps: st.ttsAiSteps || 4 };
 }
 const toNative = (ch: { key: string; title: string }, ss: Seg[]): NativeChapter => ({
   key: ch.key,
@@ -256,7 +259,7 @@ async function loop(my: number) {
           rate: st.ttsRate,
           pitch: st.ttsPitch,
           volume: 1,
-          ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
+          ...(devVoice() >= 0 ? { voice: devVoice() } : {}),
           category: 'playback',
         });
       } catch {
@@ -402,7 +405,7 @@ export async function preview(text: string, language: string) {
     lang: langInfo(language).tts,
     rate: st.ttsRate,
     pitch: st.ttsPitch,
-    ...(st.ttsVoice >= 0 ? { voice: st.ttsVoice } : {}),
+    ...(devVoice() >= 0 ? { voice: devVoice() } : {}),
   }).catch(() => {});
 }
 

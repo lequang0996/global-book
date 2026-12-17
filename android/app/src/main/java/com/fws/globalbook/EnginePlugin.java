@@ -247,7 +247,8 @@ public class EnginePlugin extends Plugin {
     @PluginMethod
     public void voiceStatus(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("installed", KorvaTts.installed(getContext()));
+        r.put("installed", VoiceFiles.installed(getContext()));
+        r.put("module", VoiceModule.installed(getContext()));
         r.put("busy", VoiceStore.busy());
         r.put("bytes", VoiceStore.size(getContext()));
         call.resolve(r);
@@ -268,6 +269,16 @@ public class EnginePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Nhờ Google Play cài mô-đun giọng đọc (ONNX Runtime); tiến độ qua sự kiện "voiceModule" { got, total } / { done } / { error }. */
+    @PluginMethod
+    public void voiceModule(PluginCall call) {
+        VoiceModule.install(getContext(), p -> {
+            EnginePlugin a = active;
+            if (a != null) a.notifyListeners("voiceModule", p);
+        });
+        call.resolve();
+    }
+
     @PluginMethod
     public void voiceRemove(PluginCall call) {
         if (preview != null) preview.shutdown();
@@ -276,16 +287,20 @@ public class EnginePlugin extends Plugin {
         call.resolve();
     }
 
-    private static AiSpeaker preview;
+    private static AiVoice preview;
 
     /** Nghe thử một giọng (đọc thẳng, không ghi file). */
     @PluginMethod
     public void voicePreview(PluginCall call) {
-        if (!KorvaTts.installed(getContext())) {
+        if (!VoiceFiles.installed(getContext())) {
             call.reject("NOT_INSTALLED");
             return;
         }
-        if (preview == null) preview = new AiSpeaker(getContext());
+        if (preview == null) preview = VoiceModule.create(getContext());
+        if (preview == null) {
+            call.reject("MODULE_MISSING");
+            return;
+        }
         preview.speak(call.getString("text", ""), null, call.getString("voice", "khanh_vy"), call.getFloat("rate", 1f), call.getInt("steps", 4), "preview",
             (id, ok) -> {
                 if (ok) call.resolve();

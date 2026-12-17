@@ -12,7 +12,8 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { blobGet, blobSet, db, kvGet, kvSet } from './db';
 import { unseal } from './vault';
-import { remote, driveDownloadUrl, dlMirrorUrl, type RemoteFile } from './remote';
+import { remote, driveDownloadUrl, dlMirrorUrl, type RemoteFile, type Manifest } from './remote';
+import { fetchPackManifest, openPart, PACK_BASES } from './pack';
 import { saveConfigFiles, CONFIG_FILES, type ConfigFile } from './config';
 import { dictStore } from './qt/dict';
 import { isNative } from './platform';
@@ -132,8 +133,65 @@ function runWorker(msg: object, transfer: Transferable[], onProgress: (p: number
   });
 }
 
-/** Tải một file công khai trên Drive về bộ nhớ, báo số byte đã nhận (native: FileTransfer rồi đọc qua WebView). */
+/** File trong gói GitHub: tải lần lượt từng phần (GitHub, lỗi thì jsDelivr), giải mã, ghép lại. */
+async function packDownload(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
+  const parts = file.parts!;
+  const total = parts.reduce((n, p) => n + p.n, 0);
+  const out = new Uint8Array(file.size);
+  let o = 0;
+  let base = 0;
+  for (const part of parts) {
+    let enc: ArrayBuffer | null = null;
+    let last: unknown;
+    for (let k = 0; k < PACK_BASES.length * 2 && !enc; k++) {
+      const url = PACK_BASES[(base + k) % PACK_BASES.length] + part.p;
+      try {
+        const f: RemoteFile = { name: part.p, id: part.p.slice(0, 24), size: part.n, updated: '' };
+        const prog = (n: number) => onBytes(Math.min(total, sumBefore(parts, part) + n), total);
+        enc = isNative ? await nativeDownload(f, url, prog, 30000, true) : await webDownload(f, prog, url);
+        if (enc.byteLength !== part.n) throw new Error('DOWNLOAD_FAILED');
+        if (k % PACK_BASES.length) base = (base + k) % PACK_BASES.length; // nguồn này chạy được: các phần sau dùng luôn
+      } catch (e) {
+        enc = null;
+        last = e;
+      }
+    }
+    if (!enc) throw last instanceof Error ? last : new Error('DOWNLOAD_FAILED');
+    const plain = new Uint8Array(await openPart(enc));
+    if (o + plain.length > out.length) throw new Error('PACK_SIZE');
+    out.set(plain, o);
+    o += plain.length;
+  }
+  if (o !== file.size) throw new Error('PACK_SIZE');
+  onBytes(total, total);
+  return out.buffer;
+}
+const sumBefore = (parts: { p: string; n: number }[], cur: { p: string }) => {
+  let n = 0;
+  for (const p of parts) {
+    if (p === cur) break;
+    n += p.n;
+  }
+  return n;
+};
+
+/** Gói tài nguyên GitHub (nguồn mặc định): manifest + cấu hình. Lỗi thì null (dùng Apps Script / Drive). */
+async function packManifest(): Promise<{ man: Manifest; cfg: { files: Record<string, string>; version: string } } | null> {
+  try {
+    const m = await fetchPackManifest(async (url) => {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.arrayBuffer();
+    });
+    return { man: { dicts: m.dicts, ner: m.ner, config: [] }, cfg: m.config };
+  } catch {
+    return null;
+  }
+}
+
+/** Tải một file về bộ nhớ, báo số byte đã nhận (native: FileTransfer rồi đọc qua WebView). Gói GitHub trước, Drive dự phòng. */
 async function download(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
+  if (file.parts) return packDownload(file, onBytes);
   const mirror = isNative ? dlMirrorUrl(file) : '';
   if (mirror) {
     try {
@@ -167,8 +225,8 @@ async function nativeDownload(file: RemoteFile, url: string, onBytes: (got: numb
   return buf;
 }
 
-async function webDownload(file: RemoteFile, onBytes: (got: number, total: number) => void): Promise<ArrayBuffer> {
-  const r = await fetch(driveDownloadUrl(file.id));
+async function webDownload(file: RemoteFile, onBytes: (got: number, total: number) => void, url = driveDownloadUrl(file.id)): Promise<ArrayBuffer> {
+  const r = await fetch(url);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get('content-length')) || file.size || 0;
   if (!r.body) {
@@ -252,14 +310,16 @@ export async function syncResources(force = false): Promise<void> {
   clearTimeout(retryTimer);
   lastCheck = Date.now();
   await refreshReadyFlags();
-  if (!remote.available()) {
+  setStatus({ state: 'checking', step: 'manifest', progress: 0, error: '', bytes: 0, totalBytes: 0 });
+  // nguồn mặc định: gói tài nguyên mã hoá trên GitHub (`core/pack.ts`); lỗi thì Apps Script + Drive (dự phòng)
+  const pack = await packManifest();
+  if (!pack && !remote.available()) {
     setStatus({ state: essentialsReady() ? 'ready' : 'error', error: essentialsReady() ? '' : 'NO_PROXY' });
     return;
   }
-  setStatus({ state: 'checking', step: 'manifest', progress: 0, error: '', bytes: 0, totalBytes: 0 });
   try {
-    // 1. cấu hình + 2. danh sách từ điển/model: hỏi Apps Script cùng lúc (mỗi lệnh mất vài giây)
-    const cfgP = remote.config().then(
+    // 1. cấu hình + 2. danh sách từ điển/model (Apps Script: hỏi cùng lúc, mỗi lệnh mất vài giây)
+    const cfgP = (pack ? Promise.resolve(pack.cfg) : remote.config()).then(
       async (cfg) => {
         const files: Partial<Record<ConfigFile, string>> = {};
         for (const f of CONFIG_FILES) if (typeof cfg.files[f] === 'string') files[f] = cfg.files[f];
@@ -270,7 +330,7 @@ export async function syncResources(force = false): Promise<void> {
         /* dùng bản đã lưu */
       },
     );
-    const man = await remote.manifest();
+    const man = pack ? pack.man : await remote.manifest();
     await cfgP;
     // dữ liệu tải từ bản cũ (chưa mã hoá) -> tải lại một lần để lưu dạng mã hoá
     const resealing = (await kvGet<number>('res:vault', 0)) !== VAULT_VER;

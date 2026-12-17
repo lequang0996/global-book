@@ -16,7 +16,7 @@ import { showPrivacyOptions, privacyOptionsRequired } from '../core/ads';
 import { APP_VERSION, PLAY_LISTING_URL, DEVELOPER_URL, GEMINI_KEY_URL } from '../core/env';
 import { resStatus, dictReady, lacReady, mtReady, cfgSynced, syncResources, resPercent, fmtMB } from '../core/resources';
 import { isNative } from '../core/platform';
-import { AiVoices } from './AiVoices';
+import { VoicePicker } from './AiVoices';
 
 /** Hiện API key dạng che: 3 ký tự đầu … 3 ký tự cuối. */
 const maskKey = (k: string) => (k.length > 8 ? `${k.slice(0, 3)}…${k.slice(-3)}` : '•••');
@@ -216,15 +216,7 @@ export function SettingsPage() {
 
         <div class="set-label">{t('secVoice')}</div>
         <div class="card set-card">
-          <div class="field">
-            <label>{t('ttsVoice')}</label>
-            <Select
-              title={t('ttsVoice')}
-              value={s.ttsVoice}
-              onChange={(v) => patchSettings({ ttsVoice: v })}
-              options={[{ v: -1, label: t('ttsVoiceDefault') }, ...vlist.map((v) => ({ v: v.i, label: v.name, sub: v.lang }))]}
-            />
-          </div>
+          <VoicePicker vlist={vlist} />
           <div class="field">
             <label>
               {t('ttsRate')} · {s.ttsRate.toFixed(1)}×
@@ -241,7 +233,6 @@ export function SettingsPage() {
             <span class="grow">{t('ttsAutoNext')}</span>
             <Switch on={s.ttsAutoNext} onChange={(v) => patchSettings({ ttsAutoNext: v })} />
           </div>
-          {isNative && <AiVoices />}
           <button class="btn btn-soft" onClick={() => preview(ttsLang === 'vi' ? 'Xin chào, đây là giọng đọc của Global Book.' : 'Hello, this is the Global Book reading voice.', ttsLang)}>
             <Icon name="speaker" size={18} /> {t('ttsTest')}
           </button>

@@ -89,6 +89,8 @@ self.onmessage = async (e: MessageEvent<Msg>) => {
         await d.put('blobs', { key: k, data, at: Date.now() });
         postMessage({ type: 'progress', p: (i + 1) / parts.length });
       }
+      // bộ chạy ONNX (WebAssembly) đi kèm model trong gói tài nguyên GitHub (không đóng trong app cho nhẹ)
+      if (files['ort.wasm']) await d.put('blobs', { key: 'mt:wasm', data: ab(files['ort.wasm']), at: Date.now() });
       postMessage({ type: 'done', count: m.buf.byteLength });
     }
   } catch (err) {

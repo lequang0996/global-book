@@ -1,4 +1,6 @@
-package com.fws.globalbook;
+package com.fws.globalbook.voice;
+
+import com.fws.globalbook.VoiceFiles;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
@@ -26,22 +28,11 @@ import org.json.JSONObject;
  * -> lặp `steps` lần vector_estimator từ nhiễu Gauss -> vocoder -> sóng âm float 44,1 kHz.
  * File model ở files/korva/ (onnx/*.onnx, onnx/tts.json, onnx/unicode_indexer.json, voice_styles/*.json).
  */
-final class KorvaTts {
+public final class KorvaTts {
 
     private static final String TAG = "GbKorva";
-    static final String[] MODELS = { "duration_predictor", "text_encoder", "vector_estimator", "vocoder" };
+    static final String[] MODELS = VoiceFiles.MODELS;
     static final String[] VOICES = { "bao_kim", "khanh_vy", "ngoc_huyen", "phuong_linh", "quynh_nhu", "gia_bao", "hoang_nam", "huu_dat", "quang_huy", "thanh_phong" };
-
-    static File dir(Context c) {
-        return new File(c.getFilesDir(), "korva");
-    }
-
-    /** Đủ file model + ít nhất một giọng. */
-    static boolean installed(Context c) {
-        File d = new File(dir(c), "onnx");
-        for (String m : MODELS) if (!new File(d, m + ".onnx").isFile()) return false;
-        return new File(d, "tts.json").isFile() && new File(d, "unicode_indexer.json").isFile() && new File(dir(c), "voice_styles").isDirectory();
-    }
 
     private static KorvaTts inst;
 
@@ -52,7 +43,7 @@ final class KorvaTts {
     }
 
     /** Giải phóng model (đổi sang giọng của máy / gỡ model) để trả bộ nhớ. */
-    static synchronized void release() {
+    public static synchronized void release() {
         if (inst == null) return;
         try {
             for (OrtSession s : inst.sessions.values()) s.close();
@@ -72,7 +63,7 @@ final class KorvaTts {
     private final Random rnd = new Random(7);
 
     private KorvaTts(Context c) throws Exception {
-        root = dir(c);
+        root = VoiceFiles.dir(c);
         File onnx = new File(root, "onnx");
         JSONObject cfg = new JSONObject(read(new File(onnx, "tts.json")));
         sampleRate = cfg.getJSONObject("ae").getInt("sample_rate");
@@ -92,7 +83,10 @@ final class KorvaTts {
 
     private static String read(File f) throws Exception {
         try (FileInputStream in = new FileInputStream(f)) {
-            return new String(ScriptEngine.readAll(in), "UTF-8");
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[65536];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            return o.toString("UTF-8");
         }
     }
 

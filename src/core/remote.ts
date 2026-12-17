@@ -14,6 +14,8 @@ export interface RemoteFile {
   id: string;
   size: number;
   updated: string;
+  /** file trong gói tài nguyên GitHub (`core/pack.ts`): các phần đã mã hoá */
+  parts?: { p: string; n: number }[];
 }
 export interface Manifest {
   dicts: RemoteFile[];

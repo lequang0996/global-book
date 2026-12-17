@@ -1,0 +1,23 @@
+// Mô-đun giọng đọc mới (KorvaTTS + ONNX Runtime): Google Play chỉ tải khi người dùng Pro chọn giọng mới (Play Feature Delivery),
+// nên app cài từ Play không mang ~35 MB thư viện ONNX Runtime. APK cài tay (APK thử trên CI) không có mô-đun này.
+apply plugin: 'com.android.dynamic-feature'
+
+android {
+    namespace = "com.fws.globalbook.voice"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+    }
+    buildTypes {
+        release {
+            proguardFiles 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation project(':app')
+    // ONNX Runtime (MIT): chạy model KorvaTTS (Apache-2.0) trên máy
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
+}

@@ -41,3 +41,9 @@
 # ONNX Runtime (giọng đọc AI): thư viện native gọi các lớp Java theo tên qua JNI
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+# mô-đun giọng đọc (voice/) nạp bằng tên
+-keep class com.fws.globalbook.AiVoice { *; }
+-keep class com.fws.globalbook.AiVoice$Done { *; }
+-keep class com.fws.globalbook.VoiceFiles { *; }
+-keep class com.fws.globalbook.voice.AiSpeaker { public <init>(android.content.Context); }
+-keep class com.fws.globalbook.voice.KorvaTts { public static void release(); }
