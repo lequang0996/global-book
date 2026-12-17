@@ -222,10 +222,13 @@ final class Downloader {
                         else if ("running".equals(j.state)) j.state = "queued";
                     }
                     if (budget == 0) {
+                        boolean hit = false;
                         for (Job j : active) if (!"limit".equals(j.state)) {
                             j.state = "limit";
                             dirty = true;
+                            hit = true;
                         }
+                        if (hit) emit(); // hết lượt tải: báo JS (dòng trạng thái "hết lượt")
                         active.clear();
                     }
                     long wait = Long.MAX_VALUE;
@@ -251,6 +254,7 @@ final class Downloader {
                             job.retrying = false;
                             dirty = true;
                             save(true);
+                            emit(); // báo JS truyện đã tải xong (không thì giao diện vẫn hiện "đang tải")
                             job = null;
                             continue;
                         }

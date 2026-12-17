@@ -139,22 +139,6 @@ async function step(name, fn, { soft = false } = {}) {
     await connect();
     await waitFor(`return !!${T}`, 30000);
 
-  if (VOICE_MOD) {
-    await step('Mô-đun giọng đọc qua Google Play (bundletool --local-testing): tải, nạp, đọc thử', async () => {
-      const st = await ev(`return await ${T}.voiceStatus()`);
-      if (st.module) fail(`mô-đun đã có sẵn trước khi tải (AAB thử đóng nhầm giọng đọc vào app?): ${JSON.stringify(st)}`);
-      const t0 = Date.now();
-      const r = await ev(`return await ${T}.voiceInstall()`, 1200000);
-      if (!r.ok) fail(`tải mô-đun / model lỗi: ${r.error}`);
-      const st2 = await ev(`return await ${T}.voiceStatus()`);
-      if (!st2.module || !st2.installed) fail(`sau khi tải: ${JSON.stringify(st2)}`);
-      const t1 = Date.now();
-      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
-      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
-      return `mô-đun + model ${((t1 - t0) / 1000).toFixed(0)} giây, đọc thử ${((Date.now() - t1) / 1000).toFixed(1)} giây`;
-    });
-    return;
-  }
   } else if (!ws || ws.readyState !== 1) {
     await connect();
   }
@@ -182,6 +166,23 @@ async function main() {
     return;
   }
   await waitFor(`return !!${T}`, 30000);
+
+  if (VOICE_MOD) {
+    await step('Mô-đun giọng đọc qua Google Play (bundletool --local-testing): tải, nạp, đọc thử', async () => {
+      const st = await ev(`return await ${T}.voiceStatus()`);
+      if (st.module) fail(`mô-đun đã có sẵn trước khi tải (AAB thử đóng nhầm giọng đọc vào app?): ${JSON.stringify(st)}`);
+      const t0 = Date.now();
+      const r = await ev(`return await ${T}.voiceInstall()`, 1200000);
+      if (!r.ok) fail(`tải mô-đun / model lỗi: ${r.error}`);
+      const st2 = await ev(`return await ${T}.voiceStatus()`);
+      if (!st2.module || !st2.installed) fail(`sau khi tải: ${JSON.stringify(st2)}`);
+      const t1 = Date.now();
+      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
+      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
+      return `mô-đun + model ${((t1 - t0) / 1000).toFixed(0)} giây, đọc thử ${((Date.now() - t1) / 1000).toFixed(1)} giây`;
+    });
+    return;
+  }
 
   await step('Chọn ngôn ngữ + bỏ qua giới thiệu', async () => {
     if (await waitFor(`return !!document.querySelector('.lang-card')`, 15000)) {
