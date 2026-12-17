@@ -159,7 +159,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   (kể cả quyền lợi Premium `proF6` và hướng dẫn tiếng Anh). Giọng mới = KorvaTTS (dogenthq/KorvaTTS, Apache-2.0) chạy bằng ONNX Runtime Android (MIT),
   ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Phần chạy (ONNX Runtime + `KorvaTts.java`, `AiSpeaker.java`) là mô-đun Play Feature Delivery
   tải theo nhu cầu `android/voice/` (on-demand, không gộp vào APK cài tay); app chính chỉ có giao diện `AiVoice`, `VoiceFiles`, `VoiceModule` (SplitInstall,
-  nạp lớp bằng tên sau `SplitCompat`). Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác. APK thử (cài tay) không có mô-đun -> báo chỉ có ở bản cài từ Play.
+  nạp lớp bằng tên sau `SplitCompat`). Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác. APK thử (CI, `-PvoiceInBase=true`) đóng sẵn mã giọng đọc + ONNX Runtime trong app (chỉ arm64-v8a + x86_64, thư viện nén `useLegacyPackaging`, `:voice` không được include) nên thử được giọng mới; APK cài tay khác không có mô-đun -> báo chỉ có ở bản cài từ Play.
   CHỈ tải khi người dùng chọn giọng mới (hỏi trước): mô-đun qua Google Play, rồi model về `files/korva` (`VoiceStore.java`, `src/core/voices.ts`):
   korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định 4 bước khử nhiễu;
   lỗi 3 lần liền thì quay về giọng của máy.

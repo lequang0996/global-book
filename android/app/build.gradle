@@ -7,6 +7,10 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// APK thử: -PvoiceInBase=true -> mã giọng đọc mới (voice/src) + ONNX Runtime nằm luôn trong app (chỉ arm64 + x86_64, thư viện nén);
+// bản Play (AAB) dùng mô-đun tải theo nhu cầu `:voice`
+def voiceInBase = project.findProperty('voiceInBase') == 'true'
+
 android {
     namespace = "com.fws.globalbook"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -37,7 +41,20 @@ android {
         buildConfig = true
     }
     // giọng đọc mới: mô-đun tải theo nhu cầu qua Google Play (voice/)
-    dynamicFeatures = [':voice']
+    if (!voiceInBase) dynamicFeatures = [':voice']
+    if (voiceInBase) {
+        sourceSets {
+            main {
+                java.srcDir '../voice/src/main/java'
+            }
+        }
+        packaging {
+            jniLibs {
+                useLegacyPackaging = true // nén thư viện trong APK (APK thử nhẹ hơn ~40 MB)
+                excludes += ['lib/armeabi-v7a/**'] // APK thử chỉ cho máy arm64 + máy ảo x86_64
+            }
+        }
+    }
     signingConfigs {
         release {
             def ksFile = System.getenv('GB_KEYSTORE_FILE')
@@ -78,6 +95,7 @@ dependencies {
     implementation "androidx.work:work-runtime:2.11.2"
     // tải mô-đun giọng đọc mới theo nhu cầu (Play Feature Delivery)
     api "com.google.android.play:feature-delivery:2.1.0"
+    if (voiceInBase) implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

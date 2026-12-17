@@ -212,7 +212,13 @@ def cmd_static(args: argparse.Namespace) -> int:
                 ok("APK dùng ID AdMob TEST của Google (app id + ad unit, bấm thoải mái)")
             else:
                 fail("APK không mang ID AdMob TEST: bản thử không bao giờ được hiện quảng cáo thật")
-            check_voice_split(z, "AndroidManifest.xml", "")
+            m = z.read("AndroidManifest.xml")
+            if b"ai.onnxruntime" in m or "ai.onnxruntime".encode("utf-16-le") in m:
+                fail("manifest APK thử khai báo thành phần ONNX Runtime (telemetry) chưa bỏ")
+            elif any(n.startswith("lib/") and "onnxruntime" in n for n in names):
+                ok("APK thử có sẵn giọng đọc mới (ONNX Runtime trong app, không cần mô-đun Play)")
+            else:
+                fail("APK thử thiếu ONNX Runtime: giọng đọc mới không chạy được (-PvoiceInBase=true)")
         check_16k(apk)
     if not aab:
         fail("không thấy AAB release (out/aab/*.aab)")

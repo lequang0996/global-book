@@ -14,6 +14,11 @@
         android:networkSecurityConfig="@xml/${netConfig}"
         android:theme="@style/AppTheme">
         <meta-data android:name="gb.webDebug" android:value="${webDebug}" />
+        <!-- APK thử có sẵn ONNX Runtime: bỏ bộ gửi thống kê (telemetry) nó tự khai báo -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

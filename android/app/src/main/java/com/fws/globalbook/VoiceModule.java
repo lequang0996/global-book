@@ -12,7 +12,7 @@ import com.google.android.play.core.splitinstall.model.SplitInstallSessionStatus
 
 /**
  * Mô-đun `voice` (ONNX Runtime + KorvaTTS) tải theo nhu cầu qua Google Play (Play Feature Delivery): app cài từ Play không chứa nó,
- * chỉ tải (đúng loại CPU của máy) khi người dùng Pro bật giọng AI. Bản APK cài tay (APK thử) không có mô-đun này.
+ * chỉ tải (đúng loại CPU của máy) khi người dùng Pro bật giọng AI. APK thử (cài tay) đóng sẵn mã này trong app (`voiceInBase`).
  * Không tự tải mã chạy (.so) từ nơi khác ngoài Google Play (chính sách Play). Lớp trong mô-đun nạp bằng tên sau SplitCompat.install.
  */
 public final class VoiceModule {
@@ -25,7 +25,18 @@ public final class VoiceModule {
 
     private VoiceModule() {}
 
+    /** APK thử đóng sẵn mã giọng đọc (-PvoiceInBase=true) / mô-đun đã cài và nạp: lớp có ngay. */
+    private static boolean inBase() {
+        try {
+            Class.forName("com.fws.globalbook.voice.AiSpeaker", false, VoiceModule.class.getClassLoader());
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     public static boolean installed(Context c) {
+        if (inBase()) return true;
         try {
             return SplitInstallManagerFactory.create(c).getInstalledModules().contains(NAME);
         } catch (Throwable t) {

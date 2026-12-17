@@ -63,7 +63,7 @@ async function driveSource(): Promise<VoiceSrc | null> {
   }
 }
 /** Dung lượng sẽ tải (nguồn chính). */
-export const voiceBytes = () => hfSource().bytes;
+export const voiceBytes = () => 370428602 + 14 * 1048576; // korva.zip (gói GitHub) + mô-đun giọng đọc (Play)
 
 export interface VoiceStatus {
   installed: boolean;
