@@ -67,6 +67,7 @@ async function boot() {
   void import('./core/nerJobs').then((m) => m.restoreNer()); // phân tích Names tiếp các truyện còn trong hàng
   void import('./core/background').then((m) => m.initBackgroundWork()); // đang biên tập: dịch vụ nền giữ app chạy khi ở nền
   void import('./core/updates').then((m) => m.initAutoUpdates()); // gói Pro: tự kiểm tra chương mới mỗi ngày (code Android)
+  void import('./core/voices').then((m) => m.initAutoVoices()); // gói Pro / Ultimate: tự tải giọng đọc AI (Wi-Fi)
   await refreshReadyFlags();
 
   render(<App onLanguageChosen={() => void startServices()} />, document.getElementById('app')!);

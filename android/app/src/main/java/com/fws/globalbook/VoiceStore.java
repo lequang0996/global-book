@@ -53,12 +53,31 @@ final class VoiceStore {
                     dest.getParentFile().mkdirs();
                     File part = new File(dest.getPath() + ".part");
                     final long totalF = total;
-                    fetch(f.getString("url"), part, n -> {
-                        JSObject p = new JSObject();
-                        p.put("got", got[0] + n);
-                        p.put("total", totalF);
-                        cb.on(p);
-                    });
+                    // url chính rồi các url dự phòng (alt): kho cache của CI -> Drive
+                    java.util.List<String> urls = new java.util.ArrayList<>();
+                    urls.add(f.getString("url"));
+                    JSONArray alt = f.optJSONArray("alt");
+                    if (alt != null) for (int k = 0; k < alt.length(); k++) urls.add(alt.getString(k));
+                    Exception last = null;
+                    boolean ok = false;
+                    for (String u : urls) {
+                        try {
+                            fetch(u, part, n -> {
+                                JSObject p = new JSObject();
+                                p.put("got", got[0] + n);
+                                p.put("total", totalF);
+                                cb.on(p);
+                            });
+                            long want = f.optLong("size", 0);
+                            if (want > 0 && part.length() != want) throw new java.io.IOException("size " + part.length() + " != " + want);
+                            ok = true;
+                            break;
+                        } catch (Exception e) {
+                            last = e;
+                            Log.w(TAG, "download failed, trying next source", e);
+                        }
+                    }
+                    if (!ok) throw last != null ? last : new java.io.IOException("download");
                     got[0] += part.length();
                     if (path.endsWith(".zip")) {
                         unzip(part, root);

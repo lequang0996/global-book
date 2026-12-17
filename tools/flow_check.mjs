@@ -81,18 +81,18 @@ async function connect() {
   return false;
 }
 
-function send(method, params = {}) {
+function send(method, params = {}, ms = 0) {
   return new Promise((res, rej) => {
     const id = ++seq;
     pending.set(id, res);
     ws.send(JSON.stringify({ id, method, params }));
-    setTimeout(() => pending.has(id) && (pending.delete(id), rej(new Error('CDP timeout ' + method))), alive() ? 90000 : 5000);
+    setTimeout(() => pending.has(id) && (pending.delete(id), rej(new Error('CDP timeout ' + method))), alive() ? ms || 90000 : 5000);
   });
 }
 
 /** Chạy biểu thức JS trong app (có await), trả về giá trị. */
-async function ev(expr) {
-  const m = await send('Runtime.evaluate', { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true });
+async function ev(expr, ms = 0) {
+  const m = await send('Runtime.evaluate', { expression: `(async()=>{${expr}})()`, awaitPromise: true, returnByValue: true }, ms);
   if (m.result?.exceptionDetails) throw new Error(m.result.exceptionDetails.exception?.description?.split('\n')[0] || 'JS error');
   return m.result?.result?.value;
 }
@@ -502,6 +502,24 @@ async function main() {
     await ev(`${T}.goTab({name:'library'});return 1`);
     if (!ok) return warn('không thấy mục giọng đọc AI');
     return `model: ${JSON.stringify(st)}`;
+  }, { soft: true });
+
+  // Tải model giọng AI (korva.zip từ kho cache của CI như từ điển; không có thì Drive / Hugging Face) rồi đọc thử một câu bằng ONNX Runtime
+  await step('Giọng đọc AI: tải model + đọc thử một câu', async () => {
+    let st = await ev(`return await ${T}.voiceStatus()`);
+    let info = 'đã có';
+    if (!st.installed) {
+      const t1 = Date.now();
+      const r = await ev(`return await ${T}.voiceInstall()`, 900000);
+      if (!r.ok) return warn(`tải model lỗi: ${r.error}`);
+      info = `tải model ${((Date.now() - t1) / 1000).toFixed(0)} giây`;
+      st = await ev(`return await ${T}.voiceStatus()`);
+      if (!st.installed) fail('tải xong nhưng model chưa đủ file');
+    }
+    const t0 = Date.now();
+    await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
+    if (!alive()) fail('app tắt khi đọc bằng giọng AI');
+    return `${info}; đọc thử ${((Date.now() - t0) / 1000).toFixed(1)} giây`;
   }, { soft: true });
 
   await step('Menu Biên tập: danh sách truyện đang biên tập', async () => {

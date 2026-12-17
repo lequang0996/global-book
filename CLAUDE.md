@@ -156,7 +156,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   `setTestTier`, localStorage `gb.testTier`, mặc định Pro).
 - Giọng đọc AI (gói Pro, chỉ Android, chỉ tiếng Việt): KorvaTTS (dogenthq/KorvaTTS, Apache-2.0, 10 giọng) chạy bằng ONNX Runtime Android (MIT) trong code Android
   (`KorvaTts.java`, `AiSpeaker.java`, gọi từ `TtsPlayer`), ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Model tải về `files/korva` bằng code Android
-  (`VoiceStore.java`): `korva.zip` trong thư mục NER trên Drive nếu có, không thì file gốc fp32 (~400 MB) trên Hugging Face; KHÔNG dùng bản int8 (quantize_dynamic Conv chậm ~10 lần). Mặc định 4 bước khử nhiễu. Cài đặt → Giọng đọc (`AiVoices.tsx`),
+  (`VoiceStore.java`, `src/core/voices.ts`): nguồn CHÍNH là file gốc fp32 (~400 MB) trên Hugging Face, lỗi thì dự phòng bản phụ `korva.zip` trong thư mục NER trên Drive (APK thử trên CI lấy từ kho cache của CI trước, như từ điển; `syncResources` không tải file này). Gói Pro / Ultimate chưa có model thì tự tải khi có Wi-Fi, sau khi tải xong từ điển (`initAutoVoices`); KHÔNG dùng bản int8 (quantize_dynamic Conv chậm ~10 lần). Mặc định 4 bước khử nhiễu. Cài đặt → Giọng đọc (`AiVoices.tsx`),
   lỗi 3 lần liền thì quay về giọng của máy.
 - Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);
   tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y.

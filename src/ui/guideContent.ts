@@ -47,7 +47,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'speaker',
     title: 'Nghe truyện',
-    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó. Gói Pro có 10 giọng đọc AI tiếng Việt chạy trên máy (Cài đặt → Giọng đọc → Tải giọng AI, khoảng 400 MB, nên dùng Wi-Fi, đọc thẳng không tạo file âm thanh).',
+    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó. Gói Pro có 10 giọng đọc AI tiếng Việt chạy trên máy (mua gói là app tự tải khi có Wi-Fi, khoảng 400 MB; hoặc Cài đặt → Giọng đọc → Tải giọng AI; đọc thẳng không tạo file âm thanh).',
   },
   {
     icon: 'gauge',
@@ -153,7 +153,7 @@ export const GUIDE_EN: GuideSection[] = [
       'If there is no voice for your language, install one in Android Settings → Text-to-speech.',
       'Playback continues with the screen off or in other apps, and moves on to the next chapter by itself. Control it from the notification, the lock screen or your headphone buttons.',
       'If you close the app while listening, the next time you listen it picks up at the same sentence.',
-      'Pro includes 10 Vietnamese AI voices that run on your phone: Settings → Voice → Download AI voices (about 400 MB, Wi-Fi recommended). They read directly and create no audio files; other languages keep using the phone voice.',
+      'Pro includes 10 Vietnamese AI voices that run on your phone: the app downloads them by itself on Wi-Fi once you have Pro (about 400 MB), or tap Settings → Voice → Download AI voices. They read directly and create no audio files; other languages keep using the phone voice.',
     ],
   },
   {

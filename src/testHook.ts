@@ -16,6 +16,7 @@ import { integrity } from './core/guard';
 import { nerJobs, startNer } from './core/nerJobs';
 import { setTestTier } from './core/billing';
 import { Engine } from './core/web/site';
+import { installVoices, voiceError } from './core/voices';
 
 export function installTestHook() {
   (window as any).__gbTest = {
@@ -57,6 +58,9 @@ export function installTestHook() {
     },
     setTestTier,
     voiceStatus: () => Engine.voiceStatus(),
+    /** tải model giọng AI (CI: từ kho cache của CI) và chờ xong; trả nguồn đã dùng */
+    voiceInstall: async () => ({ ok: await installVoices(), error: voiceError.value }),
+    voicePreview: (voice: string) => Engine.voicePreview({ voice, text: 'Xin chào, đây là giọng đọc AI.', rate: 1, steps: 2 }),
     fixTest: async () => {
       await addLocalFix({ from: 'flow-fix-a', to: 'flow-fix-b' });
       const out = applyLocalFix(['x flow-fix-a y'])[0];
