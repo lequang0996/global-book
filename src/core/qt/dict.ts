@@ -31,7 +31,8 @@ export function splitEntry(line: string): [string, string] | null {
 
 export function firstMeaning(v: string): string {
   const i = v.indexOf('|');
-  return (i < 0 ? v : v.slice(0, i)).trim();
+  // dấu ghi chú "(*)" của từ điển Names ("金手指=kim thủ chỉ (*)") không phải chữ để đọc
+  return (i < 0 ? v : v.slice(0, i)).replace(/\s*\(\*\)/g, '').trim();
 }
 
 /** Chia nội dung một file từ điển thành các xô theo ký tự đầu (dùng trong worker khi tải lần đầu). */

@@ -26,7 +26,9 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   Số chương: mục lục trang nguồn đọc bằng `tocHeading` (`library.ts`: mẫu chương của cấu hình, bỏ tiền tố quyển `stripVolume` ("第一卷 第3章"),
   "1.Tên", "第354 Tên", bỏ số lặp trong tên "第161章 161.Tên"); chương không ghi số đánh theo vị trí (`numberToc`: khoảng trống khớp đúng vị trí giữa hai chương có số thì lấp theo vị trí, còn lại số chương trước + 1, trừ thông báo
   `isNoticeTitle` và chương phụ 序章/楔子/番外… `isSideTitle`); bỏ ghi chú tác giả cuối tên ("（4.1K字-求訂閱）", `cleanTocTitle`); truyện đã lưu được sửa
-  bằng `repairNumbers` (mở trang truyện / Tải xuống). Bấm Tải xuống / Biên tập cả truyện / Dịch cả truyện biên tập mọi chương trừ thông báo (`userEditable`).
+  bằng `repairNumbers` (mở trang truyện / Tải xuống; chương mất số thì khi mở trang truyện đọc lại mục lục trang nguồn MỘT lần, kv `tocfix1:<id>`, lấy số theo link chương,
+  sửa cả tiêu đề bản biên tập). KHÔNG được xoá số chương hay bản biên tập khi đọc danh sách chương: truyện đánh số lại theo quyển có số trùng là bình thường
+  (đã bỏ `fixExtraNumbers` vì nó xoá số + bản biên tập của quyển 1). Dấu ghi chú "(*)" của từ điển Names bị bỏ khi dịch (`firstMeaning`). Bấm Tải xuống / Biên tập cả truyện / Dịch cả truyện biên tập mọi chương trừ thông báo (`userEditable`).
   Tiêu đề lặp ở đầu nội dung (cùng số chương hoặc cùng tên) bị bỏ ở mọi bản (`dropRepeatHeading`: convert, biên tập, EPUB).
   CI (`flow_check`, `tocCheck`) đọc mục lục thật của mỗi nguồn, cảnh báo khi < 80% chương có số.
 - Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).

@@ -47,6 +47,8 @@ export function StoryPage({ id }: { id: string }) {
     const list = await listChapters(id);
     await repairNumbers(s, list); // mục lục "1.齊彧" lưu từ bản cũ: nhận lại số chương
     setChs(list);
+    // chương mất số (bản cũ): đọc lại mục lục trang nguồn một lần, không chặn trang truyện
+    void repairNumbers(s, list, true).then(async (f) => f.length && setChs([...(await listChapters(id))]));
     if (s.lang === 'zh' && list.some((c) => !c.viTitle)) {
       await fillViTitles(s, list);
       setChs([...(await listChapters(id))]);

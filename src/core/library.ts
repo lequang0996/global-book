@@ -1,7 +1,7 @@
 /** Thư viện truyện: nhập TXT/EPUB/link truyện online (sto9, 69shuba…), tải chương, convert, xuất TXT. */
 import { signal } from '@preact/signals';
 import {
-  getText, listChapters, listStories, putChapters, putStory, putText, getStory, type Chapter, type Story, type Lang,
+  getText, listChapters, listStories, putChapters, putStory, putText, getStory, kvGet, kvSet, type Chapter, type Story, type Lang,
 } from './db';
 import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines, dropRepeatHeading, stripVolume, LEAD_NUM, halfDigits, isNoticeTitle, isSideTitle, cleanTocTitle } from './text';
@@ -95,12 +95,11 @@ export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
     if (b === null) return;
     if (j - pi > 1 && b - pa === j - pi) for (let k = pi + 1; k < j; k++) set(all[k], pa + (k - pi));
     else if (j - pi > 1) {
-      // lệch vì có thông báo / chương phụ xen giữa ("月末，求一下月票！"): bỏ chúng ra rồi khớp lại;
-      // đoạn đầu (chưa có chương có số nào) thì đánh lùi từ b nếu đủ số (≥ 1)
+      // lệch vì có thông báo / chương phụ xen giữa ("月末，求一下月票！"): bỏ chúng ra, khớp ĐÚNG số chương thì đánh
+      // (không khớp thì không đoán: tên chương thật cũng có thể giống thông báo, vd. "請假了")
       const body: Chapter[] = [];
       for (let k = pi + 1; k < j; k++) if (!all[k].number && !isNoticeTitle(all[k].title) && !isSideTitle(all[k].title)) body.push(all[k]);
-      if (pi < 0 ? body.length > 0 && body.length <= b - 1 : body.length === b - pa - 1)
-        body.forEach((c, k) => set(c, b - body.length + k));
+      if (body.length && body.length === b - pa - 1) body.forEach((c, k) => set(c, pa + 1 + k));
     }
     pi = j;
     pa = b;
@@ -125,10 +124,41 @@ export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
  * Truyện online lưu từ bản cũ: nhận lại số chương ("1.齊彧", "第354 …", số lặp trong tên, chương không ghi số đánh theo vị trí),
  * lưu trên máy. Chạy lại không đổi gì (chỉ sửa chương chưa có số / tên còn số lặp).
  */
-export async function repairNumbers(story: Story, chs: Chapter[]): Promise<Chapter[]> {
+export async function repairNumbers(story: Story, chs: Chapter[], fromToc = false): Promise<Chapter[]> {
   if (story.kind !== 'web') return [];
   const fixed = new Set<Chapter>();
+  // bản cũ lưu tên chương mà mất số ("不怪她" thay vì "第1章 不怪她"): đọc lại mục lục trang nguồn MỘT lần và lấy số theo link chương
+  // (mục lục là chuẩn: sửa cả số đã đoán sai theo vị trí). Chỉ khi người dùng mở trang truyện (fromToc), không chạy ở việc nền.
+  const lost = chs.some((c) => !c.number && !isNoticeTitle(c.title) && !isSideTitle(c.title));
+  const flag = `tocfix1:${story.id}`;
+  if (fromToc && lost && !(await kvGet(flag, false))) {
+    try {
+      const site = siteFor(story.url);
+      const toc = site && site.bookId(story.url) ? await site.toc(story.url) : [];
+      const sp = new ChapterSplitter(appConfig.value.chapterPatterns);
+      const byUrl = new Map<string, [string, string]>();
+      for (const x of toc) {
+        const h = tocHeading(sp, cleanTocTitle(x.title));
+        if (h && h[0]) byUrl.set(x.url, [h[0], h[1]]);
+      }
+      for (const c of chs) {
+        const h = c.url ? byUrl.get(c.url) : undefined;
+        if (!h || (c.number === h[0] && c.title === h[1])) continue;
+        c.number = h[0];
+        c.title = h[1];
+        c.viTitle = '';
+        fixed.add(c);
+      }
+      if (toc.length) await kvSet(flag, true);
+    } catch {
+      /* không có mạng / trang đòi xác minh: lần mở sau thử lại */
+    }
+  }
   for (const c of chs) {
+    if (c.viTitle?.includes('(*)')) {
+      c.viTitle = ''; // tên dịch còn dấu ghi chú "(*)" của từ điển Names: dịch lại
+      fixed.add(c);
+    }
     if (c.number) {
       const t2 = dropLeadNum(c.title, c.number);
       if (t2 !== c.title) {
@@ -149,6 +179,15 @@ export async function repairNumbers(story: Story, chs: Chapter[]): Promise<Chapt
   }
   for (const c of numberToc(chs)) fixed.add(c);
   if (fixed.size) await putChapters([...fixed]);
+  // chương đã biên tập khi còn mất số: tiêu đề bản biên tập thành "Chương X: Tên" theo số vừa nhận
+  for (const c of fixed) {
+    if (!c.number || !c.edited) continue;
+    const ed = await getText(story.id, c.idx, 'edit');
+    if (!ed?.length) continue;
+    const h = parseHeading(ed[0]);
+    if (h && String(h.num) === String(chapterNumberInt(c.number) ?? c.number)) continue;
+    await putText(story.id, c.idx, 'edit', [formatHeading(c.number, h ? h.title : ed[0]), ...ed.slice(1)]);
+  }
   return [...fixed];
 }
 
