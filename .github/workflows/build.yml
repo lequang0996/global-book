@@ -186,6 +186,17 @@ jobs:
           echo "Chứng chỉ ký APK:"
           keytool -printcert -jarfile ../out/apk/*.apk | grep -E "Owner|SHA256" || true
 
+      # APK kiểm tra tĩnh (R8, plugin, ID quảng cáo test, giọng đọc, manifest) rồi tải lên NGAY: thử trên điện thoại không phải chờ
+      # bước build AAB và máy ảo
+      - name: crash_check static (APK)
+        run: python3 tools/crash_check.py static --apk-only
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: globalbook-release-apk
+          path: out/apk/*.apk
+          if-no-files-found: error
+
       # ---------- AAB: quảng cáo THẬT ----------
       - name: Build web (real ads)
         env:
@@ -221,11 +232,6 @@ jobs:
           path: out/aab/*.aab
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v5
-        with:
-          name: globalbook-release-apk
-          path: out/apk/*.apk
-          if-no-files-found: error
 
       # crash_check trên máy ảo Android thật: APK release R8, mở lạnh x3, chuyển nền/trở lại x3, các luồng chính
       # (tools/flow_check.mjs: đọc, nghe, xuất EPUB, nguồn online, tải chương, quảng cáo), monkey 400 thao tác;

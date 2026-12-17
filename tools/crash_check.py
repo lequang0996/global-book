@@ -194,7 +194,8 @@ def check_16k(apk: str) -> None:
 def cmd_static(args: argparse.Namespace) -> int:
     print("crash_check static")
     apk = args.apk or newest(APK_GLOB)
-    aab = args.aab or newest(AAB_GLOB)
+    apk_only = getattr(args, "apk_only", False)  # kiểm tra APK ngay sau khi build (tải APK lên sớm), AAB kiểm tra sau
+    aab = None if apk_only else (args.aab or newest(AAB_GLOB))
     plugin_classes: list[str] = []
     builds = []
     if not apk:
@@ -216,7 +217,9 @@ def cmd_static(args: argparse.Namespace) -> int:
                 fail("APK không mang ID AdMob TEST: bản thử không bao giờ được hiện quảng cáo thật")
             check_voice(z, "AndroidManifest.xml", "", "APK thử")
         check_16k(apk)
-    if not aab:
+    if apk_only:
+        pass
+    elif not aab:
         fail("không thấy AAB release (out/aab/*.aab)")
     else:
         builds.append("aab")
@@ -444,6 +447,7 @@ def main() -> int:
     s = sub.add_parser("static")
     s.add_argument("--apk")
     s.add_argument("--aab")
+    s.add_argument("--apk-only", action="store_true", help="chỉ kiểm tra APK (chạy ngay sau khi build APK)")
     d = sub.add_parser("device")
     d.add_argument("--apk")
     d.add_argument("--cold-starts", type=int, default=3)

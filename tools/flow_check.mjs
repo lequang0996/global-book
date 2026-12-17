@@ -399,7 +399,8 @@ async function main() {
     await step(`Nguồn ${name}${cf ? ' (WebView ẩn)' : ''}`, async () => {
       const src = await ev(`const s=await ${T}.addSource('${url}');return s.id`);
       await ev(`${T}.go({name:'online',source:'${src}'});return 1`);
-      const n = await waitFor(`return document.querySelectorAll('.book').length`, 60000, 2000);
+      // trang chặn máy ảo / Cloudflare thì không bao giờ có danh sách: chờ ngắn (trước đây 60 giây mỗi trang, ~6 phút mỗi lần chạy)
+      const n = await waitFor(`return document.querySelectorAll('.book').length`, cf ? 30000 : 20000, 2000);
       if (!n) {
         if (cf) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
         await sleep(2000);
