@@ -362,6 +362,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     tts.speak(ttsKey, lines, fromLine, ttsLang, {
       title: chTitle || storyTitle(story!),
       next: (k?: string) => chapterFor(1, k ? Number(k.split('|')[1]) : keyIdx()),
+      at: (k: string) => chapterFor(0, Number(k.split('|')[1])),
+      book: { storyId: id, tab, order: chs.map((c) => c.idx) },
       prev: () => chapterFor(-1, keyIdx()),
     });
     void bgHint();

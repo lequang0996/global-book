@@ -53,25 +53,7 @@ public class ReaderAudioPlugin extends Plugin {
     }
 
     private static TtsPlayer.Chapter chapterOf(JSObject o) {
-        TtsPlayer.Chapter ch = new TtsPlayer.Chapter();
-        ch.key = o.getString("key", "");
-        ch.title = o.getString("title", "");
-        try {
-            org.json.JSONArray t = o.optJSONArray("texts");
-            org.json.JSONArray l = o.optJSONArray("lines");
-            if (t == null) t = new org.json.JSONArray();
-            if (l == null) l = new org.json.JSONArray();
-            ch.texts = new String[t.length()];
-            ch.lines = new int[t.length()];
-            for (int i = 0; i < t.length(); i++) {
-                ch.texts[i] = t.getString(i);
-                ch.lines[i] = i < l.length() ? l.getInt(i) : 0;
-            }
-        } catch (Exception e) {
-            ch.texts = new String[0];
-            ch.lines = new int[0];
-        }
-        return ch;
+        return TtsPlayer.Chapter.fromJson(o);
     }
 
     private void applyOptions(PluginCall call) {
@@ -102,6 +84,29 @@ public class ReaderAudioPlugin extends Plugin {
     @PluginMethod
     public void setOptions(PluginCall call) {
         applyOptions(call);
+        call.resolve();
+    }
+
+    /** Truyện đang nghe (thứ tự chương, bản) để Android tự nạp chương kế từ file khi JS bị dừng. */
+    @PluginMethod
+    public void setBook(PluginCall call) {
+        int[] ord;
+        try {
+            JSArray a = call.getArray("order", new JSArray());
+            ord = new int[a.length()];
+            for (int i = 0; i < a.length(); i++) ord[i] = a.getInt(i);
+        } catch (Exception e) {
+            ord = new int[0];
+        }
+        TtsPlayer.get(getContext()).setBook(call.getString("storyId", ""), call.getString("tab", ""), ord);
+        call.resolve();
+    }
+
+    /** Ghi một chương (đã chia câu) ra file cho Android tự nạp. */
+    @PluginMethod
+    public void storeChapter(PluginCall call) {
+        JSObject ch = call.getObject("chapter", new JSObject());
+        TtsPlayer.store(getContext(), call.getString("storyId", ""), call.getInt("idx", -1), call.getString("tab", ""), ch.toString());
         call.resolve();
     }
 
