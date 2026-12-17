@@ -345,10 +345,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   };
 
   /** Nội dung một chương để đọc tiếp bằng TTS (không cần giao diện). */
-  const chapterFor = async (d: number, from: number): Promise<tts.TtsChapter | null> => {
+  const chapterFor = async (d: number, from: number, localOnly = false): Promise<tts.TtsChapter | null> => {
     const pos = chs.findIndex((c) => c.idx === from);
     const c = chs[pos + d];
     if (!c || !story) return null;
+    if (localOnly && !c.hasSource) return null; // nạp sẵn xa: chỉ chương đã có trên máy (không tải hàng loạt)
     // chương sau chưa biên tập -> đọc bản convert (key mang đúng chế độ xem để màn đọc mở theo)
     const tb: Tab = tab === 'edit' && !(await getText(story.id, c.idx, 'edit'))?.length ? 'convert' : tab;
     const ls = await chapterLines(story, c, tb);
@@ -361,7 +362,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
     const keyIdx = () => Number((tts.ttsSeg.value?.key || ttsKey).split('|')[1]);
     tts.speak(ttsKey, lines, fromLine, ttsLang, {
       title: chTitle || storyTitle(story!),
-      next: (k?: string) => chapterFor(1, k ? Number(k.split('|')[1]) : keyIdx()),
+      next: (k?: string, localOnly?: boolean) => chapterFor(1, k ? Number(k.split('|')[1]) : keyIdx(), localOnly),
       prev: () => chapterFor(-1, keyIdx()),
     });
     void bgHint();

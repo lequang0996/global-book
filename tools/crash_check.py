@@ -161,16 +161,16 @@ def web_has_test_units(z: zipfile.ZipFile, prefix: str) -> bool:
     return False
 
 
-def check_voice_split(z: zipfile.ZipFile, manifest: str, prefix: str) -> None:
-    """Giọng đọc mới (ONNX Runtime) chỉ nằm trong mô-đun tải theo nhu cầu `voice`: app chính không được mang thư viện của nó,
-    cũng không được khai báo thành phần của nó (lớp chỉ có trong mô-đun -> app tắt ngay khi mở)."""
+def check_voice(z: zipfile.ZipFile, manifest: str, prefix: str, what: str) -> None:
+    """Giọng đọc mới (ONNX Runtime + KorvaTTS) đóng thẳng trong app: phải có thư viện ONNX Runtime, manifest không khai báo
+    bộ gửi thống kê (TelemetryInitializer) của nó."""
     data = z.read(manifest)
     if b"ai.onnxruntime" in data or "ai.onnxruntime".encode("utf-16-le") in data:
-        fail(f"{manifest} khai báo thành phần của ONNX Runtime (vd. TelemetryInitializer): app tắt khi mở vì lớp nằm trong mô-đun voice")
+        fail(f"{what}: manifest khai báo thành phần ONNX Runtime (telemetry) chưa bỏ")
     elif any(n.startswith(prefix + "lib/") and "onnxruntime" in n for n in z.namelist()):
-        fail("app chính mang thư viện ONNX Runtime: phải nằm trong mô-đun voice (tải theo nhu cầu)")
+        ok(f"{what} có sẵn giọng đọc mới (ONNX Runtime trong app)")
     else:
-        ok("app chính không mang ONNX Runtime (nằm trong mô-đun voice)")
+        fail(f"{what} thiếu ONNX Runtime: giọng đọc mới không chạy được")
 
 
 def check_16k(apk: str) -> None:
@@ -212,13 +212,7 @@ def cmd_static(args: argparse.Namespace) -> int:
                 ok("APK dùng ID AdMob TEST của Google (app id + ad unit, bấm thoải mái)")
             else:
                 fail("APK không mang ID AdMob TEST: bản thử không bao giờ được hiện quảng cáo thật")
-            m = z.read("AndroidManifest.xml")
-            if b"ai.onnxruntime" in m or "ai.onnxruntime".encode("utf-16-le") in m:
-                fail("manifest APK thử khai báo thành phần ONNX Runtime (telemetry) chưa bỏ")
-            elif any(n.startswith("lib/") and "onnxruntime" in n for n in names):
-                ok("APK thử có sẵn giọng đọc mới (ONNX Runtime trong app, không cần mô-đun Play)")
-            else:
-                fail("APK thử thiếu ONNX Runtime: giọng đọc mới không chạy được (-PvoiceInBase=true)")
+            check_voice(z, "AndroidManifest.xml", "", "APK thử")
         check_16k(apk)
     if not aab:
         fail("không thấy AAB release (out/aab/*.aab)")
@@ -232,9 +226,9 @@ def cmd_static(args: argparse.Namespace) -> int:
                 fail("mã web của AAB mang ad unit TEST (VITE_ADS_TEST / secrets ADMOB_*)")
             else:
                 ok("AAB mang ID AdMob thật (app id + ad unit)")
-            check_voice_split(z, "base/manifest/AndroidManifest.xml", "base/")
-            if not any(n.startswith("voice/lib/") for n in z.namelist()):
-                fail("AAB thiếu mô-đun voice (giọng đọc mới)")
+            check_voice(z, "base/manifest/AndroidManifest.xml", "base/", "AAB")
+            if not any(n.startswith("base/lib/armeabi-v7a/") for n in z.namelist()):
+                fail("AAB thiếu thư viện armeabi-v7a (máy 32-bit không chạy được)")
             if "base/assets/public/index.html" not in z.namelist():
                 fail("AAB không có giao diện web (base/assets/public/index.html)")
             # kho từ điển cache của CI (VITE_GB_DL_MIRROR) chỉ được có trong APK thử
@@ -436,61 +430,6 @@ def cmd_device(args: argparse.Namespace) -> int:
     return 1 if problems else 0
 
 
-def cmd_voicemod(args: argparse.Namespace) -> int:
-    """AAB thử (mô-đun giọng đọc tải theo nhu cầu) cài bằng bundletool --local-testing: Play Core giả lập việc Google Play
-    giao mô-đun; flow_check --voice-module tải mô-đun, nạp lớp, tải model rồi đọc thử một câu."""
-    print("crash_check voicemod")
-    os.makedirs(OUT_DIR, exist_ok=True)
-    adb("wait-for-device", timeout=300)
-    serial = adb("get-serialno", timeout=10).stdout.strip()
-    adb_path = shutil.which("adb") or "adb"
-    r = subprocess.run(["java", "-jar", args.bundletool, "install-apks", "--apks", args.apks, f"--adb={adb_path}",
-                        f"--device-id={serial}", "--allow-downgrade"], capture_output=True, text=True, timeout=600)
-    if r.returncode != 0:
-        fail("bundletool install-apks lỗi: " + (r.stdout + r.stderr).strip()[-400:])
-        summary("crash_check voicemod (mô-đun giọng đọc qua Play, giả lập)")
-        return 1
-    ok("đã cài AAB thử bằng bundletool --local-testing (mô-đun voice tải theo nhu cầu)")
-    adb("logcat", "-c")
-    adb("shell", "am", "force-stop", PKG)
-    adb("shell", "am", "start", "-W", "-n", ACTIVITY, timeout=90)
-    time.sleep(args.wait)
-    if not running():
-        fail("AAB thử: app không còn chạy sau khi mở")
-    else:
-        flow_out = os.path.join(OUT_DIR, "flow-voicemod.json")
-        try:
-            subprocess.run([shutil.which("node") or "node", os.path.join(ROOT, "tools", "flow_check.mjs"), "--out", flow_out,
-                            "--serial", serial, "--voice-module"], timeout=args.flow_timeout, cwd=ROOT)
-        except subprocess.TimeoutExpired:
-            fail(f"kiểm tra mô-đun quá {args.flow_timeout}s")
-        if os.path.exists(flow_out):
-            fl = json.load(open(flow_out, encoding="utf-8"))
-            for st in fl["steps"]:
-                msg = f"giọng đọc: {st['name']}" + (f" ({st['d']})" if st.get("d") else "")
-                {"ok": ok, "warn": warn}.get(st["s"], fail)(msg)
-        else:
-            fail("flow_check --voice-module không ghi được kết quả")
-    log = adb("logcat", "-d", "-v", "threadtime", timeout=120).stdout if alive() else ""
-    open(os.path.join(OUT_DIR, "logcat-voicemod.txt"), "w", encoding="utf-8").write(log)
-    lines = log.splitlines()
-    crashes = []
-    for i, line in enumerate(lines):
-        if ("FATAL EXCEPTION" in line and any(f"Process: {PKG}" in b for b in lines[i:i + 4])) or ("Fatal signal" in line and PKG in line):
-            crashes.append("\n".join(lines[i:i + 60]))
-    extra = ""
-    if crashes:
-        text = retrace_text("\n\n".join(crashes), args.mapping)
-        fail(f"logcat có {len(crashes)} crash của {PKG} khi dùng mô-đun giọng đọc")
-        extra = "<details><summary>Stack trace (đã retrace)</summary>\n\n```\n" + text[:6000] + "\n```\n</details>"
-        print(text[:4000])
-    elif log:
-        ok("logcat: không crash khi tải / nạp / đọc bằng mô-đun giọng đọc")
-    summary("crash_check voicemod (mô-đun giọng đọc qua Play, giả lập bằng bundletool)", extra)
-    print("RESULT:", "FAIL" if problems else "OK")
-    return 1 if problems else 0
-
-
 def cmd_retrace(args: argparse.Namespace) -> int:
     text = open(args.file, encoding="utf-8", errors="replace").read()
     print(retrace_text(text, args.mapping or MAPPINGS["apk"]))
@@ -510,17 +449,11 @@ def main() -> int:
     d.add_argument("--events", type=int, default=400, help="số thao tác monkey (0 = bỏ qua)")
     d.add_argument("--no-flow", dest="flow", action="store_false", help="bỏ qua các luồng chính (flow_check.mjs)")
     d.add_argument("--flow-timeout", type=int, default=1500, help="giới hạn thời gian của flow_check (giây)")
-    v = sub.add_parser("voicemod")
-    v.add_argument("--apks", required=True, help="APK set dựng bằng bundletool build-apks --local-testing từ AAB thử")
-    v.add_argument("--bundletool", required=True)
-    v.add_argument("--mapping", default=os.path.join(ROOT, "out", "mapping", "mapping-voicetest.txt"))
-    v.add_argument("--wait", type=int, default=15)
-    v.add_argument("--flow-timeout", type=int, default=1500)
     r = sub.add_parser("retrace")
     r.add_argument("file")
     r.add_argument("--mapping")
     a = ap.parse_args()
-    return {"static": cmd_static, "device": cmd_device, "voicemod": cmd_voicemod, "retrace": cmd_retrace}[a.cmd](a)
+    return {"static": cmd_static, "device": cmd_device, "retrace": cmd_retrace}[a.cmd](a)
 
 
 if __name__ == "__main__":

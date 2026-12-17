@@ -30,7 +30,7 @@ export interface TtsChapter {
 export interface SpeakOpts {
   title: string;
   /** chương sau chương `fromKey` (mặc định: chương đang đọc) */
-  next?: (fromKey?: string) => Promise<TtsChapter | null>;
+  next?: (fromKey?: string, localOnly?: boolean) => Promise<TtsChapter | null>;
   prev?: () => Promise<TtsChapter | null>;
 }
 
@@ -78,7 +78,13 @@ export const ReaderAudio = ReaderAudioRaw as ReaderAudioPlugin;
 /** Android: vòng đọc ở code Android */
 const NATIVE = isNative;
 /** số chương nạp sẵn cho phần Android (đọc tiếp khi JS bị hệ thống tạm dừng) */
-const AHEAD = 3;
+/**
+ * Số chương nạp sẵn cho phần Android. Tắt màn hình lâu, hệ thống (HyperOS/MIUI) có thể tạm dừng hẳn WebView: JS không nạp thêm được
+ * chương nào, phần Android đọc hết chỗ đã nạp thì phải chờ. Trước đây chỉ 3 chương (~15–20 phút) nên nghe một lúc là dừng;
+ * giờ nạp tới 20 chương (chương chưa tải chỉ lấy tối đa AHEAD_FETCH chương đầu, còn lại phải có sẵn trên máy).
+ */
+const AHEAD = 20;
+const AHEAD_FETCH = 3;
 
 export const ttsState = signal<'stopped' | 'playing' | 'paused'>('stopped');
 export const ttsSeg = signal<{ key: string; line: number; start: number; end: number } | null>(null);
@@ -152,15 +158,20 @@ async function fillAhead() {
   const my = ++aheadBusy;
   const list: TtsChapter[] = [];
   let from = key;
+  const had = ahead; // chương đã nạp ở lần trước (đã bỏ chương vừa đọc tới), dùng lại không convert lại
+  const push = () => {
+    ahead = [...list];
+    void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
+  };
   for (let i = 0; i < AHEAD; i++) {
-    const ch = ahead[i] ?? (await opts.next(from).catch(() => null));
+    const ch = had[i] ?? (await opts.next(from, i >= AHEAD_FETCH).catch(() => null));
     if (my !== aheadBusy || ttsState.value === 'stopped') return;
     if (!ch || !ch.lines.length) break;
     list.push(ch);
     from = ch.key;
+    if (i === AHEAD_FETCH - 1) push(); // gửi sớm vài chương đầu, phần Android có cái đọc ngay
   }
-  ahead = list;
-  void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
+  push();
 }
 
 function ensureListener() {

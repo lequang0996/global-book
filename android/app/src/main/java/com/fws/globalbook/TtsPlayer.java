@@ -362,7 +362,8 @@ public class TtsPlayer {
             return;
         }
         if (autoNext) {
-            // JS chưa kịp nạp chương kế: nhờ JS nạp rồi gọi play; quá 30 giây không có thì dừng
+            // JS chưa kịp nạp chương kế: nhờ JS nạp rồi gọi play. Tắt màn hình lâu, hệ thống có thể tạm dừng WebView (JS không chạy):
+            // vẫn giữ phiên nghe tới 10 phút (sự kiện được giữ, mở màn hình là JS nạp tiếp và đọc tiếp), quá thì mới dừng
             emit("needNext", new JSObject().put("key", cur.key));
             final String k = cur.key;
             main.postDelayed(() -> {
@@ -370,7 +371,7 @@ public class TtsPlayer {
                     emit("end", new JSObject().put("reason", "noNext"));
                     stop();
                 }
-            }, 30000);
+            }, 600000);
             return;
         }
         emit("end", new JSObject().put("reason", "done"));

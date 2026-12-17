@@ -110,8 +110,8 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   không dùng `<input value=…>` có điều khiển: app ghi lại giá trị làm hỏng chữ đang soạn của bàn phím Telex/VNI trên điện thoại.
 - Mục lục (`ChapterList` trong `Story.tsx`, dùng ở trang truyện và trình đọc): nút sắp xếp Tăng dần / Giảm dần (nhớ trên máy, `gb.tocDesc`),
   nút lên đầu / xuống cuối chỉ hiện khi đang lướt danh sách (> 30 chương).
-- Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn 3 chương kế
-  (`setQueue`, `AHEAD`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
+- Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn tới 20 chương kế
+  (`setQueue`, `AHEAD`; chương chưa tải chỉ lấy 3 chương đầu `AHEAD_FETCH`: tắt màn hình lâu HyperOS có thể dừng hẳn WebView, hết chương nạp sẵn thì Android giữ phiên nghe chờ JS tới 10 phút rồi mới dừng), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
   `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
   app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
   phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.
@@ -173,10 +173,11 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Giọng đọc: mặc định là giọng Google (TTS) của máy. Giao diện tiếng Việt: ô chọn giọng (`VoicePicker` trong `AiVoices.tsx`, dùng ở Cài đặt và trình đọc)
   chỉ có "Giọng mặc định của máy" + 10 giọng tiếng Việt mới (gói Pro; `aiVoicesShown`); giao diện ngôn ngữ khác chỉ có các giọng Google của máy, không nhắc giọng mới
   (kể cả quyền lợi Premium `proF6` và hướng dẫn tiếng Anh). Giọng mới = KorvaTTS (dogenthq/KorvaTTS, Apache-2.0) chạy bằng ONNX Runtime Android (MIT),
-  ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Phần chạy (ONNX Runtime + `KorvaTts.java`, `AiSpeaker.java`) là mô-đun Play Feature Delivery
-  tải theo nhu cầu `android/voice/` (on-demand, không gộp vào APK cài tay); app chính chỉ có giao diện `AiVoice`, `VoiceFiles`, `VoiceModule` (SplitInstall,
-  nạp lớp bằng tên sau `SplitCompat`). Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác. CI còn dựng AAB thử (quảng cáo test, mô-đun theo nhu cầu như bản Play), cài bằng `bundletool --local-testing` (giả lập Play giao mô-đun) và `crash_check.py voicemod` + `flow_check.mjs --voice-module` tải mô-đun, nạp, tải model, đọc thử (lỗi thì build thất bại). APK thử (CI, `-PvoiceInBase=true`) đóng sẵn mã giọng đọc + ONNX Runtime trong app (chỉ arm64-v8a + x86_64, thư viện nén `useLegacyPackaging`, `:voice` không được include) nên thử được giọng mới; APK cài tay khác không có mô-đun -> báo chỉ có ở bản cài từ Play.
-  Gói Pro / Ultimate (giao diện tiếng Việt) TỰ tải không hỏi khi có Wi-Fi, sau khi có từ điển (`initAutoVoices`); chọn giọng mới khi chưa có thì tải luôn: mô-đun qua Google Play, rồi model về `files/korva` (`VoiceStore.java`, `src/core/voices.ts`):
+  ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Phần chạy (ONNX Runtime + `voice/KorvaTts.java`, `voice/AiSpeaker.java`) ĐÓNG THẲNG trong app
+  (chủ app chọn: đơn giản nhất, app trên Play nặng thêm ~14 MB; đã bỏ mô-đun Play Feature Delivery `android/voice/`); `VoiceModule` chỉ còn tạo bộ đọc / giải phóng model.
+  Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác (model là dữ liệu). Manifest bỏ `ai.onnxruntime.TelemetryInitializer`; crash_check kiểm tra cả APK và AAB có ONNX Runtime,
+  AAB giữ đủ armeabi-v7a; flow_check tải model, nạp, đọc thử (app tắt = build thất bại). APK thử (`-PslimApk=true`) chỉ arm64-v8a + x86_64, thư viện nén `useLegacyPackaging`.
+  Gói Pro / Ultimate (giao diện tiếng Việt) TỰ tải không hỏi khi có Wi-Fi, sau khi có từ điển (`initAutoVoices`); chọn giọng mới khi chưa có thì tải luôn: model về `files/korva` (`VoiceStore.java`, `src/core/voices.ts`):
   korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định 4 bước khử nhiễu;
   lỗi 3 lần liền thì quay về giọng của máy.
 - Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);

@@ -1,5 +1,3 @@
 include ':app'
-// APK thử (-PvoiceInBase=true): giọng đọc mới đóng thẳng vào app, không dùng mô-đun tải theo nhu cầu (APK cài tay không nhận được mô-đun từ Play)
-if (startParameter.projectProperties['voiceInBase'] != 'true') include ':voice'
 
 apply from: 'capacitor.settings.gradle'

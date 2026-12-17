@@ -7,9 +7,9 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-// APK thử: -PvoiceInBase=true -> mã giọng đọc mới (voice/src) + ONNX Runtime nằm luôn trong app (chỉ arm64 + x86_64, thư viện nén);
-// bản Play (AAB) dùng mô-đun tải theo nhu cầu `:voice`
-def voiceInBase = project.findProperty('voiceInBase') == 'true'
+// Giọng đọc mới (ONNX Runtime + KorvaTTS) đóng thẳng trong app. APK thử: -PslimApk=true -> chỉ arm64 + x86_64, thư viện nén
+// (AAB lên Play giữ đủ loại CPU; Play chỉ giao thư viện đúng loại CPU của máy)
+def slimApk = project.findProperty('slimApk') == 'true'
 
 android {
     namespace = "com.fws.globalbook"
@@ -40,14 +40,7 @@ android {
     buildFeatures {
         buildConfig = true
     }
-    // giọng đọc mới: mô-đun tải theo nhu cầu qua Google Play (voice/)
-    if (!voiceInBase) dynamicFeatures = [':voice']
-    if (voiceInBase) {
-        sourceSets {
-            main {
-                java.srcDir '../voice/src/main/java'
-            }
-        }
+    if (slimApk) {
         packaging {
             jniLibs {
                 useLegacyPackaging = true // nén thư viện trong APK (APK thử nhẹ hơn ~40 MB)
@@ -93,9 +86,8 @@ dependencies {
     implementation "wang.harlon.quickjs:wrapper-android:3.2.0"
     // tự kiểm tra chương mới mỗi ngày khi app đã đóng (gói Pro)
     implementation "androidx.work:work-runtime:2.11.2"
-    // tải mô-đun giọng đọc mới theo nhu cầu (Play Feature Delivery)
-    api "com.google.android.play:feature-delivery:2.1.0"
-    if (voiceInBase) implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
+    // ONNX Runtime (MIT): chạy model KorvaTTS (Apache-2.0) của giọng đọc mới trên máy
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

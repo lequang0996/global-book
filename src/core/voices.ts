@@ -1,8 +1,8 @@
 /**
  * Giọng đọc mới tiếng Việt (KorvaTTS, gói Pro, chỉ giao diện tiếng Việt): gói Pro / Ultimate tự tải từ GitHub khi có Wi-Fi, không hỏi
  * (`initAutoVoices`); chọn giọng mới khi chưa tải xong thì tải luôn.
- * Hai phần: (1) mô-đun `voice` (ONNX Runtime) do Google Play tải theo nhu cầu (Play Feature Delivery; app không tự tải mã chạy),
- * (2) model tải về files/korva bằng code Android (VoiceStore.java). Đọc thẳng ra loa, không tạo file âm thanh.
+ * Phần chạy (ONNX Runtime + KorvaTTS) đóng sẵn trong app (app không tự tải mã chạy); chỉ model tải về files/korva bằng code Android
+ * (VoiceStore.java). Đọc thẳng ra loa, không tạo file âm thanh.
  * Nguồn: korva.zip (fp32) trong gói tài nguyên mã hoá trên GitHub là nguồn CHÍNH; lỗi thì Hugging Face (dogenthq/KorvaTTS, file gốc),
  * rồi korva.zip trong thư mục NER trên Drive của app (bản APK thử trên CI lấy korva.zip từ kho cache của CI trước, `dlMirrorUrl`, như từ điển).
  */
@@ -68,7 +68,7 @@ async function driveSource(): Promise<VoiceSrc | null> {
 
 export interface VoiceStatus {
   installed: boolean;
-  /** mô-đun giọng đọc (Google Play) đã cài */
+  /** phần chạy giọng đọc có trong app (luôn có trên Android) */
   module: boolean;
   busy: boolean;
   bytes: number;
@@ -113,7 +113,7 @@ export function installVoices(): Promise<boolean> {
     voiceError.value = '';
     voiceProgress.value = 0;
     try {
-      // 1) phần chạy giọng đọc (Google Play); bản cài tay (APK thử) không có -> MODULE_UNAVAILABLE
+      // 1) phần chạy giọng đọc: đóng sẵn trong app (Engine.voiceModule trả xong ngay)
       const st0 = await refreshVoices();
       if (!st0?.module) {
         const end = new Promise<any>((res) => (modWaiter = res));

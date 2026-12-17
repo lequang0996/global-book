@@ -17,8 +17,6 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const OUT = opt('--out', 'android/app/build/crash_check/flow.json');
 const SERIAL = opt('--serial', '');
-// --voice-module: chỉ kiểm tra mô-đun giọng đọc tải theo nhu cầu (AAB thử cài bằng bundletool --local-testing, giả lập Google Play)
-const VOICE_MOD = args.includes('--voice-module');
 const PKG = 'com.fws.globalbook';
 const PORT = 9333;
 
@@ -167,22 +165,6 @@ async function main() {
   }
   await waitFor(`return !!${T}`, 30000);
 
-  if (VOICE_MOD) {
-    await step('Mô-đun giọng đọc qua Google Play (bundletool --local-testing): tải, nạp, đọc thử', async () => {
-      const st = await ev(`return await ${T}.voiceStatus()`);
-      if (st.module) fail(`mô-đun đã có sẵn trước khi tải (AAB thử đóng nhầm giọng đọc vào app?): ${JSON.stringify(st)}`);
-      const t0 = Date.now();
-      const r = await ev(`return await ${T}.voiceInstall()`, 1200000);
-      if (!r.ok) fail(`tải mô-đun / model lỗi: ${r.error}`);
-      const st2 = await ev(`return await ${T}.voiceStatus()`);
-      if (!st2.module || !st2.installed) fail(`sau khi tải: ${JSON.stringify(st2)}`);
-      const t1 = Date.now();
-      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
-      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
-      return `mô-đun + model ${((t1 - t0) / 1000).toFixed(0)} giây, đọc thử ${((Date.now() - t1) / 1000).toFixed(1)} giây`;
-    });
-    return;
-  }
 
   await step('Chọn ngôn ngữ + bỏ qua giới thiệu', async () => {
     if (await waitFor(`return !!document.querySelector('.lang-card')`, 15000)) {
@@ -542,23 +524,22 @@ async function main() {
     return `ultimate ok, thẻ Ultimate ${ult ? 'có' : 'không'}, công tắc đổi gói ${sw ? 'có' : 'không'}`;
   }, { soft: true });
 
-  // Giọng đọc mới (tiếng Việt, gói Pro): ô chọn giọng ở Cài đặt có 10 giọng mới khi giao diện tiếng Việt. Phần chạy giọng là mô-đun
-  // Google Play tải theo nhu cầu: APK thử (cài tay) không có, nên chỉ kiểm tra danh sách giọng + trạng thái, không tải model.
-  await step('Giọng đọc mới: ô chọn giọng + trạng thái mô-đun', async () => {
+  // Giọng đọc mới (tiếng Việt, gói Pro): mã chạy (ONNX Runtime + KorvaTTS) đóng thẳng trong app, chỉ model tải sau:
+  // tải model (kho cache của CI), nạp, đọc thử một câu. App tắt khi đọc = lỗi của app.
+  await step('Giọng đọc mới: tải model, nạp, đọc thử', async () => {
     await ev(`${T}.goTab({name:'settings'});return 1`);
     await sleep(1200);
     const st = await ev(`return await ${T}.voiceStatus()`).catch((e) => ({ error: String(e) }));
     await ev(`${T}.goTab({name:'library'});return 1`);
-    if (st.module) {
-      const r = st.installed ? { ok: true } : await ev(`return await ${T}.voiceInstall()`, 900000);
-      if (!r.ok) return warn(`tải model lỗi: ${r.error}`);
-      const t0 = Date.now();
-      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
-      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
-      return `đọc thử ${((Date.now() - t0) / 1000).toFixed(1)} giây`;
-    }
-    return `APK cài tay: không có mô-đun giọng đọc (đúng), trạng thái ${JSON.stringify(st)}`;
-  }, { soft: true });
+    if (!st.module) fail(`mã giọng đọc mới không có trong app: ${JSON.stringify(st)}`);
+    const t0 = Date.now();
+    const r = st.installed ? { ok: true } : await ev(`return await ${T}.voiceInstall()`, 900000);
+    if (!r.ok) return warn(`tải model lỗi (mạng / kho): ${r.error}`);
+    const t1 = Date.now();
+    await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
+    if (!alive()) fail('app tắt khi đọc bằng giọng mới');
+    return `${st.installed ? 'model có sẵn' : `tải model ${((t1 - t0) / 1000).toFixed(0)} giây`}, đọc thử ${((Date.now() - t1) / 1000).toFixed(1)} giây`;
+  });
 
   await step('Quảng cáo tặng thưởng (test)', async () => {
     if ((await ev(`return ${T}.settings().tier`)) !== 'free') return 'gói Pro (bản APK thử): không có quảng cáo, bỏ qua';

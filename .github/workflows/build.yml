@@ -178,33 +178,13 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon :app:assembleRelease \
             -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
-            -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true -PvoiceInBase=true
+            -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true -PslimApk=true
           mkdir -p ../out/apk
           cp app/build/outputs/apk/release/*.apk ../out/apk/globalbook-$VERSION_NAME-test-ads.apk
           mkdir -p ../out/mapping
           cp app/build/outputs/mapping/release/mapping.txt ../out/mapping/mapping-apk.txt
           echo "Chứng chỉ ký APK:"
           keytool -printcert -jarfile ../out/apk/*.apk | grep -E "Owner|SHA256" || true
-
-      # ---------- AAB THỬ (quảng cáo test, mô-đun giọng đọc tải theo nhu cầu như bản Play) ----------
-      # Chỉ dùng trên máy ảo: bundletool --local-testing giả lập việc Google Play giao mô-đun `voice`
-      # (crash_check voicemod). Không tải lên làm artifact.
-      - name: Bundle test AAB + local-testing APK set (voice module)
-        run: |
-          cd android
-          ./gradlew --no-daemon :app:bundleRelease \
-            -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
-            -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true
-          mkdir -p ../out/voicetest
-          cp app/build/outputs/bundle/release/*.aab ../out/voicetest/test.aab
-          cp app/build/outputs/mapping/release/mapping.txt ../out/mapping/mapping-voicetest.txt
-          BT="$RUNNER_TEMP/bundletool.jar"
-          curl -fsSL -o "$BT" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar \
-            || curl -fsSL -o "$BT" https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
-          java -jar "$BT" build-apks --bundle ../out/voicetest/test.aab --output ../out/voicetest/test.apks --local-testing \
-            --ks "$GB_KEYSTORE_FILE" --ks-pass "pass:$GB_KEYSTORE_PASSWORD" --ks-key-alias "$GB_KEY_ALIAS" --key-pass "pass:$GB_KEY_PASSWORD"
-          rm -f ../out/voicetest/test.aab
-          ls -la ../out/voicetest
 
       # ---------- AAB: quảng cáo THẬT ----------
       - name: Build web (real ads)
@@ -281,7 +261,6 @@ jobs:
           script: |
             adb reverse tcp:8765 tcp:8765 || true
             python3 tools/crash_check.py device --apk out/apk/globalbook-${{ env.VERSION_NAME }}-test-ads.apk
-            python3 tools/crash_check.py voicemod --apks out/voicetest/test.apks --bundletool "$RUNNER_TEMP/bundletool.jar"
       - name: Dictionary cache server log
         if: always() && steps.resfill.outcome == 'success'
         run: |

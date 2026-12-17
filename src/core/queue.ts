@@ -186,6 +186,9 @@ async function work() {
       const skipNer = job.kind !== 'edit' && !!(await getText(story.id, ch.idx, 'edit'));
       if (story.lang === 'zh' && !skipNer) {
         await ensureSource(story, ch, true, false, true).catch(() => {});
+        // hàng Names của Tải xuống đang chạy: chờ xong (kết quả LAC lưu trước, tên mới lưu vào từ điển sau; không chờ thì
+        // bản biên tập thiếu tên, vd. 齊彧 thành "Đủ úc" thay vì "Tề Úc")
+        await nerChain.catch(() => {});
         // đã phân tích (hàng Names của Tải xuống / khi đọc) thì không chạy lại
         if (!(await nerDone(story.id, ch.idx))) {
           const n = await autoNames(story, [ch.idx]);
