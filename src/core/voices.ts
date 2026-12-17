@@ -1,11 +1,14 @@
 /**
- * Giọng đọc mới tiếng Việt (KorvaTTS, gói Pro, chỉ giao diện tiếng Việt): CHỈ tải khi người dùng chọn giọng mới (hỏi trước).
+ * Giọng đọc mới tiếng Việt (KorvaTTS, gói Pro, chỉ giao diện tiếng Việt): gói Pro / Ultimate tự tải từ GitHub khi có Wi-Fi, không hỏi
+ * (`initAutoVoices`); chọn giọng mới khi chưa tải xong thì tải luôn.
  * Hai phần: (1) mô-đun `voice` (ONNX Runtime) do Google Play tải theo nhu cầu (Play Feature Delivery; app không tự tải mã chạy),
  * (2) model tải về files/korva bằng code Android (VoiceStore.java). Đọc thẳng ra loa, không tạo file âm thanh.
  * Nguồn: korva.zip (fp32) trong gói tài nguyên mã hoá trên GitHub là nguồn CHÍNH; lỗi thì Hugging Face (dogenthq/KorvaTTS, file gốc),
  * rồi korva.zip trong thư mục NER trên Drive của app (bản APK thử trên CI lấy korva.zip từ kho cache của CI trước, `dlMirrorUrl`, như từ điển).
  */
-import { signal } from '@preact/signals';
+import { signal, effect } from '@preact/signals';
+import { settings, isPro } from './settings';
+import { dictReady } from './resources';
 import { isNative } from './platform';
 import { Engine } from './web/site';
 import { remote, driveDownloadUrl, dlMirrorUrl } from './remote';
@@ -62,8 +65,6 @@ async function driveSource(): Promise<VoiceSrc | null> {
     return null;
   }
 }
-/** Dung lượng sẽ tải (nguồn chính). */
-export const voiceBytes = () => 370428602 + 14 * 1048576; // korva.zip (gói GitHub) + mô-đun giọng đọc (Play)
 
 export interface VoiceStatus {
   installed: boolean;
@@ -155,4 +156,33 @@ export function installVoices(): Promise<boolean> {
 export async function removeVoices() {
   await Engine.voiceRemove();
   await refreshVoices();
+}
+
+/** Mạng có tính phí (4G…): model ~370 MB chỉ tự tải khi có Wi-Fi. */
+const metered = () => {
+  const c = (navigator as any).connection;
+  return !!c && (c.type === 'cellular' || c.saveData === true);
+};
+
+/**
+ * Gói Pro / Ultimate, giao diện tiếng Việt, chưa có giọng đọc mới: tự tải (không hỏi) khi có Wi-Fi, sau khi tải xong từ điển
+ * để không tranh mạng. Mua gói / đổi sang tiếng Việt / có Wi-Fi trở lại thì thử lại. Lỗi thì lần mở app sau thử tiếp.
+ */
+export function initAutoVoices() {
+  if (!isNative) return;
+  let tried = false;
+  const tryAuto = async () => {
+    if (tried || !isPro() || settings.value.uiLang !== 'vi' || !dictReady.value || metered()) return;
+    const st = await refreshVoices();
+    if (!st || (st.installed && st.module) || st.busy || tried) return;
+    tried = true;
+    void installVoices();
+  };
+  effect(() => {
+    void settings.value.tier; // mua Pro / Ultimate
+    void settings.value.uiLang;
+    void dictReady.value;
+    void tryAuto();
+  });
+  (navigator as any).connection?.addEventListener?.('change', () => void tryAuto());
 }

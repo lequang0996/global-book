@@ -47,7 +47,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'speaker',
     title: 'Nghe truyện',
-    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó. Giọng mặc định là giọng Google có sẵn trên máy. Gói Pro thêm 10 giọng tiếng Việt mới (5 nữ, 5 nam) chạy ngay trên máy: Cài đặt → Giọng đọc → chọn giọng mới, lần đầu app hỏi rồi mới tải (khoảng 400 MB, nên dùng Wi-Fi).',
+    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó. Giọng mặc định là giọng Google có sẵn trên máy. Gói Pro thêm 10 giọng tiếng Việt mới (5 nữ, 5 nam) chạy ngay trên máy: Có gói là app tự tải khi có Wi-Fi (khoảng 370 MB), rồi chọn ở Cài đặt → Giọng đọc.',
   },
   {
     icon: 'gauge',

@@ -657,7 +657,5 @@ export const vi = {
   voiceQuangHuy: 'Quang Huy (nam)',
   voiceThanhPhong: 'Thanh Phong (nam)',
   aiVoiceSub: 'Giọng mới · Pro',
-  aiAskInstall: 'Giọng đọc mới chạy ngay trên máy, không cần mạng khi nghe. Lần đầu cần tải khoảng {mb} MB (nên dùng Wi-Fi). Tải ngay?',
-  aiInstallOk: 'Tải',
   aiNoModule: 'Giọng đọc mới chỉ có ở bản cài từ Google Play.',
 };

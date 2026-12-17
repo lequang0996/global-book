@@ -644,7 +644,5 @@ export const en: Record<keyof typeof vi, string> = {
   voiceQuangHuy: 'Quang Huy (male)',
   voiceThanhPhong: 'Thanh Phong (male)',
   aiVoiceSub: 'New voice · Pro',
-  aiAskInstall: 'New voices run on your phone and need no network while listening. The first time needs a download of about {mb} MB (Wi-Fi recommended). Download now?',
-  aiInstallOk: 'Download',
   aiNoModule: 'The new voices are only available in the app installed from Google Play.',
 };

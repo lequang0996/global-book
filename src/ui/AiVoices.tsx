@@ -1,5 +1,5 @@
 /**
- * Chọn giọng đọc (Cài đặt → Giọng đọc). Giao diện tiếng Việt (Android): giọng mặc định của máy + 10 giọng tiếng Việt chạy trên máy (KorvaTTS, gói Pro). Chọn giọng mới lần đầu: hỏi rồi mới tải (phần chạy giọng qua Google Play
+ * Chọn giọng đọc (Cài đặt → Giọng đọc). Giao diện tiếng Việt (Android): giọng mặc định của máy + 10 giọng tiếng Việt chạy trên máy (KorvaTTS, gói Pro). Pro / Ultimate tự tải sẵn khi có Wi-Fi; chọn giọng mới khi chưa có thì tải luôn, không hỏi (phần chạy giọng qua Google Play
  * + model, `core/voices.ts`). Giọng đọc thẳng ra loa, không tạo file âm thanh.
  */
 import { useEffect, useState } from 'preact/hooks';
@@ -9,7 +9,7 @@ import { go, toast, confirmBox, Seg, Select } from './kit';
 import { settings, patchSettings, isPro } from '../core/settings';
 import { isNative } from '../core/platform';
 import { Engine } from '../core/web/site';
-import { voiceStatus, voiceProgress, voiceError, refreshVoices, installVoices, removeVoices, voiceBytes, VOICE_IDS } from '../core/voices';
+import { voiceStatus, voiceProgress, voiceError, refreshVoices, installVoices, removeVoices, VOICE_IDS } from '../core/voices';
 
 const NAME_KEY: Record<string, string> = {
   khanh_vy: 'voiceKhanhVy', bao_kim: 'voiceBaoKim', ngoc_huyen: 'voiceNgocHuyen', phuong_linh: 'voicePhuongLinh', quynh_nhu: 'voiceQuynhNhu',
@@ -40,7 +40,8 @@ export function VoicePicker({ vlist }: { vlist: { name: string; lang: string; i:
     }
     const st = voiceStatus.value || (await refreshVoices());
     if (st?.installed && st.module) return patchSettings({ ttsAi: id });
-    if (!(await confirmBox(t('aiAskInstall', { mb: mb(voiceBytes()) }), { okText: t('aiInstallOk') }))) return;
+    // gói Pro / Ultimate: tải luôn, không hỏi (thường đã tự tải sẵn khi có Wi-Fi)
+    toast(t('aiInstalling', { p: voiceProgress.value ?? 0 }));
     if (await installVoices()) patchSettings({ ttsAi: id });
     else toast(/^MODULE_/.test(voiceError.value) ? t('aiNoModule') : t('aiFailed', { e: voiceError.value || '?' }), 6000);
   };
