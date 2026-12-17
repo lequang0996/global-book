@@ -1874,6 +1874,7 @@ input[type='range'] {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
+.plan:has(.ribbon) .plan-top { padding-right: 64px; } /* chừa góc phải cho dải ribbon */
 .plan-top {
   display: flex;
   align-items: center;
@@ -4492,7 +4493,10 @@ input[type='range'] {
   box-shadow: 0 22px 48px rgba(110, 7, 16, 0.45), 0 0 26px rgba(255, 80, 50, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   isolation: isolate;
 }
-.plan.ultimate > *:not(.ult-bolts) { position: relative; z-index: 1; }
+.plan.ultimate > *:not(.ult-bolts):not(.ribbon) { position: relative; z-index: 1; }
+.plan.ultimate .ribbon { z-index: 2; top: 22px; right: -44px; width: 168px; box-shadow: 0 4px 12px rgba(90, 18, 6, 0.35); }
+.plan.ultimate .badge.gold { background: rgba(255, 211, 110, 0.2); color: #ffe08a; border: 1px solid rgba(255, 211, 110, 0.45); }
+.plan.ultimate .btn-ult:disabled { opacity: 1; background: rgba(255, 211, 110, 0.16); color: #ffe08a; box-shadow: none; border: 1px solid rgba(255, 211, 110, 0.4); }
 .plan.ultimate .plan-name .icon { color: #ffd36e; }
 .plan.ultimate .price small { color: rgba(255, 243, 238, 0.7); }
 .plan.ultimate .perks li { color: rgba(255, 243, 238, 0.95); }
