@@ -176,7 +176,7 @@ jobs:
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease \
+          ./gradlew --no-daemon --stacktrace :app:assembleRelease \
             -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
             -PadmobAppId=ca-app-pub-3940256099942544~3347511713 -PwebDebug=true -PslimApk=true
           mkdir -p ../out/apk
@@ -204,7 +204,7 @@ jobs:
           if [ -z "$ADMOB_APP_ID" ]; then echo "::error::Thiếu secret ADMOB_APP_ID"; exit 1; fi
           npx cap sync android
           cd android
-          ./gradlew --no-daemon :app:bundleRelease \
+          ./gradlew --no-daemon --stacktrace :app:bundleRelease \
             -PgbVersionCode=$VERSION_CODE -PgbVersionName=$VERSION_NAME \
             -PadmobAppId="$ADMOB_APP_ID"
           mkdir -p ../out/aab
