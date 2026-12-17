@@ -97,19 +97,19 @@ export function App({ onLanguageChosen }: { onLanguageChosen: () => void }) {
       <main class="main">{page}</main>
       {!isReader && (
         <nav class="tabbar" aria-label="Main">
-          {tabs.slice(0, 1).map((tb) => (
-            <button key={tb.name} class={`tab ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>
-              <Icon name={tb.icon} />
-              {tb.label}
-            </button>
-          ))}
-          <button class="tab-add" onClick={() => goTab({ name: 'online' })} aria-label={t('navOnline')}>
-            <Icon name="compass" size={26} stroke={2} />
-          </button>
-          {tabs.slice(1).map((tb) => (
-            <button key={tb.name} class={`tab ${activeTab === tb.name ? 'on' : ''}`} onClick={() => goTab({ name: tb.name } as any)}>
-              <Icon name={tb.icon} />
-              {tb.label}
+          {[tabs[0], { name: 'online' as const, icon: 'compass' as const, label: t('navOnline') }, tabs[1]].map((tb) => (
+            <button
+              key={tb.name}
+              class={`tab ${activeTab === tb.name ? 'on' : ''}`}
+              onClick={() => goTab({ name: tb.name } as any)}
+              aria-label={tb.label}
+              aria-current={activeTab === tb.name ? 'page' : undefined}
+            >
+              {/* tab đang chọn nổi lên thành nút tròn màu (trước đây chỉ tab Online luôn nổi) */}
+              <span class="tab-ico">
+                <Icon name={tb.icon} size={activeTab === tb.name ? 26 : 22} stroke={activeTab === tb.name ? 2 : undefined} />
+              </span>
+              <span class="tab-lbl">{tb.label}</span>
             </button>
           ))}
         </nav>

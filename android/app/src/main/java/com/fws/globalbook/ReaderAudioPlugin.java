@@ -86,7 +86,7 @@ public class ReaderAudioPlugin extends Plugin {
             call.getBoolean("autoNext", true)
         );
         p.setNotifText(call.getString("text", ""));
-        p.setAi(call.getString("aiVoice", ""), call.getInt("aiSteps", 8));
+        p.setAi(call.getString("aiVoice", ""), call.getInt("aiSteps", 4));
     }
 
     @PluginMethod

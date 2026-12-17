@@ -1,6 +1,6 @@
 /**
  * Giọng đọc AI (gói Pro, chỉ Android): tải model KorvaTTS về máy (code Android tải, VoiceStore.java), chọn 1 trong 10 giọng,
- * nghe thử, chọn chất lượng, xoá model. Model lấy từ bản nén int8 `korva.zip` trong thư mục NER trên Drive của app nếu có,
+ * nghe thử, chọn chất lượng, xoá model. Model lấy từ `korva.zip` trong thư mục NER trên Drive của app nếu có (bản fp32: bản nén int8 chậm gấp ~10 lần),
  * không thì tải bản gốc từ Hugging Face (dogenthq/KorvaTTS, Apache-2.0). Giọng đọc thẳng, không tạo file âm thanh.
  */
 import { useEffect, useState } from 'preact/hooks';
@@ -31,14 +31,14 @@ const HF_FILES: [string, number][] = [
   ['onnx/unicode_indexer.json', 277676],
   ['onnx/vector_estimator.onnx', 256700640],
   ['onnx/vocoder.onnx', 101426104],
-  ...VOICES.map(([v]) => [`voice_styles/${v}.json`, 272000] as [string, number]),
+  ...(Object.entries({ bao_kim: 271241, gia_bao: 271907, hoang_nam: 271277, huu_dat: 271469, khanh_vy: 270909, ngoc_huyen: 273504, phuong_linh: 271332, quang_huy: 271867, quynh_nhu: 271427, thanh_phong: 270538 }) as [string, number][]).map(([v, n]) => [`voice_styles/${v}.json`, n] as [string, number]),
 ];
 
 interface Src {
   files: { url: string; path: string; size: number }[];
   bytes: number;
 }
-/** Nguồn tải: korva.zip (int8, nhẹ) trên Drive của app nếu có, không thì Hugging Face. */
+/** Nguồn tải: korva.zip trên Drive của app nếu có, không thì Hugging Face. */
 async function source(): Promise<Src> {
   try {
     const man = await remote.manifest();
@@ -97,7 +97,7 @@ export function AiVoices() {
     }
     setPlaying(true);
     try {
-      await Engine.voicePreview({ voice: v, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 8 });
+      await Engine.voicePreview({ voice: v, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 4 });
     } catch {
       /* dừng / lỗi */
     }
@@ -145,7 +145,7 @@ export function AiVoices() {
               <div class="field">
                 <label>{t('aiQuality')}</label>
                 <Seg
-                  value={String(s.ttsAiSteps || 8)}
+                  value={String(s.ttsAiSteps || 4)}
                   onChange={(v) => patchSettings({ ttsAiSteps: Number(v) })}
                   options={[
                     { v: '4', label: t('aiFast') },

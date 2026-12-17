@@ -207,20 +207,26 @@ a {
 .tab.on {
   color: var(--accent);
 }
-.tab.on .icon {
-  filter: drop-shadow(0 4px 10px var(--accent-soft));
-}
-.tab-add {
-  width: 52px;
-  height: 52px;
-  border-radius: 18px;
-  background: var(--grad);
-  color: #fff;
+/* tab đang chọn: biểu tượng nổi lên thành nút vuông bo tròn màu gradient (kiểu nút Online cũ) */
+.tab-ico {
   display: grid;
   place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 18px;
+  transition: width 0.22s, height 0.22s, margin 0.22s, background 0.22s, box-shadow 0.22s;
+}
+.tab.on .tab-ico {
+  width: 52px;
+  height: 52px;
+  margin-top: -30px;
+  background: var(--grad);
+  color: #fff;
   box-shadow: 0 10px 24px rgba(30, 58, 110, 0.38);
-  margin-top: -26px;
   border: 4px solid var(--bg);
+}
+.tab.on .tab-lbl {
+  font-weight: 700;
 }
 
 /* rail (máy tính bảng / web) */

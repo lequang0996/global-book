@@ -286,7 +286,7 @@ public class EnginePlugin extends Plugin {
             return;
         }
         if (preview == null) preview = new AiSpeaker(getContext());
-        preview.speak(call.getString("text", ""), null, call.getString("voice", "khanh_vy"), call.getFloat("rate", 1f), call.getInt("steps", 8), "preview",
+        preview.speak(call.getString("text", ""), null, call.getString("voice", "khanh_vy"), call.getFloat("rate", 1f), call.getInt("steps", 4), "preview",
             (id, ok) -> {
                 if (ok) call.resolve();
                 else call.reject("AI_VOICE");

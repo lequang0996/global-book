@@ -66,7 +66,7 @@ export const DEFAULTS: Settings = {
   ttsVoice: -1,
   ttsAutoNext: true,
   ttsAi: '',
-  ttsAiSteps: 8,
+  ttsAiSteps: 4, // 4 bước: điện thoại đọc kịp (bản fp32 trên PC: 1 giây cho 10 giây âm thanh)
   introSeen: false,
   launches: 0,
   lastAppOpen: 0,
