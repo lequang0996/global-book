@@ -476,7 +476,7 @@ async function main() {
     await sleep(1200);
     const rows = await ev(`return document.querySelectorAll('.lib-row').length`);
     const chips = await ev(`return [...document.querySelectorAll('[data-lib-filter]')].map(b=>b.textContent.trim()).join(',')`);
-    if (!(await clickText('/^Từ máy$/'))) return warn(`không thấy bộ lọc Từ máy (${chips})`);
+    if (!(await clickText('/^Từ máy/'))) return warn(`không thấy bộ lọc Từ máy (${chips})`);
     await sleep(800);
     const local = await ev(`return document.querySelectorAll('.lib-row').length`);
     await clickText('/^Tất cả$/');

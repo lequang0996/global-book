@@ -94,6 +94,14 @@ export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
     const b = chapterNumberInt(c.number);
     if (b === null) return;
     if (j - pi > 1 && b - pa === j - pi) for (let k = pi + 1; k < j; k++) set(all[k], pa + (k - pi));
+    else if (j - pi > 1) {
+      // lệch vì có thông báo / chương phụ xen giữa ("月末，求一下月票！"): bỏ chúng ra rồi khớp lại;
+      // đoạn đầu (chưa có chương có số nào) thì đánh lùi từ b nếu đủ số (≥ 1)
+      const body: Chapter[] = [];
+      for (let k = pi + 1; k < j; k++) if (!all[k].number && !isNoticeTitle(all[k].title) && !isSideTitle(all[k].title)) body.push(all[k]);
+      if (pi < 0 ? body.length > 0 && body.length <= b - 1 : body.length === b - pa - 1)
+        body.forEach((c, k) => set(c, b - body.length + k));
+    }
     pi = j;
     pa = b;
   });

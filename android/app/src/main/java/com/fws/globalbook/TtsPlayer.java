@@ -41,125 +41,6 @@ public class TtsPlayer {
         String title = "";
         String[] texts = new String[0];
         int[] lines = new int[0];
-
-        static Chapter fromJson(org.json.JSONObject o) {
-            Chapter ch = new Chapter();
-            ch.key = o.optString("key", "");
-            ch.title = o.optString("title", "");
-            try {
-                org.json.JSONArray t = o.optJSONArray("texts");
-                org.json.JSONArray l = o.optJSONArray("lines");
-                if (t == null) t = new org.json.JSONArray();
-                if (l == null) l = new org.json.JSONArray();
-                ch.texts = new String[t.length()];
-                ch.lines = new int[t.length()];
-                for (int i = 0; i < t.length(); i++) {
-                    ch.texts[i] = t.getString(i);
-                    ch.lines[i] = i < l.length() ? l.getInt(i) : 0;
-                }
-            } catch (Exception e) {
-                ch.texts = new String[0];
-                ch.lines = new int[0];
-            }
-            return ch;
-        }
-    }
-
-    // ------------------------------------------------------------------ tự nạp chương kế từ file
-    // Đo trên Redmi (HyperOS): tắt màn hình ~2 phút là JS trong WebView bị dừng hẳn, không nạp bù được chương nào.
-    // JS (khi còn chạy) ghi sẵn nội dung các chương kế ra files/tts/<truyện>/<idx>.<bản>.json; Android tự nạp
-    // liên tục 2 chương kế từ các file đó (không cần JS), hết file thì mới nhờ JS (needNext).
-    private static final int AHEAD = 2;
-    private String bookId = "";
-    private String bookTab = "";
-    private int[] order = new int[0];
-
-    static String safe(String s) {
-        return s == null ? "" : s.replaceAll("[^A-Za-z0-9_-]", "_");
-    }
-
-    static java.io.File bookDir(Context c, String story) {
-        return new java.io.File(new java.io.File(c.getFilesDir(), "tts"), safe(story));
-    }
-
-    /** JS ghi một chương (đã chia câu) cho Android đọc khi JS bị dừng. */
-    static void store(Context c, String story, int idx, String tab, String json) {
-        try {
-            java.io.File dir = bookDir(c, story);
-            if (!dir.isDirectory() && !dir.mkdirs()) return;
-            java.io.File f = new java.io.File(dir, idx + "." + safe(tab) + ".json");
-            java.io.File tmp = new java.io.File(dir, idx + "." + safe(tab) + ".tmp");
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
-                out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-            if (!tmp.renameTo(f)) tmp.delete();
-        } catch (Exception e) {
-            Log.w(TAG, "store chapter", e);
-        }
-    }
-
-    /** Truyện đang nghe: thứ tự chương + bản đang nghe; xoá file của truyện khác (chỉ giữ truyện đang nghe). */
-    void setBook(String story, String tab, int[] ord) {
-        bookId = story == null ? "" : story;
-        bookTab = tab == null ? "" : tab;
-        order = ord == null ? new int[0] : ord;
-        Log.i(TAG, "setBook " + bookId + " tab=" + bookTab + " chapters=" + order.length);
-        java.io.File root = new java.io.File(ctx.getFilesDir(), "tts");
-        java.io.File[] all = root.listFiles();
-        if (all != null) for (java.io.File d : all) {
-            if (d.getName().equals(safe(bookId))) continue;
-            java.io.File[] fs = d.listFiles();
-            if (fs != null) for (java.io.File f : fs) f.delete();
-            d.delete();
-        }
-    }
-
-    private static int idxOf(String key) {
-        String[] p = key == null ? new String[0] : key.split("\\|");
-        try {
-            return p.length >= 2 ? Integer.parseInt(p[1]) : -1;
-        } catch (NumberFormatException e) {
-            return -1;
-        }
-    }
-
-    private Chapter loadFile(int idx) {
-        String[] tabs = "edit".equals(bookTab) ? new String[] { "edit", "convert" } : new String[] { bookTab };
-        for (String tb : tabs) {
-            java.io.File f = new java.io.File(bookDir(ctx, bookId), idx + "." + safe(tb) + ".json");
-            if (!f.isFile()) continue;
-            try {
-                byte[] b = new byte[(int) f.length()];
-                try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f))) {
-                    in.readFully(b);
-                }
-                Chapter ch = Chapter.fromJson(new org.json.JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8)));
-                if (ch.texts.length > 0) return ch;
-            } catch (Exception e) {
-                Log.w(TAG, "read " + f.getName(), e);
-            }
-        }
-        return null;
-    }
-
-    /** Giữ đủ AHEAD chương kế trong hàng đợi bằng file JS đã ghi sẵn. */
-    private void fillFromFiles() {
-        if (order.length == 0 || bookId.isEmpty() || cur == null) return;
-        while (queue.size() < AHEAD) {
-            String last = queue.isEmpty() ? cur.key : queue.get(queue.size() - 1).key;
-            if (last == null || !last.startsWith(bookId + "|")) return;
-            int li = idxOf(last);
-            int p = -1;
-            for (int i = 0; i < order.length; i++) if (order[i] == li) { p = i; break; }
-            if (p < 0 || p + 1 >= order.length) return;
-            Chapter ch = loadFile(order[p + 1]);
-            if (ch == null) {
-                Log.i(TAG, "file missing idx=" + order[p + 1]);
-                return;
-            }
-            queue.add(ch);
-            Log.i(TAG, "fill from file " + ch.key + " queue=" + queue.size());
-        }
     }
 
     private static TtsPlayer instance;
@@ -495,7 +376,6 @@ public class TtsPlayer {
             stop();
             return;
         }
-        if (autoNext) fillFromFiles();
         if (autoNext && !queue.isEmpty()) {
             switchToNext();
             speakCurrent();
@@ -523,7 +403,6 @@ public class TtsPlayer {
     private void switchToNext() {
         cur = queue.remove(0);
         Log.i(TAG, "switch -> " + cur.key + " len=" + cur.texts.length + " queueLeft=" + queue.size());
-        if (autoNext) fillFromFiles();
         pos = 0;
         JSObject o = new JSObject();
         o.put("key", cur.key);

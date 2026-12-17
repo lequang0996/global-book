@@ -36,7 +36,10 @@ public class ReaderAudioPlugin extends Plugin {
                 // dừng nghe từ thông báo / tai nghe: thôi giữ WebView chạy cho TTS
                 p.ttsKeep = false;
                 p.keepRenderer();
+                p.endWake();
             }
+            // sang chương / hết chương nạp sẵn: đánh thức JS (HyperOS dừng WebView ~2 phút sau khi tắt màn hình) để JS nạp bù
+            if ("chapter".equals(ev) || "needNext".equals(ev)) p.wake(ev);
             p.notifyListeners(ev, data, retain);
         };
     }
@@ -53,7 +56,25 @@ public class ReaderAudioPlugin extends Plugin {
     }
 
     private static TtsPlayer.Chapter chapterOf(JSObject o) {
-        return TtsPlayer.Chapter.fromJson(o);
+        TtsPlayer.Chapter ch = new TtsPlayer.Chapter();
+        ch.key = o.getString("key", "");
+        ch.title = o.getString("title", "");
+        try {
+            org.json.JSONArray t = o.optJSONArray("texts");
+            org.json.JSONArray l = o.optJSONArray("lines");
+            if (t == null) t = new org.json.JSONArray();
+            if (l == null) l = new org.json.JSONArray();
+            ch.texts = new String[t.length()];
+            ch.lines = new int[t.length()];
+            for (int i = 0; i < t.length(); i++) {
+                ch.texts[i] = t.getString(i);
+                ch.lines[i] = i < l.length() ? l.getInt(i) : 0;
+            }
+        } catch (Exception e) {
+            ch.texts = new String[0];
+            ch.lines = new int[0];
+        }
+        return ch;
     }
 
     private void applyOptions(PluginCall call) {
@@ -87,27 +108,57 @@ public class ReaderAudioPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Truyện đang nghe (thứ tự chương, bản) để Android tự nạp chương kế từ file khi JS bị dừng. */
-    @PluginMethod
-    public void setBook(PluginCall call) {
-        int[] ord;
-        try {
-            JSArray a = call.getArray("order", new JSArray());
-            ord = new int[a.length()];
-            for (int i = 0; i < a.length(); i++) ord[i] = a.getInt(i);
-        } catch (Exception e) {
-            ord = new int[0];
+    // ------------------------------------------------------------------ đánh thức JS khi cần nạp chương
+    // Đo trên Redmi (HyperOS): tắt màn hình ~2 phút là trang trong WebView bị coi là tab nền và dừng hẳn, JS không nhận được
+    // sự kiện sang chương nên không nạp bù được chương kế. Mỗi lần phần Android sang chương (hoặc hết chương nạp sẵn) thì báo
+    // WebView là cửa sổ đang hiện (+ resumeTimers) cho tới khi JS gửi xong chương kế (setQueue) hoặc tối đa WAKE_MAX, rồi trả lại
+    // trạng thái thật của cửa sổ. Chỉ vài giây mỗi chương (không báo liên tục mỗi 3 giây như bản cũ, tốn pin).
+    private static final long WAKE_MAX = 90_000;
+    private long wakeUntil = 0;
+    private final Runnable wakeTick = new Runnable() {
+        @Override
+        public void run() {
+            if (System.currentTimeMillis() > wakeUntil) {
+                endWake();
+                return;
+            }
+            try {
+                WebView wv = getBridge().getWebView();
+                if (wv != null) {
+                    if (wv.getWindowVisibility() != View.VISIBLE) wv.dispatchWindowVisibilityChanged(View.VISIBLE);
+                    wv.resumeTimers();
+                    wv.onResume();
+                }
+            } catch (Exception ignored) {}
+            ui.postDelayed(this, 2000);
         }
-        TtsPlayer.get(getContext()).setBook(call.getString("storyId", ""), call.getString("tab", ""), ord);
-        call.resolve();
+    };
+
+    void wake(String why) {
+        ui.post(() -> {
+            boolean was = wakeUntil > System.currentTimeMillis();
+            wakeUntil = System.currentTimeMillis() + WAKE_MAX;
+            android.util.Log.i("GbTts", "wake js (" + why + ")" + (was ? " again" : ""));
+            ui.removeCallbacks(wakeTick);
+            wakeTick.run();
+        });
     }
 
-    /** Ghi một chương (đã chia câu) ra file cho Android tự nạp. */
-    @PluginMethod
-    public void storeChapter(PluginCall call) {
-        JSObject ch = call.getObject("chapter", new JSObject());
-        TtsPlayer.store(getContext(), call.getString("storyId", ""), call.getInt("idx", -1), call.getString("tab", ""), ch.toString());
-        call.resolve();
+    /** JS đã nạp xong (hoặc dừng nghe): trả lại trạng thái thật của cửa sổ WebView sau 1 giây. */
+    void endWake() {
+        ui.post(() -> {
+            if (wakeUntil == 0) return;
+            wakeUntil = 0;
+            ui.removeCallbacks(wakeTick);
+            ui.postDelayed(() -> {
+                if (wakeUntil != 0) return;
+                try {
+                    WebView wv = getBridge().getWebView();
+                    if (wv != null) wv.dispatchWindowVisibilityChanged(wv.getWindowVisibility());
+                } catch (Exception ignored) {}
+                android.util.Log.i("GbTts", "wake end");
+            }, 1000);
+        });
     }
 
     @PluginMethod
@@ -121,6 +172,7 @@ public class ReaderAudioPlugin extends Plugin {
             }
         } catch (Exception ignored) {}
         TtsPlayer.get(getContext()).setQueue(list);
+        if (!list.isEmpty()) endWake();
         call.resolve();
     }
 
@@ -163,6 +215,7 @@ public class ReaderAudioPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         TtsPlayer.get(getContext()).stop();
+        endWake();
         ttsKeep = false;
         keepRenderer();
         call.resolve();

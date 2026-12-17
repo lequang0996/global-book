@@ -111,9 +111,10 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Mục lục (`ChapterList` trong `Story.tsx`, dùng ở trang truyện và trình đọc): nút sắp xếp Tăng dần / Giảm dần (nhớ trên máy, `gb.tocDesc`),
   nút lên đầu / xuống cuối chỉ hiện khi đang lướt danh sách (> 30 chương).
 - Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn 2 chương kế, nạp bù mỗi lần sang chương
-  (`setQueue`, `AHEAD`). Đo trên Redmi: tắt màn hình ~2 phút là JS bị HyperOS dừng hẳn, nên JS (khi còn chạy) ghi sẵn 30 chương kế ra `files/tts/<truyện>/<idx>.<bản>.json`
-  (`storeAhead`, `storeChapter`, `setBook` gửi thứ tự chương) và Android TỰ nạp bù 2 chương kế từ file (`TtsPlayer.fillFromFiles`), JS chạy lại thì đồng bộ chương bằng `opts.at`;
-  hết file mới nhờ JS (`needNext`, chờ tới 10 phút). Chỉ giữ file của truyện đang nghe. Log đo việc nghe ở logcat thẻ `GbTts` (JS ghi qua `ReaderAudio.log`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
+  (`setQueue`, `AHEAD`). Đo trên Redmi: tắt màn hình ~2 phút là trang WebView bị coi là tab nền và dừng hẳn (JS không nhận sự kiện sang chương),
+  nên mỗi lần Android sang chương / hết chương nạp sẵn thì ĐÁNH THỨC JS (`wake` trong `ReaderAudioPlugin.java`: báo WebView cửa sổ đang hiện + resumeTimers
+  tới khi JS gửi xong `setQueue`, tối đa 90 giây, rồi trả lại trạng thái thật; chỉ vài giây mỗi chương, không báo liên tục như mẹo cũ);
+  hết chương nạp sẵn thì Android chờ JS tới 10 phút (`needNext`). Log đo việc nghe ở logcat thẻ `GbTts` (JS ghi qua `ReaderAudio.log`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
   `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
   app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
   phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.

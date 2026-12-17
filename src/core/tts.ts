@@ -31,10 +31,6 @@ export interface SpeakOpts {
   title: string;
   /** chương sau chương `fromKey` (mặc định: chương đang đọc) */
   next?: (fromKey?: string) => Promise<TtsChapter | null>;
-  /** chương đúng khoá (key "truyện|idx|bản"): JS bị dừng rồi chạy lại, Android đã tự sang chương khác */
-  at?: (key: string) => Promise<TtsChapter | null>;
-  /** truyện đang nghe: thứ tự chương + bản, để Android tự nạp chương kế từ file */
-  book?: { storyId: string; tab: string; order: number[] };
   prev?: () => Promise<TtsChapter | null>;
 }
 
@@ -65,8 +61,6 @@ export interface ReaderAudioPlugin {
   play(o: NativeChapter & NativeOpts & { start: number }): Promise<void>;
   setOptions(o: NativeOpts): Promise<void>;
   setQueue(o: { chapters: NativeChapter[] }): Promise<void>;
-  setBook(o: { storyId: string; tab: string; order: number[] }): Promise<void>;
-  storeChapter(o: { storyId: string; idx: number; tab: string; chapter: NativeChapter }): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   seek(o: { pos: number }): Promise<void>;
@@ -87,15 +81,6 @@ const NATIVE = isNative;
 /** số chương nạp sẵn cho phần Android (đọc tiếp khi JS bị hệ thống tạm dừng) */
 /** Đang đọc chương A thì nạp sẵn 2 chương tiếp theo; mỗi lần sang chương nạp bù (liên tục). */
 const AHEAD = 2;
-/**
- * Đo trên Redmi (HyperOS): tắt màn hình ~2 phút là JS bị dừng hẳn, không nạp bù được. Nên JS (khi còn chạy) ghi sẵn
- * STORE_AHEAD chương kế ra file, Android tự nạp bù 2 chương kế từ file (TtsPlayer.fillFromFiles); mỗi lần JS còn chạy
- * khi sang chương thì ghi thêm cho đủ.
- */
-const STORE_AHEAD = 30;
-let storedTail = ''; // khoá chương cuối cùng đã ghi ra file
-let storedCount = 0; // số chương đã ghi phía sau chương đang đọc
-let storeBusy = 0;
 /** Ghi log nghe vào logcat của Android (thẻ GbTts) để đo khi tắt màn hình (không phụ thuộc console của WebView). */
 const tlog = (msg: string) => {
   if (NATIVE) void ReaderAudio.log({ msg: `js ${msg}` }).catch(() => {});
@@ -187,37 +172,6 @@ async function fillAhead() {
   void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
 }
 
-const keyParts = (k: string) => {
-  const p = k.split('|');
-  return { storyId: p[0], idx: Number(p[1]), tab: p[2] || '' };
-};
-function storeFile(ch: TtsChapter) {
-  const { storyId, idx, tab } = keyParts(ch.key);
-  if (!storyId || !Number.isFinite(idx)) return Promise.resolve();
-  return ReaderAudio.storeChapter({ storyId, idx, tab, chapter: toNative(ch, splitSegments(ch.lines)) }).catch(() => {});
-}
-/** Ghi file cho đủ STORE_AHEAD chương sau chương đang đọc (chạy nền khi JS còn chạy). */
-async function storeAhead(reset = false) {
-  if (!NATIVE || !opts.book || !opts.next || !settings.value.ttsAutoNext) return;
-  const my = ++storeBusy;
-  if (reset || !storedTail) {
-    storedTail = key;
-    storedCount = 0;
-  }
-  const t0 = Date.now();
-  let n = 0;
-  while (storedCount < STORE_AHEAD) {
-    const ch = await opts.next(storedTail).catch(() => null);
-    if (my !== storeBusy || ttsState.value === 'stopped') return;
-    if (!ch || !ch.lines.length) break;
-    await storeFile(ch);
-    storedTail = ch.key;
-    storedCount++;
-    n++;
-  }
-  if (n) tlog(`stored ${n} files in ${Date.now() - t0}ms, tail=${storedTail}`);
-}
-
 function ensureListener() {
   if (listening || !NATIVE) return;
   listening = true;
@@ -231,23 +185,7 @@ function ensureListener() {
     tlog(`event chapter ${d.key} state=${ttsState.value}`);
     if (ttsState.value === 'stopped') return;
     const i = ahead.findIndex((c) => c.key === d.key);
-    storedCount = Math.max(0, storedCount - 1);
-    if (i < 0) {
-      // JS bị dừng một lúc, Android đã tự sang chương (nạp từ file): lấy lại đúng chương đang đọc rồi nạp tiếp
-      void opts.at?.(d.key).then((ch) => {
-        if (!ch || ttsState.value === 'stopped') return;
-        key = ch.key;
-        segs = splitSegments(ch.lines);
-        pos = 0;
-        ahead = [];
-        opts = { ...opts, title: ch.title };
-        ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
-        setSegFromPos();
-        void fillAhead();
-        void storeAhead();
-      });
-      return;
-    }
+    if (i < 0) return;
     const ch = ahead[i];
     ahead = ahead.slice(i + 1);
     key = ch.key;
@@ -257,7 +195,6 @@ function ensureListener() {
     ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
     setSegFromPos();
     void fillAhead();
-    void storeAhead();
   });
   on('needNext', () => {
     tlog(`event needNext state=${ttsState.value}`);
@@ -292,8 +229,7 @@ function nativePlay() {
   setSegFromPos();
   void ReaderAudio.play({ ...toNative({ key, title: opts.title }, segs), ...nativeOpts(), start: pos }).catch(() => stopLocal());
   syncSleep();
-  if (opts.book) void ReaderAudio.setBook(opts.book).catch(() => {});
-  void fillAhead().then(() => storeAhead(true));
+  void fillAhead();
 }
 
 function syncSleep() {
@@ -306,9 +242,6 @@ function syncSleep() {
 function stopLocal() {
   token++;
   aheadBusy++;
-  storeBusy++;
-  storedTail = '';
-  storedCount = 0;
   ahead = [];
   bgOn = false;
   ttsState.value = 'stopped';
