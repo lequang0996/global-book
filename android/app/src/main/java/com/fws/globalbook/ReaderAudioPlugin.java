@@ -237,6 +237,13 @@ public class ReaderAudioPlugin extends Plugin {
         ui.postDelayed(call::resolve, ms);
     }
 
+    /** Ghi log của JS vào logcat (thẻ GbTts): đo việc nghe khi tắt màn hình. */
+    @PluginMethod
+    public void log(PluginCall call) {
+        android.util.Log.i("GbTts", call.getString("msg", ""));
+        call.resolve();
+    }
+
     @PluginMethod
     public void keepAlive(PluginCall call) {
         workKeep = call.getBoolean("on", false);

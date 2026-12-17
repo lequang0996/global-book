@@ -82,6 +82,7 @@ public class ReaderAudioService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        android.util.Log.i("GbTts", "service onTaskRemoved");
         // vuốt tắt app: dừng nghe (vị trí đã lưu sau mỗi câu)
         TtsPlayer p = TtsPlayer.peek();
         if (p != null) p.stop();
@@ -91,6 +92,7 @@ public class ReaderAudioService extends Service {
 
     @Override
     public void onDestroy() {
+        android.util.Log.i("GbTts", "service onDestroy");
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }

@@ -110,8 +110,8 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   không dùng `<input value=…>` có điều khiển: app ghi lại giá trị làm hỏng chữ đang soạn của bàn phím Telex/VNI trên điện thoại.
 - Mục lục (`ChapterList` trong `Story.tsx`, dùng ở trang truyện và trình đọc): nút sắp xếp Tăng dần / Giảm dần (nhớ trên máy, `gb.tocDesc`),
   nút lên đầu / xuống cuối chỉ hiện khi đang lướt danh sách (> 30 chương).
-- Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn tới 20 chương kế
-  (`setQueue`, `AHEAD`; chương chưa tải chỉ lấy 3 chương đầu `AHEAD_FETCH`: tắt màn hình lâu HyperOS có thể dừng hẳn WebView, hết chương nạp sẵn thì Android giữ phiên nghe chờ JS tới 10 phút rồi mới dừng), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
+- Nghe (TTS, `tts.ts`): trên Android vòng đọc chạy trong code Android (`TtsPlayer.java`, giống vBook): JS gửi các câu của chương (`play`) và nạp sẵn 2 chương kế, nạp bù mỗi lần sang chương
+  (`setQueue`, `AHEAD`; hết chương nạp sẵn thì Android giữ phiên nghe chờ JS tới 10 phút rồi mới dừng; log đo việc nghe ở logcat thẻ `GbTts`, JS ghi qua `ReaderAudio.log`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
   `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
   app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
   phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.

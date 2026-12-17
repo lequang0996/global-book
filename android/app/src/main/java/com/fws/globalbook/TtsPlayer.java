@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.util.Log;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -29,6 +30,7 @@ import java.util.Set;
  * Vị trí đang đọc lưu ngay sau mỗi câu (SharedPreferences) để app bị tắt vẫn nghe tiếp đúng chỗ.
  */
 public class TtsPlayer {
+    private static final String TAG = "GbTts";
 
     interface Events {
         void emit(String event, JSObject data);
@@ -104,6 +106,7 @@ public class TtsPlayer {
         if (tts != null && !initFailed) return;
         initFailed = false;
         tts = new TextToSpeech(ctx, status -> main.post(() -> {
+            Log.i(TAG, "tts init status=" + status);
             if (status != TextToSpeech.SUCCESS) {
                 initFailed = true;
                 emit("error", new JSObject().put("message", "TTS_INIT"));
@@ -124,6 +127,13 @@ public class TtsPlayer {
 
                 @Override
                 public void onError(String id) {
+                    Log.w(TAG, "tts onError " + id);
+                    main.post(() -> onUtteranceEnd(id));
+                }
+
+                @Override
+                public void onError(String id, int code) {
+                    Log.w(TAG, "tts onError " + id + " code=" + code);
                     main.post(() -> onUtteranceEnd(id));
                 }
 
@@ -173,6 +183,7 @@ public class TtsPlayer {
     }
 
     void play(Chapter ch, int start) {
+        Log.i(TAG, "play " + ch.key + " start=" + start + " len=" + ch.texts.length);
         cur = ch;
         queue.clear();
         pos = Math.max(0, Math.min(start, Math.max(0, ch.texts.length - 1)));
@@ -187,12 +198,16 @@ public class TtsPlayer {
     }
 
     void setQueue(ArrayList<Chapter> list) {
+        StringBuilder b = new StringBuilder();
+        for (Chapter c : list) b.append(c.key).append(',');
+        Log.i(TAG, "setQueue " + list.size() + " [" + b + "] cur=" + (cur != null ? cur.key : "-") + " pos=" + pos);
         queue.clear();
         queue.addAll(list);
     }
 
     void pause() {
         if (!active || !playing) return;
+        Log.i(TAG, "pause", new Throwable("caller"));
         playing = false;
         token++;
         if (tts != null) tts.stop();
@@ -205,6 +220,7 @@ public class TtsPlayer {
 
     void resume() {
         if (!active || playing) return;
+        Log.i(TAG, "resume");
         playing = true;
         pausedByFocus = false;
         requestFocus();
@@ -232,6 +248,7 @@ public class TtsPlayer {
 
     void stop() {
         boolean was = active;
+        if (was) Log.i(TAG, "stop", new Throwable("caller"));
         token++;
         active = false;
         playing = false;
@@ -298,6 +315,8 @@ public class TtsPlayer {
             chapterEnd();
             return;
         }
+        if (pos % 25 == 0) Log.i(TAG, "speak " + cur.key + " " + pos + "/" + cur.texts.length + " ai=" + aiOn + " queue=" + queue.size());
+        watchdog(token + 1);
         if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
             sleepAt = 0;
             stopAtEnd = true;
@@ -350,6 +369,7 @@ public class TtsPlayer {
     }
 
     private void chapterEnd() {
+        Log.i(TAG, "chapterEnd " + cur.key + " queue=" + queue.size() + " autoNext=" + autoNext + " stopAtEnd=" + stopAtEnd);
         if (stopAtEnd) {
             stopAtEnd = false;
             emit("end", new JSObject().put("reason", "sleep"));
@@ -364,10 +384,12 @@ public class TtsPlayer {
         if (autoNext) {
             // JS chưa kịp nạp chương kế: nhờ JS nạp rồi gọi play. Tắt màn hình lâu, hệ thống có thể tạm dừng WebView (JS không chạy):
             // vẫn giữ phiên nghe tới 10 phút (sự kiện được giữ, mở màn hình là JS nạp tiếp và đọc tiếp), quá thì mới dừng
+            Log.i(TAG, "needNext " + cur.key);
             emit("needNext", new JSObject().put("key", cur.key));
             final String k = cur.key;
             main.postDelayed(() -> {
                 if (active && playing && k.equals(cur.key) && pos >= cur.texts.length) {
+                    Log.i(TAG, "end noNext " + k);
                     emit("end", new JSObject().put("reason", "noNext"));
                     stop();
                 }
@@ -380,6 +402,7 @@ public class TtsPlayer {
 
     private void switchToNext() {
         cur = queue.remove(0);
+        Log.i(TAG, "switch -> " + cur.key + " len=" + cur.texts.length + " queueLeft=" + queue.size());
         pos = 0;
         JSObject o = new JSObject();
         o.put("key", cur.key);
@@ -415,6 +438,7 @@ public class TtsPlayer {
 
     // ------------------------------------------------------------------ audio focus
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> main.post(() -> {
+        Log.i(TAG, "focus change " + change + " playing=" + playing);
         if (change == AudioManager.AUDIOFOCUS_LOSS) {
             // app khác phát nhạc / video lâu dài: tạm dừng (bấm nghe lại để tiếp tục)
             hasFocus = false;
@@ -554,6 +578,13 @@ public class TtsPlayer {
 
     private void emitState() {
         emit("state", new JSObject().put("playing", playing).put("active", active));
+    }
+
+    /** Đo: câu đang đọc quá 90 giây chưa xong (giọng Google bị tắt / không gọi lại) thì ghi log. */
+    private void watchdog(final int my) {
+        main.postDelayed(() -> {
+            if (active && playing && token == my) Log.w(TAG, "stuck: no utterance end after 90s at " + (cur != null ? cur.key : "-") + " pos=" + pos);
+        }, 90000);
     }
 
     private void emit(String ev, JSObject data) {

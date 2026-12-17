@@ -30,7 +30,7 @@ export interface TtsChapter {
 export interface SpeakOpts {
   title: string;
   /** chương sau chương `fromKey` (mặc định: chương đang đọc) */
-  next?: (fromKey?: string, localOnly?: boolean) => Promise<TtsChapter | null>;
+  next?: (fromKey?: string) => Promise<TtsChapter | null>;
   prev?: () => Promise<TtsChapter | null>;
 }
 
@@ -70,6 +70,7 @@ export interface ReaderAudioPlugin {
   /** dịch vụ nền khi đang tải / biên tập */
   work(o: { on: boolean; owner?: string; title?: string; text?: string }): Promise<void>;
   keepAlive(o: { on: boolean }): Promise<void>;
+  log(o: { msg: string }): Promise<void>;
   openBatterySettings(): Promise<{ ok: boolean; xiaomi: boolean }>;
   deviceInfo(): Promise<{ manufacturer: string; xiaomi: boolean }>;
   addListener(ev: string, fn: (d: any) => void): Promise<PluginListenerHandle>;
@@ -78,13 +79,12 @@ export const ReaderAudio = ReaderAudioRaw as ReaderAudioPlugin;
 /** Android: vòng đọc ở code Android */
 const NATIVE = isNative;
 /** số chương nạp sẵn cho phần Android (đọc tiếp khi JS bị hệ thống tạm dừng) */
-/**
- * Số chương nạp sẵn cho phần Android. Tắt màn hình lâu, hệ thống (HyperOS/MIUI) có thể tạm dừng hẳn WebView: JS không nạp thêm được
- * chương nào, phần Android đọc hết chỗ đã nạp thì phải chờ. Trước đây chỉ 3 chương (~15–20 phút) nên nghe một lúc là dừng;
- * giờ nạp tới 20 chương (chương chưa tải chỉ lấy tối đa AHEAD_FETCH chương đầu, còn lại phải có sẵn trên máy).
- */
-const AHEAD = 20;
-const AHEAD_FETCH = 3;
+/** Đang đọc chương A thì nạp sẵn 2 chương tiếp theo; mỗi lần sang chương nạp bù (liên tục). */
+const AHEAD = 2;
+/** Ghi log nghe vào logcat của Android (thẻ GbTts) để đo khi tắt màn hình (không phụ thuộc console của WebView). */
+const tlog = (msg: string) => {
+  if (NATIVE) void ReaderAudio.log({ msg: `js ${msg}` }).catch(() => {});
+};
 
 export const ttsState = signal<'stopped' | 'playing' | 'paused'>('stopped');
 export const ttsSeg = signal<{ key: string; line: number; start: number; end: number } | null>(null);
@@ -158,20 +158,18 @@ async function fillAhead() {
   const my = ++aheadBusy;
   const list: TtsChapter[] = [];
   let from = key;
-  const had = ahead; // chương đã nạp ở lần trước (đã bỏ chương vừa đọc tới), dùng lại không convert lại
-  const push = () => {
-    ahead = [...list];
-    void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
-  };
+  const t0 = Date.now();
+  tlog(`fill start from=${from} had=${ahead.map((c) => c.key).join(',')}`);
   for (let i = 0; i < AHEAD; i++) {
-    const ch = had[i] ?? (await opts.next(from, i >= AHEAD_FETCH).catch(() => null));
-    if (my !== aheadBusy || ttsState.value === 'stopped') return;
+    const ch = ahead[i] ?? (await opts.next(from).catch((e) => (tlog(`fill next error ${String(e).slice(0, 120)}`), null)));
+    if (my !== aheadBusy || ttsState.value === 'stopped') return tlog(`fill dropped (busy=${my !== aheadBusy} state=${ttsState.value})`);
     if (!ch || !ch.lines.length) break;
     list.push(ch);
     from = ch.key;
-    if (i === AHEAD_FETCH - 1) push(); // gửi sớm vài chương đầu, phần Android có cái đọc ngay
   }
-  push();
+  ahead = list;
+  tlog(`fill done ${Date.now() - t0}ms -> ${list.map((c) => c.key).join(',') || 'none'}`);
+  void ReaderAudio.setQueue({ chapters: list.map((c) => toNative(c, splitSegments(c.lines))) }).catch(() => {});
 }
 
 function ensureListener() {
@@ -184,6 +182,7 @@ function ensureListener() {
     setSegFromPos();
   });
   on('chapter', (d: { key: string }) => {
+    tlog(`event chapter ${d.key} state=${ttsState.value}`);
     if (ttsState.value === 'stopped') return;
     const i = ahead.findIndex((c) => c.key === d.key);
     if (i < 0) return;
@@ -198,6 +197,7 @@ function ensureListener() {
     void fillAhead();
   });
   on('needNext', () => {
+    tlog(`event needNext state=${ttsState.value}`);
     // phần Android đọc hết chương mà chưa có chương kế: lấy rồi đọc
     if (ttsState.value === 'playing') void jump(opts.next);
   });
@@ -210,6 +210,7 @@ function ensureListener() {
     sleepTimer.value = 'chapter';
   });
   on('end', (d: { reason: string }) => {
+    tlog(`event end ${d.reason}`);
     if (d.reason === 'sleep') sleepTimer.value = null;
     stopLocal();
   });
