@@ -67,7 +67,11 @@ export function makeSite(s: SiteSpec, extra: Partial<SiteAdapter> = {}): SiteAda
       const d = s.info(await book(), id);
       const toc = await s.toc(id, book);
       if (!toc.length) throw new Error('NO_TOC');
-      return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc };
+      return { id, url: d.url, title: d.name, author: d.author, cover: d.cover, intro: d.intro, toc, status: d.status };
+    },
+    async status(url) {
+      const id = need(url);
+      return s.info(await open(id)(), id).status || '';
     },
     toc(url) {
       const id = need(url);

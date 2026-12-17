@@ -109,6 +109,7 @@ public class ReaderAudioService extends Service {
         String title = p.title();
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher_monochrome)
+            .setLargeIcon(WorkService.appIcon(this))
             .setContentTitle(title == null || title.isEmpty() ? getString(R.string.app_name) : title)
             .setContentText(p.notifText())
             .setOnlyAlertOnce(true)

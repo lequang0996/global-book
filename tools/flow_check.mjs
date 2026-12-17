@@ -453,6 +453,57 @@ async function main() {
     return txt.replace(/\n/g, ' | ');
   }, { soft: true });
 
+  await step('Thư viện: bộ lọc Đang ra / Đã full / Từ máy, danh sách theo hàng', async () => {
+    await ev(`${T}.goTab({name:'library'});return 1`);
+    await sleep(1200);
+    const rows = await ev(`return document.querySelectorAll('.lib-row').length`);
+    const chips = await ev(`return [...document.querySelectorAll('[data-lib-filter]')].map(b=>b.textContent.trim()).join(',')`);
+    if (!(await clickText('/^Từ máy$/'))) return warn(`không thấy bộ lọc Từ máy (${chips})`);
+    await sleep(800);
+    const local = await ev(`return document.querySelectorAll('.lib-row').length`);
+    await clickText('/^Tất cả$/');
+    if (!rows) fail('thư viện không có hàng truyện (.lib-row)');
+    return `${rows} truyện, lọc Từ máy còn ${local}`;
+  }, { soft: true });
+
+  if (fileId) {
+    await step('Phân tích Names chạy nền (menu Phân tích Names)', async () => {
+      if (!(await ev(`return ${T}.startNer('${fileId}')`))) return warn('không xếp được việc phân tích tên');
+      const j = await waitFor(`const j=${T}.nerJobs()['${fileId}'];return j&&(j.state==='done'||j.state==='error')?j:null`, 180000, 2000);
+      if (!j) return warn('phân tích tên chưa xong sau 3 phút');
+      if (j.state === 'error') fail(`phân tích tên lỗi: ${j.error || ''}`);
+      return `xong: ${JSON.stringify(j).slice(0, 160)}`;
+    }, { soft: true });
+
+    await step('Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y', async () => {
+      await ev(`${T}.go({name:'story',id:'${fileId}'});return 1`);
+      const t = await waitFor(`const b=[...document.querySelectorAll('[data-ed-count],[data-dl-count]')].map(x=>x.dataset.edCount||x.dataset.dlCount);return b.length?b.join(' · '):null`, 8000, 500);
+      return t || warn('không thấy số chương x/y trên nút');
+    }, { soft: true });
+  }
+
+  await step('Gói: đổi gói trên bản APK thử (free → ultimate → pro), thẻ Ultimate', async () => {
+    await ev(`await ${T}.setTestTier('ultimate');return 1`);
+    const t1 = await ev(`return ${T}.settings().tier`);
+    await ev(`${T}.go({name:'premium'});return 1`);
+    await sleep(1500);
+    const ult = await ev(`return !!document.querySelector('.plan.ultimate')`);
+    const sw = await ev(`return !!document.querySelector('[data-test-tier]')`);
+    await ev(`await ${T}.setTestTier('pro');${T}.back();return 1`);
+    if (t1 !== 'ultimate') fail(`đổi sang ultimate không được (${t1})`);
+    if (!ult) fail('không thấy thẻ gói Ultimate');
+    return `ultimate ok, thẻ Ultimate ${ult ? 'có' : 'không'}, công tắc đổi gói ${sw ? 'có' : 'không'}`;
+  }, { soft: true });
+
+  await step('Giọng đọc AI (Pro): mục trong Cài đặt + trạng thái model', async () => {
+    await ev(`${T}.goTab({name:'settings'});return 1`);
+    const ok = await waitFor(`return document.querySelector('[data-ai-voices]')?1:null`, 8000, 500);
+    const st = await ev(`return await ${T}.voiceStatus()`).catch((e) => ({ error: String(e) }));
+    await ev(`${T}.goTab({name:'library'});return 1`);
+    if (!ok) return warn('không thấy mục giọng đọc AI');
+    return `model: ${JSON.stringify(st)}`;
+  }, { soft: true });
+
   await step('Menu Biên tập: danh sách truyện đang biên tập', async () => {
     await ev(`${T}.goTab({name:'library'});return 1`);
     await sleep(1200);

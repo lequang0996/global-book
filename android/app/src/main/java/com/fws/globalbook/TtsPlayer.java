@@ -77,6 +77,11 @@ public class TtsPlayer {
     private boolean stopAtEnd = false;
     private boolean autoNext = true;
     private String notifText = "";
+    /** giọng AI (KorvaTTS, gói Pro): tên giọng, rỗng = giọng TTS của máy */
+    private String aiVoice = "";
+    private int aiSteps = 8;
+    private AiSpeaker ai;
+    private int aiFails = 0;
 
     private AudioFocusRequest focusReq;
     private boolean hasFocus = false;
@@ -132,6 +137,29 @@ public class TtsPlayer {
     }
 
     // ------------------------------------------------------------------ lệnh từ JS
+    void setAi(String voice, int steps) {
+        String v = voice == null ? "" : voice;
+        if (!v.equals(aiVoice)) {
+            if (v.isEmpty() && ai != null) {
+                ai.shutdown();
+                ai = null;
+            }
+            aiFails = 0;
+        }
+        aiVoice = v;
+        aiSteps = Math.max(2, Math.min(32, steps));
+    }
+
+    private boolean useAi() {
+        return !aiVoice.isEmpty() && aiFails < 3 && KorvaTts.installed(ctx);
+    }
+
+    /** Bắt đầu đọc câu hiện tại bằng giọng AI hoặc giọng của máy. */
+    private void begin() {
+        if (useAi()) main.post(this::speakCurrent);
+        else ensureTts(this::speakCurrent);
+    }
+
     void setOptions(String lang, float rate, float pitch, int voice, boolean autoNext) {
         if (lang != null && !lang.isEmpty()) this.lang = lang;
         this.rate = rate > 0 ? rate : 1f;
@@ -155,7 +183,7 @@ public class TtsPlayer {
         startService();
         requestFocus();
         updateSession();
-        ensureTts(this::speakCurrent);
+        begin();
     }
 
     void setQueue(ArrayList<Chapter> list) {
@@ -168,6 +196,7 @@ public class TtsPlayer {
         playing = false;
         token++;
         if (tts != null) tts.stop();
+        if (ai != null) ai.stop();
         saveResume();
         updateSession();
         updateNotif();
@@ -182,13 +211,13 @@ public class TtsPlayer {
         updateSession();
         updateNotif();
         emitState();
-        ensureTts(this::speakCurrent);
+        begin();
     }
 
     void seek(int p) {
         if (!active || cur.texts.length == 0) return;
         pos = Math.max(0, Math.min(cur.texts.length - 1, p));
-        if (playing) ensureTts(this::speakCurrent);
+        if (playing) begin();
         else emitSeg();
     }
 
@@ -197,7 +226,7 @@ public class TtsPlayer {
         if (!active) return;
         if (!queue.isEmpty()) {
             switchToNext();
-            if (playing) ensureTts(this::speakCurrent);
+            if (playing) begin();
         } else emit("control", new JSObject().put("cmd", "next"));
     }
 
@@ -208,6 +237,11 @@ public class TtsPlayer {
         playing = false;
         queue.clear();
         if (tts != null) tts.stop();
+        if (ai != null) {
+            // dừng hẳn: trả bộ nhớ của model giọng AI (Play: giữ RSS thấp), nghe lại thì nạp lại
+            ai.shutdown();
+            ai = null;
+        }
         if (was) saveResume();
         abandonFocus();
         releaseSession();
@@ -254,7 +288,12 @@ public class TtsPlayer {
 
     // ------------------------------------------------------------------ vòng đọc
     private void speakCurrent() {
-        if (!active || !playing || tts == null) return;
+        boolean aiOn = useAi();
+        if (!active || !playing || (!aiOn && tts == null)) return;
+        if (!aiOn && !ready) {
+            ensureTts(this::speakCurrent);
+            return;
+        }
         if (pos >= cur.texts.length) {
             chapterEnd();
             return;
@@ -265,6 +304,22 @@ public class TtsPlayer {
             emit("sleep", new JSObject().put("chapter", true));
         }
         int my = ++token;
+        if (aiOn) {
+            if (tts != null) tts.stop();
+            if (ai == null) ai = new AiSpeaker(ctx);
+            saveResume();
+            emitSeg();
+            String next = pos + 1 < cur.texts.length ? cur.texts[pos + 1] : (!queue.isEmpty() && queue.get(0).texts.length > 0 ? queue.get(0).texts[0] : null);
+            final String id = my + "#" + pos;
+            ai.speak(cur.texts[pos], next, aiVoice, rate, aiSteps, id, (doneId, ok) -> main.post(() -> {
+                if (!ok) {
+                    // lỗi tổng hợp: 3 lần liên tiếp thì đọc tiếp bằng giọng của máy
+                    if (++aiFails >= 3) emit("error", new JSObject().put("message", "AI_VOICE"));
+                } else aiFails = 0;
+                onUtteranceEnd(doneId);
+            }));
+            return;
+        }
         applyVoice();
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);

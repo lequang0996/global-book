@@ -21,6 +21,8 @@ export interface BookInfo {
   cover: string;
   intro: string;
   toc: TocItem[];
+  /** tình trạng trên trang nguồn (连载 / 完结…), rỗng nếu trang không ghi */
+  status?: string;
 }
 
 export function bookIdFromUrl(url: string): string | null {

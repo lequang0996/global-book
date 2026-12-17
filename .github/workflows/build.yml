@@ -126,6 +126,11 @@ jobs:
       # Kho từ điển + model cache (tools/res_mirror.mjs): máy ảo kiểm tra lấy file từ cache thay vì Drive. Khoá cache theo
       # id + thời điểm sửa của từng file: đổi file trên Drive thì tải lại đúng một lần; GitHub xoá cache 7 ngày không dùng.
       # Lỗi ở các bước này không làm hỏng build: app trên máy ảo tự tải Drive như máy thật.
+      # Mẫu xoá rác chung (tools/junk_rules.json) -> regex_rules.json trên Drive; mẫu đã có thì Apps Script bỏ qua.
+      - name: Shared junk rules
+        if: env.GB_PROXY_URL != '' && github.event_name == 'push'
+        continue-on-error: true
+        run: node scripts/junk-append.mjs
       - name: Dictionary cache (manifest)
         id: res
         if: env.GB_PROXY_URL != ''
@@ -153,6 +158,10 @@ jobs:
 
       - name: Typecheck
         run: npx tsc --noEmit
+
+      # bộ chạy script của trang truyện trong code Android (QuickJS, như vBook): src/engine -> assets/engine.js
+      - name: Build script engine
+        run: node scripts/build-engine.mjs
 
       # ---------- APK: quảng cáo TEST ----------
       - name: Build web (test ads)

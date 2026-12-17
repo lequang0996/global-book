@@ -10,7 +10,7 @@ import { Icon } from './icons';
 import { Cover, PageHeader, Sheet, back, confirmBox, go, route, toast, TextInput } from './kit';
 import { HomeHeader, storyTitle } from './Library';
 import { isNative } from '../core/platform';
-import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/sites';
+import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/site';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
 import { viCached, viMany, zhQuery } from '../core/web/vi';
 import { cancelPages, grouped } from '../core/web/webpage';

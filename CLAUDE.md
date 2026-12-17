@@ -98,14 +98,22 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
   app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
   phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.
-- Tải chương / biên tập khi chạy nền (`src/core/background.ts`): có việc thì bật `WorkService` (foreground service dataSync, thông báo "đang làm việc nền")
-  và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
+- Đọc trang nguồn + tải chương theo cách vBook (chốt với chủ app): trên Android các SiteAdapter (TypeScript) chạy trong engine JS của code Android
+  (QuickJS `wang.harlon.quickjs`, MIT; `ScriptEngine.java`, bundle `assets/engine.js` dựng bằng `scripts/build-engine.mjs` từ `src/engine/` với linkedom, KHÔNG commit;
+  host `http`/`sleep`/`page` (WebView khi trang đòi)/`gbk` đồng bộ trong Java). JS gọi qua plugin `Engine` (`EnginePlugin.java`, `src/core/web/site.ts`: `siteFor` trả
+  adapter proxy trên Android, bản web dùng adapter thật). Tải chương là hàng đợi của code Android (`Downloader.java`, luồng riêng, lưu `files/dl/state.json`,
+  chương tải xong ghi file tạm `files/staged/` (`Staged.java`), JS nạp vào IndexedDB khi mở app / quay lại (`ingestStaged` trong `download.ts`));
+  tải xong lượt đầu thì tự tải lại các chương lỗi MỘT lần. Gói Pro: `UpdateWorker` (WorkManager, mỗi giờ) kiểm tra chương mới mỗi truyện một lần/ngày ở phút ngẫu nhiên
+  riêng của truyện (`slot`), có chương mới thì tự tải (`updates.ts` gửi danh sách truyện). Phân tích tên cả truyện chạy nền (`nerJobs.ts`, menu "Phân tích Names" `NerJobs.tsx`),
+  xong thì tự lưu tên mới, bỏ qua tên dính chữ và từ thường (`autoPick`).
+- Biên tập / phân tích tên khi chạy nền (`src/core/background.ts`): có việc thì bật `WorkService` (foreground service dataSync, chủ `dl`/`edit`, thông báo có icon app;
+  đang chạy thì chỉ cập nhật thông báo) và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
   của app (`bgHint.ts`, `openBatterySettings`); Cài đặt → Giọng đọc có nút "Cho phép chạy nền". Hướng dẫn sử dụng (cả hai bản) có mục Chạy nền.
 - Hẹn giờ trên đường chạy nền (vòng tải, chờ giữa các lần gọi, lưu cài đặt…) dùng `sleep` / `later` trong `platform.ts`: Android chờ bằng hẹn giờ
   của code Android (`ReaderAudio.sleep`, Handler.postDelayed; như vBook giữ nhịp ở code Android), KHÔNG dùng setTimeout: app ở nền và tắt màn hình thì
   WebView kìm setTimeout / fetch (đo trên Redmi: hẹn 0,3 giây chạy sau 30 giây, vòng tải đứng hẳn) nhưng lời gọi plugin (CapacitorHttp, IndexedDB) vẫn chạy.
-  Gemini khi app ở nền gọi kiểu thường qua CapacitorHttp (không SSE bằng fetch). Khi có việc nền (tải, biên tập, nghe) `ReaderAudioPlugin` cứ 3 giây báo WebView cửa sổ đang hiện
-  (`dispatchWindowVisibilityChanged(VISIBLE)`: app ra nền thì Chromium coi trang là tab nền và kìm hẳn hẹn giờ / mạng / phản hồi plugin) + `resumeTimers()`; hết việc thì trả lại trạng thái thật.
+  Gemini khi app ở nền gọi kiểu thường qua CapacitorHttp (không SSE bằng fetch). Đã BỎ mẹo báo WebView cửa sổ đang hiện mỗi 3 giây (tốn pin, app bị tắt sau một lúc):
+  việc nền dài (tải, kiểm tra chương mới) chạy trong code Android như vBook.
 - `capacitor.config.ts` giữ `captureInput: false`: bật thì WebView báo ô nhập là TYPE_NULL, Gboard gửi từng phím thô và không ghép dấu tiếng Việt (Telex/VNI).
 - Bản APK thử (CI artifact `globalbook-release-apk`, `VITE_ADS_TEST` khác '0') luôn chạy gói Pro (`initBilling`) nên không hiện quảng cáo, xuất EPUB / danh sách tên không giới hạn (`exportsLeft`), không chặn chụp / quay màn hình (`setSecure` trong `guard.ts`) (Plus/Pro tắt mọi quảng cáo; flow_check bỏ qua các bước quảng cáo khi gói không phải free);
   bản AAB lên Play dùng gói thật và quảng cáo thật.
@@ -143,6 +151,16 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   chỉ từ `convertChapter`): đổi chỗ token theo mẫu chữ Hán (在X里 → ở trong X, A的B → B của A, 比, 向X走去, …的时候, 像X一样).
   Bật/tắt chung ở Cài đặt (`qtReorder`, mặc định bật) và theo từng truyện bằng nút trên thanh trình đọc (`story.reorder`, `reorderOn`);
   áp dụng cả cho EPUB (phần convert). Đã thử dùng từ loại của LAC để chặn đảo sai nhưng chặn nhầm nhiều nên bỏ: không dùng LAC ở đây.
+- Gói Ultimate (`premium_ultimate`, sản phẩm mua một lần INAPP, 100$, `PLAY_ONCE` trong `env.ts`): không quảng cáo, mở mọi tính năng, không giới hạn (`isPro` gồm ultimate);
+  thẻ nền đỏ có tia sét chạy quanh (`Bolts` trong `Premium.tsx`). Không có nút "Quản lý gói đăng ký". Bản APK thử / web dev có công tắc đổi gói (`TestTierSwitch`,
+  `setTestTier`, localStorage `gb.testTier`, mặc định Pro).
+- Giọng đọc AI (gói Pro, chỉ Android, chỉ tiếng Việt): KorvaTTS (dogenthq/KorvaTTS, Apache-2.0, 10 giọng) chạy bằng ONNX Runtime Android (MIT) trong code Android
+  (`KorvaTts.java`, `AiSpeaker.java`, gọi từ `TtsPlayer`), ĐỌC THẲNG ra AudioTrack, KHÔNG tạo file âm thanh. Model tải về `files/korva` bằng code Android
+  (`VoiceStore.java`): `korva.zip` (bản int8 ~89 MB) trong thư mục NER trên Drive nếu có, không thì file gốc trên Hugging Face. Cài đặt → Giọng đọc (`AiVoices.tsx`),
+  lỗi 3 lần liền thì quay về giọng của máy.
+- Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);
+  tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: nút Tải xuống / Biên tập ghi số chương x/y.
+- Mẫu xoá rác chung thêm từ repo: `tools/junk_rules.json` → CI (`scripts/junk-append.mjs`, configAppend) thêm vào `regex_rules.json` trên Drive, mẫu đã có thì bỏ qua.
 - Gói Plus/Pro có huy hiệu PLUS/PRO trên thanh trên (thư viện, màn chọn chế độ; `TierBadge.tsx`). Bản web dev (`npm run dev`) chạy gói Pro
   (`initBilling`); bản web xin `navigator.storage.persist()` để trình duyệt không tự xoá dữ liệu.
 - Xuất EPUB / xuất danh sách tên (lượt ĐẾM RIÊNG từng loại: `exportMonth/exportCount` và `dictMonth/dictCount`, `unlockExport(feature, 'epub'|'dict')` trong `src/ui/Unlock.tsx`):
@@ -177,7 +195,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Dữ liệu tải về (từ điển QT, model NER) được mã hoá AES-GCM khi lưu (`src/core/vault.ts`: `seal`/`unseal*`, khoá dẫn xuất từ bí mật
   CỐ ĐỊNH trong `vault.ts`, không được đổi theo bản build, nếu không bản cập nhật không đọc được dữ liệu); mọi chỗ đọc phải giải mã;
   không giải mã được (`vaultOk`) thì app tự tải lại. Đổi định dạng thì tăng `VAULT_VER` trong `resources.ts` (app tải lại và mã hoá lại).
-- Không dùng thư viện GPL (đã bỏ giọng Piper/espeak-ng); đọc truyện chỉ dùng giọng TTS của máy.
+- Không dùng thư viện GPL (đã bỏ giọng Piper/espeak-ng); đọc truyện dùng giọng TTS của máy, gói Pro thêm giọng AI KorvaTTS (Apache-2.0, không cần espeak: tự chuẩn hoá chữ tiếng Việt).
 - Font giao diện và nội dung truyện: Itim (OFL, đóng gói qua @fontsource/itim, có tiếng Việt) thay Comic Sans MS (có bản quyền, không đóng gói). Nền doodle tự vẽ: `src/assets/doodle.js`.
 
 ## Cấu trúc
@@ -193,4 +211,4 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   hoặc `android/keystore.properties`; `-PgbVersionCode`/`-PgbVersionName`.
 
 ## Gói Play
-`premium_plus` và `premium_pro`, base plan `monthly` (`PLAY_PRODUCTS` trong `src/core/env.ts`).
+`premium_plus` và `premium_pro`, base plan `monthly` (`PLAY_PRODUCTS` trong `src/core/env.ts`); `premium_ultimate` sản phẩm mua một lần (`PLAY_ONCE`).

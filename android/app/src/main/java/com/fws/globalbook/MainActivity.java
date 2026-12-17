@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ReaderAudioPlugin.class);
         registerPlugin(WebPagePlugin.class);
         registerPlugin(GuardPlugin.class);
+        registerPlugin(EnginePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // điện thoại luôn màn hình dọc (máy tính bảng / màn hình lớn vẫn xoay tự do)

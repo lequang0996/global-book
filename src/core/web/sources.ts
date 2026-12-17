@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { kvGet, kvSet } from '../db';
 import { httpRequest } from '../http';
-import { siteFor } from './sites';
+import { siteFor } from './site';
 
 export interface WebSource {
   id: string; // tên miền

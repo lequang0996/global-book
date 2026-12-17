@@ -67,7 +67,10 @@ export function grouped<T>(group: string, fn: () => T): T {
 export const currentGroup = () => activeGroup;
 /** Bỏ mọi trang của nhóm (vd. đóng bảng chi tiết truyện). */
 export function cancelPages(group: string) {
-  if (isNative) void WebPage.cancel({ group }).catch(() => {});
+  if (!isNative) return;
+  void WebPage.cancel({ group }).catch(() => {});
+  // lời gọi đang chờ trong bộ chạy script của code Android (web/site.ts)
+  void registerPlugin<{ cancel(o: { group: string }): Promise<void> }>('Engine').cancel({ group }).catch(() => {});
 }
 export function markBackground(url: string, on: boolean) {
   const n = (bgUrls.get(url) || 0) + (on ? 1 : -1);
@@ -83,6 +86,15 @@ export class ChallengeError extends Error {
 }
 const PAUSE_MS = 10 * 60_000;
 const pausedUntil = new Map<string, number>(); // host -> thời điểm được thử lại việc nền
+
+/** Bộ chạy của code Android báo việc nền gặp trang xác minh: tạm dừng việc nền với trang đó. */
+export function notePaused(url: string) {
+  try {
+    pausedUntil.set(new URL(url).host, Date.now() + PAUSE_MS);
+  } catch {
+    /* link hỏng */
+  }
+}
 
 /** Việc nền với trang này đang tạm dừng (vừa gặp xác minh). */
 export const bgPaused = (url: string) => {

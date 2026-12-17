@@ -9,7 +9,7 @@
 import { signal, effect } from '@preact/signals';
 import { type PluginListenerHandle } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
-import { settings } from './settings';
+import { settings, isPro } from './settings';
 import { langInfo } from './langs';
 import { isNative, ReaderAudioRaw } from './platform';
 
@@ -44,6 +44,8 @@ interface NativeOpts {
   voice: number;
   autoNext: boolean;
   text: string;
+  aiVoice?: string;
+  aiSteps?: number;
 }
 interface NativeState {
   active: boolean;
@@ -63,7 +65,7 @@ export interface ReaderAudioPlugin {
   setSleep(o: { at: number; chapter: boolean }): Promise<void>;
   state(): Promise<NativeState>;
   /** dịch vụ nền khi đang tải / biên tập */
-  work(o: { on: boolean; title?: string; text?: string }): Promise<void>;
+  work(o: { on: boolean; owner?: string; title?: string; text?: string }): Promise<void>;
   keepAlive(o: { on: boolean }): Promise<void>;
   openBatterySettings(): Promise<{ ok: boolean; xiaomi: boolean }>;
   deviceInfo(): Promise<{ manufacturer: string; xiaomi: boolean }>;
@@ -122,7 +124,9 @@ export async function voices() {
 const notifText = () => (settings.value.uiLang === 'en' ? 'Global Book · listening' : 'Global Book · đang nghe truyện');
 function nativeOpts(): NativeOpts {
   const st = settings.value;
-  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: st.ttsVoice, autoNext: !!st.ttsAutoNext, text: notifText() };
+  // giọng AI chỉ đọc tiếng Việt, chỉ gói Pro
+  const aiVoice = isPro() && st.ttsAi && /^vi/i.test(lang) ? st.ttsAi : '';
+  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: st.ttsVoice, autoNext: !!st.ttsAutoNext, text: notifText(), aiVoice, aiSteps: st.ttsAiSteps || 8 };
 }
 const toNative = (ch: { key: string; title: string }, ss: Seg[]): NativeChapter => ({
   key: ch.key,

@@ -258,7 +258,10 @@ public class GuardPlugin extends Plugin {
         }
     }
 
-    /** {configured:false} khi chưa có PLAY_LICENSE_KEY; ngược lại {configured:true, products:[id gói có chữ ký hợp lệ]}. */
+    /**
+     * {configured:false} khi chưa có PLAY_LICENSE_KEY; ngược lại {configured:true, products:[id gói có chữ ký hợp lệ]}:
+     * gói đăng ký (Plus / Pro) và gói mua một lần (Ultimate).
+     */
     @PluginMethod
     public void subs(PluginCall call) {
         PublicKey k = licenseKey();
@@ -282,25 +285,37 @@ public class GuardPlugin extends Plugin {
                     client.endConnection();
                     return;
                 }
+                JSArray ids = new JSArray();
                 client.queryPurchasesAsync(
                     QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build(),
                     (res, purchases) -> {
-                        if (!done.compareAndSet(false, true)) return;
                         if (res.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                            call.reject("BILLING_" + res.getResponseCode());
-                        } else {
-                            JSArray ids = new JSArray();
-                            for (Purchase p : purchases) {
-                                if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
-                                if (!validPurchase(p, pkg, k)) continue;
-                                for (String id : p.getProducts()) ids.put(id);
-                            }
-                            JSObject r = new JSObject();
-                            r.put("configured", true);
-                            r.put("products", ids);
-                            call.resolve(r);
+                            if (done.compareAndSet(false, true)) call.reject("BILLING_" + res.getResponseCode());
+                            client.endConnection();
+                            return;
                         }
-                        client.endConnection();
+                        for (Purchase p : purchases) {
+                            if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                            if (!validPurchase(p, pkg, k)) continue;
+                            for (String id : p.getProducts()) ids.put(id);
+                        }
+                        client.queryPurchasesAsync(
+                            QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+                            (res2, once) -> {
+                                if (!done.compareAndSet(false, true)) return;
+                                if (res2.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                                    for (Purchase p : once) {
+                                        if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                                        if (!validPurchase(p, pkg, k)) continue;
+                                        for (String id : p.getProducts()) ids.put(id);
+                                    }
+                                }
+                                JSObject r = new JSObject();
+                                r.put("configured", true);
+                                r.put("products", ids);
+                                call.resolve(r);
+                                client.endConnection();
+                            });
                     });
             }
 

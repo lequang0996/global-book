@@ -1,0 +1,26 @@
+[
+  {
+    "pattern": "\\s*(?:(?:s|[𝐀-𝟿])[^\\w\\n]{0,4}(?:t|[𝐀-𝟿])[^\\w\\n]{0,4}(?:(?:o|[𝐀-𝟿])[^\\w\\n]{0,4})?(?:9|[𝐀-𝟿])[^\\w\\n]{0,3}\\.[^\\w\\n]{0,3}(?:c|[𝐀-𝟿])(?:o|[𝐀-𝟿])(?:m|[𝐀-𝟿]))?\\s*(?:為您提供最快的小說更新|为您提供最快的小说更新|提醒您查看最新內容|提醒您查看最新内容|最新最快的章節更新|最新最快的章节更新|最新小說章節盡在|最新小说章节尽在|本章節來源於|本章节来源于|提醒你可以閱讀最新章節啦|提醒你可以阅读最新章节啦|閱讀更多內容，盡在|阅读更多内容，尽在|觀看最新章節訪問|观看最新章节访问|為您帶來最新章節|为您带来最新章节|提供最快更新)\\s*(?:(?:s|[𝐀-𝟿])[^\\w\\n]{0,4}(?:t|[𝐀-𝟿])[^\\w\\n]{0,4}(?:(?:o|[𝐀-𝟿])[^\\w\\n]{0,4})?(?:9|[𝐀-𝟿])[^\\w\\n]{0,3}\\.[^\\w\\n]{0,3}(?:c|[𝐀-𝟿])(?:o|[𝐀-𝟿])(?:m|[𝐀-𝟿]))?[。，！.,!]?",
+    "flags": "i",
+    "note": "sto9: cụm quảng cáo chữ Hán (kèm tên miền chèn emoji), chỉ cắt cụm quảng cáo, giữ chữ truyện cùng dòng",
+    "replace": "",
+    "enabled": true,
+    "is_default": false
+  },
+  {
+    "pattern": "\\s*(?:chương tiểu thuyết mới nhất đều ở(?: chỗ)?|đọc thêm nhiều nội dung, đều ở(?: chỗ)?|chương mới nhất và nhanh nhất của|chương này bắt nguồn từ|xem bài truy cập chương mới nhất|xem chương mới nhất phỏng vấn)\\s*(?:(?:s|[𝐀-𝟿])[^\\w\\n]{0,4}(?:t|[𝐀-𝟿])[^\\w\\n]{0,4}(?:(?:o|[𝐀-𝟿])[^\\w\\n]{0,4})?(?:9|[𝐀-𝟿])[^\\w\\n]{0,3}\\.[^\\w\\n]{0,3}(?:c|[𝐀-𝟿])(?:o|[𝐀-𝟿])(?:m|[𝐀-𝟿])|(?:\\S{1,14}[ -]){0,2}?\\S{0,14} ?9\\.com)(?:\\s*(?:(?:đã )?cung cấp cho ngài b(?:ài|ản) cập nhật tiểu thuyết nhanh nhất|nhắc nhở ngài xem nội dung mới nhất|nhắc(?: nhở)? ngươi có thể đọc chương mới nhất(?: rồi (?:mà|nha))?|mang đến cho ngài chương mới nhất|cung cấp cập nhật nhanh nhất|cập nhật chương mới nhất(?: và nhanh nhất)?|cập nhật))?[.!,]?|^\\s*(?:(?:(?:s|[𝐀-𝟿])[^\\w\\n]{0,4}(?:t|[𝐀-𝟿])[^\\w\\n]{0,4}(?:(?:o|[𝐀-𝟿])[^\\w\\n]{0,4})?(?:9|[𝐀-𝟿])[^\\w\\n]{0,3}\\.[^\\w\\n]{0,3}(?:c|[𝐀-𝟿])(?:o|[𝐀-𝟿])(?:m|[𝐀-𝟿])|(?:\\S{1,14}[ -]){0,2}?\\S{0,14} ?9\\.com)|S-Com)(?:\\s*(?:(?:đã )?cung cấp cho ngài b(?:ài|ản) cập nhật tiểu thuyết nhanh nhất|nhắc nhở ngài xem nội dung mới nhất|nhắc(?: nhở)? ngươi có thể đọc chương mới nhất(?: rồi (?:mà|nha))?|mang đến cho ngài chương mới nhất|cung cấp cập nhật nhanh nhất|cập nhật chương mới nhất(?: và nhanh nhất)?|cập nhật))?[.!,]?|\\s*\\S{0,14} ?9\\.com(?:\\s*(?:(?:đã )?cung cấp cho ngài b(?:ài|ản) cập nhật tiểu thuyết nhanh nhất|nhắc nhở ngài xem nội dung mới nhất|nhắc(?: nhở)? ngươi có thể đọc chương mới nhất(?: rồi (?:mà|nha))?|mang đến cho ngài chương mới nhất|cung cấp cập nhật nhanh nhất|cập nhật chương mới nhất(?: và nhanh nhất)?|cập nhật))?[.!,]?|^\\s*(?:chương tiểu thuyết mới nhất đều ở(?: chỗ)?|đọc thêm nhiều nội dung, đều ở(?: chỗ)?|mang đến cho ngài chương mới nhất|nhắc nhở ngài xem nội dung mới nhất|(?:đã )?cung cấp cho ngài b(?:ài|ản) cập nhật tiểu thuyết nhanh nhất|chương mới nhất và nhanh nhất của \\S{1,20} cập nhật chương mới nhất và nhanh nhất)\\s*[.!,]?\\s*$",
+    "flags": "im",
+    "note": "sto9: quảng cáo đã convert sang tiếng Việt (S≅to 9.Com nhắc nhở ngài xem nội dung mới nhất…)",
+    "replace": "",
+    "enabled": true,
+    "is_default": false
+  },
+  {
+    "pattern": "\\s*(?:s|[𝐀-𝟿])[^\\w\\n]{0,4}(?:t|[𝐀-𝟿])[^\\w\\n]{0,4}(?:(?:o|[𝐀-𝟿])[^\\w\\n]{0,4})?(?:9|[𝐀-𝟿])[^\\w\\n]{0,3}\\.[^\\w\\n]{0,3}(?:c|[𝐀-𝟿])(?:o|[𝐀-𝟿])(?:m|[𝐀-𝟿])\\s*",
+    "flags": "i",
+    "note": "sto9: tên miền sto9.com bị chèn emoji / chữ toán học (st🍓o9.com, 𝚜𝚝𝚘𝟿.𝚌𝚘𝚖, st☕9.com)",
+    "replace": "",
+    "enabled": true,
+    "is_default": false
+  }
+]

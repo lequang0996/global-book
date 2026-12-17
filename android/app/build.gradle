@@ -68,6 +68,12 @@ dependencies {
     implementation project(':capacitor-android')
     implementation "com.android.billingclient:billing:9.1.0"
     implementation "androidx.media:media:1.7.0" // MediaSession + thông báo kiểu trình phát (nghe truyện nền)
+    // bộ chạy script của trang truyện trong code Android (như vBook dùng QuickJS), MIT
+    implementation "wang.harlon.quickjs:wrapper-android:3.2.0"
+    // tự kiểm tra chương mới mỗi ngày khi app đã đóng (gói Pro)
+    implementation "androidx.work:work-runtime:2.11.2"
+    // giọng đọc AI trên máy (KorvaTTS, gói Pro): ONNX Runtime, MIT
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

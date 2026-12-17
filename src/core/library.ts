@@ -6,14 +6,14 @@ import {
 import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines } from './text';
 import { parseEpub } from './epub';
-import { siteFor, webBookKey } from './web/sites';
+import { siteFor, webBookKey, stripFilter } from './web/site';
 import { settings } from './settings';
 import { markBackground } from './web/webpage';
 import { JunkCleaner } from './postprocess';
 import { t } from '../i18n';
 import { engine, toSimplified, type LineResult } from './qt/engine';
 import { dictStore } from './qt/dict';
-import { uid } from './platform';
+import { uid, isNative } from './platform';
 
 export const stories = signal<Story[]>([]);
 export async function refreshStories() {
@@ -161,6 +161,8 @@ export async function importUrl(url: string): Promise<Story> {
   if (!site || !site.bookId(url)) throw new Error(t('unsupportedUrl'));
   const book = await site.book(url);
   const story = newStory({ name: book.title, lang: 'zh', kind: 'web', url: book.url, author: book.author, cover: book.cover, intro: book.intro });
+  story.status = book.status || '';
+  story.statusAt = Date.now();
   const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
   const chs = book.toc.map((t, i) => {
     const h = splitter.matchHeading(t.title);
@@ -174,6 +176,73 @@ export async function importUrl(url: string): Promise<Story> {
   await fillViTitles(story, chs);
   await refreshStories();
   return story;
+}
+
+// ---------------------------------------------------------------- tình trạng truyện (bộ lọc thư viện)
+/** Tình trạng của trang nguồn nghĩa là đã hoàn thành (full). */
+export const isFullStatus = (s?: string) => !!s && /完结|完結|完本|全本|已完|完成|完毕|完畢|全文完|completed|finished|\bfull\b|hoàn thành|trọn bộ/i.test(s);
+export type StoryGroup = 'ongoing' | 'full' | 'local';
+/** Nhóm của truyện trong bộ lọc thư viện: nhập từ máy / đã full / đang ra (chưa rõ tình trạng thì coi là đang ra). */
+export const storyGroup = (s: Story): StoryGroup => (s.kind !== 'web' ? 'local' : isFullStatus(s.status) ? 'full' : 'ongoing');
+
+let filling = false;
+/** Đọc tình trạng của truyện online chưa có (hoặc đang ra mà đọc đã quá 7 ngày), lần lượt từng truyện, chạy nền. */
+export async function fillStatuses() {
+  if (filling) return;
+  filling = true;
+  let changed = false;
+  try {
+    const week = 7 * 86400_000;
+    const todo = stories.value.filter((s) => s.kind === 'web' && (s.status === undefined || (!isFullStatus(s.status) && Date.now() - (s.statusAt || 0) > week)));
+    for (const s of todo) {
+      const site = siteFor(s.url);
+      if (!site?.status) continue;
+      try {
+        const st = await site.status(s.url);
+        const cur = await getStory(s.id);
+        if (!cur) continue;
+        cur.status = st;
+        cur.statusAt = Date.now();
+        await putStory(cur);
+        changed = true;
+      } catch {
+        /* lần sau */
+      }
+    }
+  } finally {
+    filling = false;
+    if (changed) await refreshStories();
+  }
+}
+
+/** Xoá rác (mẫu chung + mẫu riêng của máy) khỏi nguyên văn vừa tải. */
+export const cleanRaw = (raw: string[]) => junk().apply(raw);
+
+/**
+ * Thêm các chương mới (mục lục do code Android tự kiểm tra, UpdateWorker) vào cuối truyện, bỏ chương đã có (theo link).
+ * Trả về các chương vừa thêm.
+ */
+export async function addTocItems(story: Story, items: { u: string; t: string }[]): Promise<Chapter[]> {
+  const chs = await listChapters(story.id);
+  const known = new Set(chs.map((c) => c.url));
+  const splitter = new ChapterSplitter(appConfig.value.chapterPatterns);
+  const add: Chapter[] = [];
+  let idx = chs.length;
+  for (const it of items) {
+    if (!it.u || known.has(it.u)) continue;
+    known.add(it.u);
+    const h = splitter.matchHeading(it.t);
+    add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : it.t, it.u, false));
+  }
+  if (add.length) {
+    await putChapters(add);
+    story.chapterCount = chs.length + add.length;
+    story.updatedAt = Date.now();
+    await putStory(story);
+    await fillViTitles(story, add);
+    await refreshStories();
+  }
+  return add;
 }
 
 /** Kiểm tra chương mới (truyện đọc online). Trả về số chương mới thêm. */
@@ -232,10 +301,9 @@ const fetching = new Map<string, Promise<string[]>>();
 
 async function fetchSource(story: Story, ch: Chapter, interactive: boolean): Promise<string[]> {
   const cl = junk();
-  const strip = new RegExp(appConfig.value.stripLines.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '$^');
   const site = siteFor(story.url);
   if (!site) throw new Error(t('unsupportedUrl'));
-  const raw = await site.chapter(ch.url!, ch.title, (l) => strip.test(l), interactive);
+  const raw = await site.chapter(ch.url!, ch.title, stripFilter(appConfig.value.stripLines), interactive);
   const lines = cl.apply(raw);
   // chương rỗng là lỗi (không giữ vào bộ nhớ tạm, không coi là đã tải) -> lần mở sau tải lại
   if (!lines.length) throw new Error(t('chapterEmpty'));
@@ -244,9 +312,15 @@ async function fetchSource(story: Story, ch: Chapter, interactive: boolean): Pro
 
 /** Lấy nguyên văn chương; chương online lấy về được lưu luôn trên máy (tải chương miễn phí), save=false chỉ giữ tạm. */
 export async function ensureSource(story: Story, ch: Chapter, save = true, interactive = false, background = false): Promise<string[]> {
-  const have = await getText(story.id, ch.idx, 'src');
+  let have = await getText(story.id, ch.idx, 'src');
   if (have && have.length) return have;
   if (story.kind !== 'web' || !ch.url) return have || [];
+  if (isNative) {
+    // chương có thể đã được hàng tải của code Android tải xong mà chưa nhận vào thư viện
+    await (await import('./download')).ingestStaged();
+    have = await getText(story.id, ch.idx, 'src');
+    if (have && have.length) return have;
+  }
   const k = okey(story.id, ch.idx);
   let lines = online.get(k);
   if (!lines) {

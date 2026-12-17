@@ -14,7 +14,8 @@ import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory } from '../core/queue';
 import { formatHeading } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings, canEdit } from '../core/settings';
-import { mtReady } from '../core/resources';
+import { mtReady, lacReady } from '../core/resources';
+import { startNer } from '../core/nerJobs';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
 import { NerSheet } from './NerSheet';
@@ -26,7 +27,7 @@ import { exportFileName, exportNames, type NameCandidate } from '../core/ner/ana
 import { safeName } from '../core/text';
 import { isNative } from '../core/platform';
 import { bgHint } from './bgHint';
-import { siteFor } from '../core/web/sites';
+import { siteFor } from '../core/web/site';
 
 export function StoryPage({ id }: { id: string }) {
   const [story, setStory] = useState<S | null>(null);
@@ -68,12 +69,15 @@ export function StoryPage({ id }: { id: string }) {
     }
   };
   // phân tích tên cả truyện: chỉ dùng chương đã tải (không tự tải; muốn đủ thì bấm Tải xuống)
+  // số chương đã tải / đã biên tập (hiện trên nút Tải xuống / Biên tập cả truyện)
+  const nDownloaded = chs.filter((c) => isDownloaded(c)).length;
+  const nEdited = chs.filter((c) => c.edited).length;
+  // phân tích nền (menu → Phân tích Names), xong tự lưu tên mới, bỏ qua tên dính chữ / từ thường
   const onNerAll = () => {
-    if (story.kind === 'web') {
-      const have = chs.filter((c) => isDownloaded(c)).length;
-      if (have < chs.length) toast(t('nerOnlyDownloaded', { n: have, total: chs.length }), 4500);
-    }
-    setSheet('ner');
+    if (!lacReady.value) return toast(t('nerNeedModel'), 4000);
+    const have = story.kind === 'web' ? chs.filter((c) => isDownloaded(c)).length : chs.length;
+    if (!startNer(story)) return toast(t('nerJobAlready'));
+    toast(t('nerJobAdded', { n: have, total: chs.length }), 4500);
   };
   // tải xuống cả truyện: theo lượt tải trong ngày của gói, truyện khác đang tải thì vào hàng đợi
   const onDownload = () => {
@@ -155,13 +159,11 @@ export function StoryPage({ id }: { id: string }) {
                 </button>
               )}
               {story.kind === 'web' && (
-                <button class="action" onClick={onDownload}>
+                <button class="action" onClick={onDownload} data-dl-count={`${nDownloaded}/${chs.length}`}>
                   <Icon name="download" size={20} /> {t('dlStory')}
-                  {dlJobs.value[story.id] && dlJobs.value[story.id].state !== 'done' && (
-                    <span class="badge" style={{ marginLeft: 'auto' }}>
-                      {dlJobs.value[story.id].done}/{dlJobs.value[story.id].total}
-                    </span>
-                  )}
+                  <span class={`badge ${nDownloaded >= chs.length && chs.length ? 'gold' : ''}`} style={{ marginLeft: 'auto' }}>
+                    {t('xOfY', { a: nDownloaded, b: chs.length })}
+                  </span>
                 </button>
               )}
               {story.lang === 'zh' && (
@@ -175,8 +177,11 @@ export function StoryPage({ id }: { id: string }) {
                 </button>
               )}
               {canEdit(story) && (
-                <button class="action" onClick={onEditAll}>
+                <button class="action" onClick={onEditAll} data-ed-count={`${nEdited}/${chs.length}`}>
                   <Icon name="sparkles" size={20} /> {t('editAll')}
+                  <span class={`badge ${nEdited >= chs.length && chs.length ? 'gold' : ''}`} style={{ marginLeft: 'auto' }}>
+                    {t('xOfY', { a: nEdited, b: chs.length })}
+                  </span>
                 </button>
               )}
               <button class="action" onClick={() => setSheet('export')}>

@@ -57,3 +57,5 @@ export const PLAY_PRODUCTS = {
   plus: { id: 'premium_plus', plan: 'monthly' },
   pro: { id: 'premium_pro', plan: 'monthly' },
 };
+/** Gói mua một lần (sản phẩm trong ứng dụng, không tiêu hao): Ultimate. */
+export const PLAY_ONCE = { ultimate: { id: 'premium_ultimate' } };

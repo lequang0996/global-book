@@ -6,7 +6,8 @@
   "description": "Global Book: Read All In One",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && node scripts/build-engine.mjs && vite build",
+    "engine": "node scripts/build-engine.mjs",
     "build:web": "vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
@@ -40,7 +41,11 @@
     "@capacitor/cli": "^9.1.1",
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^26.6.11",
+    "core-js": "^3.51.0",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
     "playwright-core": "^1.65.2",
+    "quickjs-emscripten": "^0.32.0",
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

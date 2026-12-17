@@ -67,6 +67,7 @@ export function dlStateText(j: DlJob): string {
   if (j.state === 'running') return t('dlRunning', { a: j.done, b: j.total }) + tail;
   if (j.state === 'queued') return t('dlStateQueued', { a: j.done, b: j.total }) + tail;
   if (j.state === 'limit') return t('dlStateLimit', { a: j.done, b: j.total });
+  if (j.state === 'paused') return t('dlStatePaused', { a: j.done, b: j.total });
   if (j.state === 'stopped') return t('dlStateStopped', { a: j.done, b: j.total });
   return t('dlStateDone', { a: j.done - j.failed, b: j.total });
 }

@@ -14,13 +14,13 @@ export function TierBadge({ size = 'md' }: { size?: 'sm' | 'md' }) {
     <button
       class={`tier-badge ${tier} ${size}`}
       onClick={(e) => (e.stopPropagation(), go({ name: 'premium' }))}
-      aria-label={t(tier === 'pro' ? 'tierBadgePro' : 'tierBadgePlus')}
-      title={t(tier === 'pro' ? 'tierBadgePro' : 'tierBadgePlus')}
+      aria-label={t(tier === 'ultimate' ? 'tierBadgeUlt' : tier === 'pro' ? 'tierBadgePro' : 'tierBadgePlus')}
+      title={t(tier === 'ultimate' ? 'tierBadgeUlt' : tier === 'pro' ? 'tierBadgePro' : 'tierBadgePlus')}
     >
       <span class="tb-ic">
-        <Icon name="crown" size={size === 'sm' ? 12 : 14} stroke={2.2} />
+        <Icon name={tier === 'ultimate' ? 'bolt' : 'crown'} size={size === 'sm' ? 12 : 14} stroke={2.2} />
       </span>
-      <span class="tb-tx">{tier === 'pro' ? 'PRO' : 'PLUS'}</span>
+      <span class="tb-tx">{tier === 'ultimate' ? 'ULTIMATE' : tier === 'pro' ? 'PRO' : 'PLUS'}</span>
     </button>
   );
 }

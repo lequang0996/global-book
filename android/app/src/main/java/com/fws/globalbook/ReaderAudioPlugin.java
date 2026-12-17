@@ -86,6 +86,7 @@ public class ReaderAudioPlugin extends Plugin {
             call.getBoolean("autoNext", true)
         );
         p.setNotifText(call.getString("text", ""));
+        p.setAi(call.getString("aiVoice", ""), call.getInt("aiSteps", 8));
     }
 
     @PluginMethod
@@ -166,24 +167,9 @@ public class ReaderAudioPlugin extends Plugin {
     @PluginMethod
     public void work(PluginCall call) {
         boolean on = call.getBoolean("on", false);
-        Intent i = new Intent(getContext(), WorkService.class);
-        try {
-            if (on) {
-                askNotificationPermission();
-                i.putExtra("title", call.getString("title", ""));
-                i.putExtra("text", call.getString("text", ""));
-                ContextCompat.startForegroundService(getContext(), i);
-            } else {
-                // không gọi stopService ngay: nếu dịch vụ chưa kịp startForeground thì Android giết app
-                // (ForegroundServiceDidNotStartInTimeException); gửi lệnh dừng để dịch vụ tự dừng sau startForeground
-                i.setAction(WorkService.ACTION_STOP);
-                try {
-                    getContext().startService(i);
-                } catch (Exception e) {
-                    getContext().stopService(new Intent(getContext(), WorkService.class));
-                }
-            }
-        } catch (Exception ignored) {}
+        if (on) askNotificationPermission();
+        // dịch vụ dùng chung với hàng tải của code Android (Downloader): chỉ tắt khi không còn bên nào cần
+        WorkService.set(getContext(), call.getString("owner", "edit"), on, call.getString("title", ""), call.getString("text", ""));
         call.resolve();
     }
 
@@ -231,51 +217,14 @@ public class ReaderAudioPlugin extends Plugin {
     private boolean ttsKeep = false;
     private boolean workKeep = false;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
-    /**
-     * Khi app ra nền, Android báo cửa sổ của WebView bị ẩn; Chromium coi trang là tab nền và kìm hẳn mọi việc của trang
-     * (setTimeout 0,3 giây thành 30 giây, fetch / phản hồi của plugin đứng; đo trên Redmi / HyperOS khi tắt màn hình), nên vòng tải chương /
-     * biên tập (JS) đứng dù dịch vụ nền vẫn chạy. Trong lúc có việc nền: cứ 3 giây báo lại cho WebView là cửa sổ đang hiện
-     * (trang chạy như khi màn hình bật) + resumeTimers(); hết việc thì trả lại trạng thái thật của cửa sổ.
-     */
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!(ttsKeep || workKeep)) return;
-            try {
-                WebView wv = getBridge().getWebView();
-                if (wv != null) {
-                    if (wv.getWindowVisibility() != View.VISIBLE) wv.dispatchWindowVisibilityChanged(View.VISIBLE);
-                    wv.resumeTimers();
-                    wv.onResume();
-                }
-            } catch (Exception ignored) {}
-            ui.postDelayed(this, 3000);
-        }
-    };
-
     private void keepRenderer() {
         final boolean on = ttsKeep || workKeep;
         ui.post(() -> {
             try {
                 WebView wv = getBridge().getWebView();
-                if (wv != null) {
-                    wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
-                    // hết việc nền: trả lại trạng thái thật của cửa sổ (app đang ở nền thì trang lại là tab nền)
-                    if (!on) wv.dispatchWindowVisibilityChanged(wv.getWindowVisibility());
-                }
+                if (wv != null) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !on);
             } catch (Exception ignored) {}
-            ui.removeCallbacks(tick);
-            if (on) ui.post(tick);
         });
-    }
-
-    @Override
-    protected void handleOnStop() {
-        super.handleOnStop();
-        if (ttsKeep || workKeep) {
-            ui.removeCallbacks(tick);
-            ui.postDelayed(tick, 500);
-        }
     }
 
     /**

@@ -3,16 +3,18 @@ import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
 import { DownloadsSheet, dlActiveCount } from "./Downloads";
 import { EditsSheet, editActiveCount } from "./Edits";
+import { NerJobsSheet } from "./NerJobs";
+import { nerActiveCount } from "../core/nerJobs";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { t } from "../i18n";
 import { Icon } from "./icons";
 import { Cover, go, goHub, Sheet, toast, pickFile, TextInput } from "./kit";
-import { stories, importText, importEpub, importUrl } from "../core/library";
+import { stories, importText, importEpub, importUrl, storyGroup, fillStatuses, type StoryGroup } from "../core/library";
 import { normalizeLink } from "../core/web/sources";
 import { settings } from "../core/settings";
 import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
-import { webBookKey } from "../core/web/sites";
+import { webBookKey } from "../core/web/site";
 import { isNative } from "../core/platform";
 import { PLAY_LISTING_URL, DEVELOPER_URL } from "../core/env";
 import type { Story } from "../core/db";
@@ -44,6 +46,7 @@ export function HomeHeader() {
   const [fb, setFb] = useState(false);
   const [dl, setDl] = useState(false);
   const [ed, setEd] = useState(false);
+  const [ner, setNer] = useState(false);
   const pick = (name: "stones" | "premium") => (setOpen(false), go({ name }));
   return (
     <>
@@ -86,7 +89,7 @@ export function HomeHeader() {
                 </span>
                 <span class="grow">{t("navPremium")}</span>
                 {s.tier !== "free" && (
-                  <b class="hd-val">{s.tier === "pro" ? "Pro" : "Plus"}</b>
+                  <b class="hd-val">{s.tier === "ultimate" ? "Ultimate" : s.tier === "pro" ? "Pro" : "Plus"}</b>
                 )}
               </button>
               <button role="menuitem" onClick={() => (setOpen(false), setDl(true))}>
@@ -102,6 +105,13 @@ export function HomeHeader() {
                 </span>
                 <span class="grow">{t("edNav")}</span>
                 {editActiveCount() > 0 && <b class="hd-val">{editActiveCount()}</b>}
+              </button>
+              <button role="menuitem" onClick={() => (setOpen(false), setNer(true))}>
+                <span class="hd-ic">
+                  <Icon name="userSearch" size={18} />
+                </span>
+                <span class="grow">{t("analyzeNames")}</span>
+                {nerActiveCount() > 0 && <b class="hd-val">{nerActiveCount()}</b>}
               </button>
               <i class="hd-sep" />
               <button
@@ -156,6 +166,7 @@ export function HomeHeader() {
       {fb && <FeedbackSheet onClose={() => setFb(false)} />}
       {dl && <DownloadsSheet onClose={() => setDl(false)} />}
       {ed && <EditsSheet onClose={() => setEd(false)} />}
+      {ner && <NerJobsSheet onClose={() => setNer(false)} />}
     </>
   );
 }
@@ -181,17 +192,35 @@ function ResourceBanner() {
   );
 }
 
+const libFilter = signal<"all" | StoryGroup>(
+  (localStorage.getItem("gb.libFilter") as "all" | StoryGroup) || "all",
+);
+const groupLabel = (g: StoryGroup) =>
+  g === "full" ? t("libFull") : g === "local" ? t("libLocal") : t("libOngoing");
+
 export function Library() {
   const list = stories.value;
   const [q, setQ] = useState("");
   const last = list[0];
-  const filtered = q.trim()
-    ? list.filter((s) =>
-        (s.name + " " + s.viName)
+  const f = libFilter.value;
+  // tình trạng (đang ra / đã full) của truyện online chưa đọc: đọc nền, lần lượt
+  useEffect(() => {
+    void fillStatuses();
+  }, [list.length]);
+  const counts = { all: list.length, ongoing: 0, full: 0, local: 0 } as Record<"all" | StoryGroup, number>;
+  for (const s of list) counts[storyGroup(s)]++;
+  const filtered = list.filter(
+    (s) =>
+      (f === "all" || storyGroup(s) === f) &&
+      (!q.trim() ||
+        (s.name + " " + s.viName + " " + s.author + " " + (s.viAuthor || ""))
           .toLowerCase()
-          .includes(q.trim().toLowerCase()),
-      )
-    : list;
+          .includes(q.trim().toLowerCase())),
+  );
+  const pickFilter = (v: "all" | StoryGroup) => {
+    libFilter.value = v;
+    localStorage.setItem("gb.libFilter", v);
+  };
   return (
     <div class="page bg-lib">
       <div class="page-inner">
@@ -249,9 +278,25 @@ export function Library() {
         <div class="section-title">
           <span>{t("libraryTitle")}</span>
           <span class="faint small">
-            {q.trim() ? `${filtered.length}/${list.length}` : list.length || ""}
+            {q.trim() || f !== "all" ? `${filtered.length}/${list.length}` : list.length || ""}
           </span>
         </div>
+        {list.length > 0 && (
+          <div class="chips lib-filters" role="tablist">
+            {(["all", "ongoing", "full", "local"] as const).map((g) => (
+              <button
+                key={g}
+                role="tab"
+                aria-selected={f === g}
+                class={`chip-btn ${f === g ? "on" : ""}`}
+                onClick={() => pickFilter(g)}
+                data-lib-filter={g}
+              >
+                {g === "all" ? t("libAll") : groupLabel(g)} · {counts[g]}
+              </button>
+            ))}
+          </div>
+        )}
         {list.length === 0 ? (
           <div class="empty">
             <div class="art">
@@ -267,41 +312,51 @@ export function Library() {
             </button>
           </div>
         ) : (
-          <div class="shelf">
+          <div class="lib-rows">
             {!q.trim() && (
               <button
-                class="book add-tile"
+                class="lib-row lib-add"
                 onClick={() => (addOpen.value = true)}
               >
-                <span class="add-cover">
-                  <span class="add-plus">
-                    <Icon name="plus" size={26} stroke={2.2} />
-                  </span>
+                <span class="lib-add-ic">
+                  <Icon name="plus" size={24} stroke={2.2} />
+                </span>
+                <span class="grow" style={{ minWidth: "0px" }}>
                   <b>{t("addStory")}</b>
                   <small>{t("addStorySub")}</small>
                 </span>
               </button>
             )}
-            {filtered.map((st) => (
-              <button
-                class="book"
-                key={st.id}
-                onClick={() => go({ name: "story", id: st.id })}
-              >
-                <Cover
-                  title={storyTitle(st)}
-                  src={st.cover}
-                  seal={st.lang === "zh" ? "書" : "✦"}
-                />
-                <div class="name">{storyTitle(st)}</div>
-                <div class="sub">
-                  {t("chapters", { n: st.chapterCount })}
-                  {st.editedCount
-                    ? ` · ${t("editedCount", { n: st.editedCount })}`
-                    : ""}
-                </div>
-              </button>
-            ))}
+            {filtered.map((st) => {
+              const g = storyGroup(st);
+              const author = st.author ? tx(st.author, st.viAuthor || st.author) : "";
+              return (
+                <button
+                  class="lib-row"
+                  key={st.id}
+                  onClick={() => go({ name: "story", id: st.id })}
+                >
+                  <Cover
+                    title={storyTitle(st)}
+                    src={st.cover}
+                    width={58}
+                    seal={st.lang === "zh" ? "書" : "✦"}
+                  />
+                  <span class="grow lib-info">
+                    <b class="lib-name">{storyTitle(st)}</b>
+                    {author && <span class="lib-author ellipsis">{author}</span>}
+                    <span class="lib-meta">
+                      <i class={`lib-st ${g}`}>{groupLabel(g)}</i>
+                      <span>{t("chapters", { n: st.chapterCount })}</span>
+                      {st.editedCount > 0 && (
+                        <span>· {t("editedCount", { n: st.editedCount })}</span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+            {filtered.length === 0 && <div class="empty small">{t("libNoMatch")}</div>}
           </div>
         )}
       </div>

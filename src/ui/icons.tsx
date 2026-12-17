@@ -268,6 +268,7 @@ const P: Record<string, JSX.Element> = {
       <path d="m10 9.5 4.5 2.5-4.5 2.5v-5Z" fill="currentColor" />
     </>
   ),
+  bolt: <path d="M13 2.5 4.5 13.5h6.5l-1 8 8.5-11h-6.5l1-8Z" />,
 };
 
 export type IconName = keyof typeof P;

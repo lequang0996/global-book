@@ -58,6 +58,8 @@ export interface SiteAdapter {
   book(url: string): Promise<BookInfo>;
   toc(bookUrl: string): Promise<TocItem[]>;
   intro(bookUrl: string): Promise<string>;
+  /** tình trạng truyện (连载 / 完结…) — chỉ đọc trang truyện, không đọc mục lục */
+  status?(bookUrl: string): Promise<string>;
   /** interactive: người dùng đang mở chương này (được hiện trang xác minh); mặc định là việc chạy nền */
   chapter(url: string, title: string, strip: (l: string) => boolean, interactive?: boolean): Promise<string[]>;
 }

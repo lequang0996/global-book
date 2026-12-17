@@ -13,6 +13,9 @@ import { ttsState } from './core/tts';
 import { reportTarget, type ReportTarget } from './ui/Report';
 import { Preferences } from '@capacitor/preferences';
 import { integrity } from './core/guard';
+import { nerJobs, startNer } from './core/nerJobs';
+import { setTestTier } from './core/billing';
+import { Engine } from './core/web/site';
 
 export function installTestHook() {
   (window as any).__gbTest = {
@@ -47,6 +50,13 @@ export function installTestHook() {
     editMt: (id: string, idx: number) => enqueue([{ storyId: id, idx, kind: 'edit', force: true }], true),
     edited: (id: string, idx: number) => getText(id, idx, 'edit'),
     editError: () => lastError.value,
+    nerJobs: () => nerJobs.value,
+    startNer: (id: string) => {
+      const st = stories.value.find((s) => s.id === id);
+      return st ? startNer(st) : false;
+    },
+    setTestTier,
+    voiceStatus: () => Engine.voiceStatus(),
     fixTest: async () => {
       await addLocalFix({ from: 'flow-fix-a', to: 'flow-fix-b' });
       const out = applyLocalFix(['x flow-fix-a y'])[0];

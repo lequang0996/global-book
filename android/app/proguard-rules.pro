@@ -33,3 +33,11 @@
 -keep class androidx.startup.** { *; }
 -keep class * implements androidx.startup.Initializer { <init>(); }
 -dontwarn androidx.work.**
+
+# QuickJS (bộ chạy script của trang truyện): thư viện native gọi ngược các lớp Java theo tên qua JNI
+-keep class com.whl.quickjs.** { *; }
+-dontwarn com.whl.quickjs.**
+
+# ONNX Runtime (giọng đọc AI): thư viện native gọi các lớp Java theo tên qua JNI
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

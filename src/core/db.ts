@@ -23,6 +23,8 @@ export interface Story {
   editedCount: number;
   dlUnlocked?: boolean; // gói miễn phí đã trả kim cương để tải truyện này
   reorder?: boolean; // convert: sắp lại trật tự câu cho truyện này (nút trên thanh trình đọc); chưa đặt = theo Cài đặt
+  status?: string; // tình trạng trên trang nguồn (连载 / 完结…), truyện online; undefined = chưa đọc
+  statusAt?: number; // lúc đọc tình trạng (truyện đang ra đọc lại sau 7 ngày)
 }
 
 export interface Chapter {

@@ -6,7 +6,7 @@ import { packWallet, unpackWallet, pickWallet, stripWallet, WALLET_MARK } from '
 
 export type UiLang = 'vi' | 'en';
 export type Theme = 'light' | 'dark';
-export type Tier = 'free' | 'plus' | 'pro';
+export type Tier = 'free' | 'plus' | 'pro' | 'ultimate';
 
 export interface Settings {
   uiLang: UiLang | null; // null = chưa chọn -> hiện popup chọn ngôn ngữ
@@ -21,6 +21,10 @@ export interface Settings {
   ttsPitch: number;
   ttsVoice: number; // -1 = mặc định
   ttsAutoNext: boolean;
+  /** giọng đọc AI trên máy (KorvaTTS, gói Pro, chỉ tiếng Việt): tên giọng, rỗng = giọng TTS của máy */
+  ttsAi: string;
+  /** số bước khử nhiễu của giọng AI (nhiều hơn = hay hơn nhưng chậm hơn) */
+  ttsAiSteps: number;
   introSeen: boolean;
   launches: number;
   /** lần cuối hiện quảng cáo mở app (ms): giới hạn 1 lần/5 phút phải nhớ qua các lần mở app */
@@ -61,6 +65,8 @@ export const DEFAULTS: Settings = {
   ttsPitch: 1.0,
   ttsVoice: -1,
   ttsAutoNext: true,
+  ttsAi: '',
+  ttsAiSteps: 8,
   introSeen: false,
   launches: 0,
   lastAppOpen: 0,
@@ -175,4 +181,7 @@ export const canChooseReadLang = () => settings.value.uiLang !== 'vi';
 export const trKind = () => `tr:${readingLang()}` as const;
 
 export const isPremium = () => settings.value.tier !== 'free';
-export const isPro = () => settings.value.tier === 'pro';
+/** Pro hoặc Ultimate (Ultimate có mọi quyền lợi Pro). */
+export const isPro = () => settings.value.tier === 'pro' || settings.value.tier === 'ultimate';
+/** Ultimate: mua một lần, không quảng cáo, mở khoá mọi tính năng, dùng không giới hạn. */
+export const isUltimate = () => settings.value.tier === 'ultimate';

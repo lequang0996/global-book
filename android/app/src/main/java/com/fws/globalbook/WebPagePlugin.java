@@ -22,7 +22,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -90,6 +89,39 @@ public class WebPagePlugin extends Plugin {
         }
     }
 
+    /** Kết quả trả về cho người gọi (lời gọi từ JS, hoặc bộ chạy script của code Android: {@link ScriptEngine}). */
+    public interface Reply {
+        void ok(JSObject ret);
+
+        void err(String msg);
+    }
+
+    /** Plugin đang gắn với Activity (null khi app chưa mở / Activity đã huỷ): bộ chạy script dùng để mở trang bằng WebView. */
+    private static volatile WebPagePlugin active;
+
+    @Override
+    public void load() {
+        active = this;
+    }
+
+    /**
+     * Bộ chạy script (tải chương, duyệt trang bằng QuickJS) mở một trang bằng WebView. Không có giao diện (app chưa mở / đã đóng)
+     * thì báo NO_UI: trang có lớp kiểm tra chỉ đọc được khi app đang mở.
+     */
+    public static void loadFor(JSObject opts, Reply reply) {
+        WebPagePlugin p = active;
+        if (p == null || p.getActivity() == null) {
+            reply.err("NO_UI");
+            return;
+        }
+        p.enqueue(opts, reply);
+    }
+
+    public static void cancelGroup(String group) {
+        WebPagePlugin p = active;
+        if (p != null) p.cancelJobs(group);
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ArrayDeque<Job> queue = new ArrayDeque<>();
     private Job current;
@@ -99,13 +131,27 @@ public class WebPagePlugin extends Plugin {
 
     @PluginMethod
     public void load(PluginCall call) {
-        String url = call.getString("url");
-        if (url == null) {
+        if (call.getString("url") == null) {
             call.reject("url is required");
             return;
         }
+        enqueue(call.getData(), new Reply() {
+            @Override
+            public void ok(JSObject ret) {
+                call.resolve(ret);
+            }
+
+            @Override
+            public void err(String msg) {
+                call.reject(msg);
+            }
+        });
+    }
+
+    private void enqueue(JSObject opts, Reply reply) {
+        String url = opts.getString("url");
         main.post(() -> {
-            Job job = new Job(call, url);
+            Job job = new Job(opts, reply, url);
             if (job.background) queue.addLast(job);
             else {
                 // trang người dùng đang chờ (duyệt nguồn, tìm kiếm, mở truyện, đọc chương) chen lên trước mọi việc nền
@@ -122,7 +168,11 @@ public class WebPagePlugin extends Plugin {
     /** Bỏ mọi trang của một nhóm (đang chờ hoặc đang mở): người dùng đã mở truyện khác / tìm từ khoá khác / đóng bảng. */
     @PluginMethod
     public void cancel(PluginCall call) {
-        String group = call.getString("group", "");
+        cancelJobs(call.getString("group", ""));
+        call.resolve();
+    }
+
+    private void cancelJobs(String group) {
         main.post(() -> {
             if (!group.isEmpty()) {
                 java.util.Iterator<Job> it = queue.iterator();
@@ -131,7 +181,7 @@ public class WebPagePlugin extends Plugin {
                     if (group.equals(j.group)) {
                         it.remove();
                         j.finished = true;
-                        j.call.reject("CANCELLED");
+                        j.reply.err("CANCELLED");
                     }
                 }
                 Job c = current;
@@ -144,7 +194,6 @@ public class WebPagePlugin extends Plugin {
                     c.fail("CANCELLED");
                 }
             }
-            call.resolve();
         });
     }
 
@@ -246,6 +295,7 @@ public class WebPagePlugin extends Plugin {
      */
     @Override
     protected void handleOnDestroy() {
+        if (active == this) active = null;
         paused = true;
         Job cur = current;
         current = null;
@@ -350,7 +400,8 @@ public class WebPagePlugin extends Plugin {
     }
 
     private class Job {
-        final PluginCall call;
+        final JSObject call;
+        final Reply reply;
         final String url, ready, hint, closeLabel;
         final int timeout, quiet;
         final boolean background; // việc nền: xếp sau trang người dùng đang chờ
@@ -360,14 +411,15 @@ public class WebPagePlugin extends Plugin {
         long startedAt, cfSince = 0;
         String lastUrl = "";
 
-        Job(PluginCall call, String url) {
+        Job(JSObject call, Reply reply, String url) {
             this.call = call;
+            this.reply = reply;
             this.url = url;
             this.ready = call.getString("ready", "");
             this.hint = call.getString("hint", "");
             this.closeLabel = call.getString("close", "Close");
-            this.timeout = call.getInt("timeout", 180000);
-            this.quiet = call.getInt("quietTimeout", 25000);
+            this.timeout = call.getInteger("timeout", 180000);
+            this.quiet = call.getInteger("quietTimeout", 25000);
             this.interactive = call.getBoolean("interactive", true);
             this.background = call.getBoolean("background", false);
             this.group = call.getString("group", "");
@@ -400,13 +452,13 @@ public class WebPagePlugin extends Plugin {
                 siteDomain = baseDomain(android.net.Uri.parse(url).getHost());
                 if (dialog == null) parkingVisible(true);
                 startedAt = System.currentTimeMillis();
-                JSArray allow = call.getArray("allow");
+                org.json.JSONArray allow = call.optJSONArray("allow");
                 java.util.List<String> hosts = new java.util.ArrayList<>();
                 if (allow != null) for (int i = 0; i < allow.length(); i++) hosts.add(allow.optString(i, "").toLowerCase());
                 allowHosts = hosts.toArray(new String[0]);
                 main.postDelayed(this::watchdog, hardLimit());
                 String method = call.getString("method", "GET");
-                JSObject form = call.getObject("form");
+                JSObject form = call.getJSObject("form");
                 if ("POST".equalsIgnoreCase(method)) {
                     String cs = call.getString("charset", "UTF-8");
                     StringBuilder body = new StringBuilder();
@@ -505,7 +557,7 @@ public class WebPagePlugin extends Plugin {
             ret.put("shown", false);
             ret.put("closed", false);
             ret.put("challenge", true);
-            call.resolve(ret);
+            reply.ok(ret);
             end();
         }
 
@@ -517,14 +569,14 @@ public class WebPagePlugin extends Plugin {
             ret.put("url", lastUrl);
             ret.put("shown", shown);
             ret.put("closed", closedByUser);
-            call.resolve(ret);
+            reply.ok(ret);
             end();
         }
 
         void fail(String msg) {
             if (finished) return;
             finished = true;
-            call.reject(msg);
+            reply.err(msg);
             end();
         }
 

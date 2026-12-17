@@ -42,12 +42,12 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải. Nút "Tải xuống" tải cả truyện về máy (mỗi chương 3–5 giây, có ước lượng thời gian tải xong): gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc).',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Phân tích tên" ở trang truyện phân tích các chương đã tải và chạy nền: xong thì tự lưu các tên mới, bỏ qua tên dính chữ và từ thường; menu thanh trên → Phân tích Names xem tiến độ và mở lại bảng để duyệt. Nút "Tải xuống" ghi rõ số chương đã tải / tổng số, tải cả truyện về máy (mỗi chương 3–5 giây, có ước lượng thời gian), tải xong lần đầu thì tự tải lại các chương lỗi một lần: gói miễn phí 100 chương/ngày, Plus 500, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Menu thanh trên → Tải xuống xem các truyện đang tải (Pro tải 3 truyện cùng lúc). Gói Pro: mỗi truyện tự kiểm tra chương mới một lần mỗi ngày (mỗi truyện một giờ khác nhau), có chương mới thì tự tải.',
   },
   {
     icon: 'speaker',
     title: 'Nghe truyện',
-    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó.',
+    text: 'Bấm Nghe để đọc bằng giọng của máy, câu đang đọc được tô sáng và tự sang chương sau. Có thể tắt màn hình hoặc mở app khác; điều khiển ở thanh thông báo, màn hình khoá hoặc nút tai nghe. Tắt app khi đang nghe thì lần sau nghe tiếp đúng câu đó. Gói Pro có 10 giọng đọc AI tiếng Việt chạy trên máy (Cài đặt → Giọng đọc → Tải giọng AI, khoảng 90 MB, đọc thẳng không tạo file âm thanh).',
   },
   {
     icon: 'gauge',
@@ -66,7 +66,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'gem',
     title: 'Kim cương & Premium',
-    text: 'Xem quảng cáo để nhận kim cương (tối đa 10 lần/ngày), điểm danh mỗi ngày. Gói Plus/Pro bỏ toàn bộ quảng cáo.',
+    text: 'Xem quảng cáo để nhận kim cương (tối đa 10 lần/ngày), điểm danh mỗi ngày. Gói Plus/Pro bỏ toàn bộ quảng cáo. Gói Ultimate mua một lần: không quảng cáo, mở khoá mọi tính năng, dùng không giới hạn mãi mãi.',
   },
   {
     icon: 'mail',
@@ -140,8 +140,8 @@ export const GUIDE_EN: GuideSection[] = [
     title: 'Names and downloads',
     steps: [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
-      'On a story page, "Analyze Names" analyses the chapters already downloaded to your device.',
-      '"Download" on a story page saves the whole story (one chapter every 3–5 seconds; the Downloads list shows about how long is left). Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
+      'On a story page, "Analyze Names" analyses the chapters already downloaded to your device in the background, then saves the new names by itself (skipping names glued to a neighbouring word and common words). Menu → Analyze Names shows the progress and lets you review the results.',
+      '"Download" on a story page shows how many chapters are downloaded out of the total and saves the whole story (one chapter every 3–5 seconds; the Downloads list shows about how long is left). When the first pass ends, chapters that failed are tried once more. Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter.',
       'Menu → Downloads lists the stories downloading and waiting. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],
   },
@@ -153,6 +153,7 @@ export const GUIDE_EN: GuideSection[] = [
       'If there is no voice for your language, install one in Android Settings → Text-to-speech.',
       'Playback continues with the screen off or in other apps, and moves on to the next chapter by itself. Control it from the notification, the lock screen or your headphone buttons.',
       'If you close the app while listening, the next time you listen it picks up at the same sentence.',
+      'Pro includes 10 Vietnamese AI voices that run on your phone: Settings → Voice → Download AI voices (about 90 MB). They read directly and create no audio files; other languages keep using the phone voice.',
     ],
   },
   {
@@ -169,7 +170,8 @@ export const GUIDE_EN: GuideSection[] = [
     title: 'Diamonds & Premium',
     steps: [
       'Earn diamonds by watching an ad (up to 10 a day) and by checking in daily. Diamonds pay for extra EPUB/name exports.',
-      'Premium Plus and Pro remove all ads and unlock dark mode and backups.',
+      'Premium Plus and Pro remove all ads and unlock dark mode and backups. Pro also checks every story for new chapters once a day (each story at its own time) and downloads them by itself, and adds AI voices.',
+      'Ultimate is a one-time purchase: no ads, every feature unlocked, no limits, for good.',
     ],
   },
   {

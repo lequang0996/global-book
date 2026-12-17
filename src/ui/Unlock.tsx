@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { Modal, go, toast } from './kit';
 import { Icon } from './icons';
 import { t } from '../i18n';
-import { settings, isPro, isPremium, patchSettings, type Theme } from '../core/settings';
+import { settings, isPro, isPremium, isUltimate, patchSettings, type Theme } from '../core/settings';
 import { UNLOCK_COST, spendStones } from '../core/stones';
 import { ADS_TEST } from '../core/env';
 
@@ -30,7 +30,7 @@ export function exportsLeft(kind: ExportKind): { used: number; max: number } {
   const s = settings.value;
   const [mk, ck] = COUNTER[kind];
   // bản APK thử: xuất không giới hạn
-  const max = ADS_TEST ? Infinity : EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
+  const max = ADS_TEST || isUltimate() ? Infinity : EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
   return { used: s[mk] === month() ? s[ck] : 0, max };
 }
 
