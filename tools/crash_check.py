@@ -161,6 +161,18 @@ def web_has_test_units(z: zipfile.ZipFile, prefix: str) -> bool:
     return False
 
 
+def check_voice_split(z: zipfile.ZipFile, manifest: str, prefix: str) -> None:
+    """Giọng đọc mới (ONNX Runtime) chỉ nằm trong mô-đun tải theo nhu cầu `voice`: app chính không được mang thư viện của nó,
+    cũng không được khai báo thành phần của nó (lớp chỉ có trong mô-đun -> app tắt ngay khi mở)."""
+    data = z.read(manifest)
+    if b"ai.onnxruntime" in data or "ai.onnxruntime".encode("utf-16-le") in data:
+        fail(f"{manifest} khai báo thành phần của ONNX Runtime (vd. TelemetryInitializer): app tắt khi mở vì lớp nằm trong mô-đun voice")
+    elif any(n.startswith(prefix + "lib/") and "onnxruntime" in n for n in z.namelist()):
+        fail("app chính mang thư viện ONNX Runtime: phải nằm trong mô-đun voice (tải theo nhu cầu)")
+    else:
+        ok("app chính không mang ONNX Runtime (nằm trong mô-đun voice)")
+
+
 def check_16k(apk: str) -> None:
     za = sdk_tool("build-tools/*/zipalign", "build-tools/*/zipalign.exe")
     with zipfile.ZipFile(apk) as z:
@@ -200,6 +212,7 @@ def cmd_static(args: argparse.Namespace) -> int:
                 ok("APK dùng ID AdMob TEST của Google (app id + ad unit, bấm thoải mái)")
             else:
                 fail("APK không mang ID AdMob TEST: bản thử không bao giờ được hiện quảng cáo thật")
+            check_voice_split(z, "AndroidManifest.xml", "")
         check_16k(apk)
     if not aab:
         fail("không thấy AAB release (out/aab/*.aab)")
@@ -213,6 +226,9 @@ def cmd_static(args: argparse.Namespace) -> int:
                 fail("mã web của AAB mang ad unit TEST (VITE_ADS_TEST / secrets ADMOB_*)")
             else:
                 ok("AAB mang ID AdMob thật (app id + ad unit)")
+            check_voice_split(z, "base/manifest/AndroidManifest.xml", "base/")
+            if not any(n.startswith("voice/lib/") for n in z.namelist()):
+                fail("AAB thiếu mô-đun voice (giọng đọc mới)")
             if "base/assets/public/index.html" not in z.namelist():
                 fail("AAB không có giao diện web (base/assets/public/index.html)")
             # kho từ điển cache của CI (VITE_GB_DL_MIRROR) chỉ được có trong APK thử
