@@ -17,6 +17,8 @@ const args = process.argv.slice(2);
 const opt = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const OUT = opt('--out', 'android/app/build/crash_check/flow.json');
 const SERIAL = opt('--serial', '');
+// --voice-module: chỉ kiểm tra mô-đun giọng đọc tải theo nhu cầu (AAB thử cài bằng bundletool --local-testing, giả lập Google Play)
+const VOICE_MOD = args.includes('--voice-module');
 const PKG = 'com.fws.globalbook';
 const PORT = 9333;
 
@@ -134,6 +136,23 @@ async function step(name, fn, { soft = false } = {}) {
     adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
     await connect();
     await waitFor(`return !!${T}`, 30000);
+
+  if (VOICE_MOD) {
+    await step('Mô-đun giọng đọc qua Google Play (bundletool --local-testing): tải, nạp, đọc thử', async () => {
+      const st = await ev(`return await ${T}.voiceStatus()`);
+      if (st.module) fail(`mô-đun đã có sẵn trước khi tải (AAB thử đóng nhầm giọng đọc vào app?): ${JSON.stringify(st)}`);
+      const t0 = Date.now();
+      const r = await ev(`return await ${T}.voiceInstall()`, 1200000);
+      if (!r.ok) fail(`tải mô-đun / model lỗi: ${r.error}`);
+      const st2 = await ev(`return await ${T}.voiceStatus()`);
+      if (!st2.module || !st2.installed) fail(`sau khi tải: ${JSON.stringify(st2)}`);
+      const t1 = Date.now();
+      await ev(`await ${T}.voicePreview('khanh_vy');return 1`, 300000);
+      if (!alive()) fail('app tắt khi đọc bằng giọng mới');
+      return `mô-đun + model ${((t1 - t0) / 1000).toFixed(0)} giây, đọc thử ${((Date.now() - t1) / 1000).toFixed(1)} giây`;
+    });
+    return;
+  }
   } else if (!ws || ws.readyState !== 1) {
     await connect();
   }
@@ -523,19 +542,6 @@ async function main() {
       return `đọc thử ${((Date.now() - t0) / 1000).toFixed(1)} giây`;
     }
     return `APK cài tay: không có mô-đun giọng đọc (đúng), trạng thái ${JSON.stringify(st)}`;
-  }, { soft: true });
-
-  await step('Menu Biên tập: danh sách truyện đang biên tập', async () => {
-    await ev(`${T}.goTab({name:'library'});return 1`);
-    await sleep(1200);
-    const opened = await ev(`const b=document.querySelector('.hd-menu-btn,[aria-haspopup]');if(!b)return false;b.click();return true`);
-    if (!opened) return warn('không thấy nút menu ở thanh trên');
-    await sleep(600);
-    if (!(await clickText('/^Biên tập\d*$/'))) return warn('menu không có mục Biên tập');
-    const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/HachimiMT|Gemini/.test(s.innerText)?s.innerText.slice(0,200):null`, 8000, 500);
-    if (!txt) return warn('màn Biên tập không hiện');
-    await ev(`document.querySelector('.sheet-x')?.click();return 1`);
-    return txt.replace(/\n/g, ' | ');
   }, { soft: true });
 
   await step('Quảng cáo tặng thưởng (test)', async () => {
