@@ -142,6 +142,7 @@ export const GUIDE_EN: GuideSection[] = [
       'Names in the chapter you read and the next one are analysed on your device. The 👤 button in the reader lists them.',
       '"Download" on a story page does three steps for every chapter: it downloads the chapter, analyses its names (new names are saved to the story dictionary by themselves) and then edits it. Chapters you already downloaded are only analysed and edited. The button shows x/y chapters for each step.',
       'Downloads go one chapter every 3–5 seconds; the Downloads list shows about how long is left. When the first pass ends, chapters that failed are tried once more. Free: 100 chapters a day, Plus: 500, Pro: unlimited. Out of downloads? Buy more at 1 diamond per chapter. Stories imported from a file use "Edit whole story" (names + editing).',
+      '"Translate whole story" on a story page: pick a language and Gemini translates the Vietnamese edit of every chapter you have on the device (chapters not edited yet are edited first). It needs your Gemini API key; the bar shows x/y chapters translated.',
       'Names that may be glued to a neighbouring word or that match a common word are not saved by themselves: open the story dictionary → "skipped names" to review them and add the right ones.',
       'Menu → Downloads shows all three steps for every story. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
     ],

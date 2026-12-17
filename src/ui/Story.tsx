@@ -5,17 +5,19 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { t, lang } from '../i18n';
 import { Icon } from './icons';
-import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey, TextInput } from './kit';
+import { Cover, back, go, toast, confirmBox, Sheet, Seg, Switch, PageHeader, askGeminiKey, TextInput, Select } from './kit';
 import { dictStore } from '../core/qt/dict';
 import { storyTitle } from './Library';
 import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, textHeads, type Chapter, type Story as S, type StoryName } from '../core/db';
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
-import { enqueue, doneTick, dropStory, afterDownload, pipeCanEdit, editPending, cancelEdit } from '../core/queue';
+import { enqueue, doneTick, dropStory, afterDownload, pipeCanEdit, editPending, cancelEdit, queue, active } from '../core/queue';
 import { formatHeading } from '../core/text';
-import { translating, trKind, readingLang, isPro, settings, canEdit } from '../core/settings';
+import { translating, trKind, readingLang, isPro, settings, canEdit, canChooseReadLang, patchSettings } from '../core/settings';
 import { mtReady } from '../core/resources';
-import { usePipeCounts, pipeRows, PipeMeters } from './Pipeline';
+import { usePipeCounts, pipeRows, PipeMeters, trLabel } from './Pipeline';
+import { READ_LANGS } from '../core/langs';
+import { textCount, getText } from '../core/db';
 import { SkippedSheet } from './SkippedNames';
 import { langInfo } from '../core/langs';
 import { tx } from '../core/metaTr';
@@ -173,9 +175,10 @@ export function StoryPage({ id }: { id: string }) {
                     </span>
                     {pipeBusy && <span class="pipe-live" aria-hidden="true" />}
                   </span>
-                  {pc && <PipeMeters rows={pipeRows(story, pc)} busy={pipeBusy} />}
+                  {pc && <PipeMeters rows={pipeRows(story, pc, false)} busy={pipeBusy} />}
                 </button>
               )}
+              {canChooseReadLang() && canEdit(story) && <TranslateAllCard story={story} chs={chs} />}
               {story.kind === 'web' && (
                 <button class="action" onClick={onCheckNew} disabled={!!busy}>
                   {busy === 'new' ? <div class="spinner" /> : <Icon name="refresh" size={20} />} {t('checkNew')}
@@ -566,5 +569,79 @@ function ExportSheet({ story, onClose }: { story: S; onClose: () => void }) {
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Ngôn ngữ của "Dịch cả truyện" (nhớ trên máy): mặc định ngôn ngữ đọc, đọc tiếng Việt thì ngôn ngữ giao diện / English. */
+const trAllLang = signal(localStorage.getItem('gb.trAllLang') || '');
+const defaultTrLang = () => {
+  const r = readingLang();
+  if (r !== 'vi') return r;
+  const ui = settings.value.uiLang;
+  return ui && ui !== 'vi' && READ_LANGS.some((l) => l.code === ui) ? ui : 'en';
+};
+
+/**
+ * Dịch cả truyện (giao diện không phải tiếng Việt, truyện Trung): chọn ngôn ngữ, Gemini dịch bản biên tập tiếng Việt của các chương
+ * đã có (truyện online: chương đã tải; chương chưa biên tập thì biên tập trước). Cần API key Gemini.
+ */
+function TranslateAllCard({ story, chs }: { story: S; chs: Chapter[] }) {
+  const lang = READ_LANGS.some((l) => l.code === trAllLang.value && l.code !== 'vi') ? trAllLang.value : defaultTrLang();
+  const kind = `tr:${lang}` as const;
+  const tick = doneTick.value;
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void textCount(story.id, kind).then((x) => live && setN(x));
+    return () => void (live = false);
+  }, [story.id, kind, tick]);
+  const have = chs.filter((c) => story.kind !== 'web' || isDownloaded(c));
+  const busy = queue.value.some((j) => j.storyId === story.id && j.kind === kind) || active.value.some((j) => j.storyId === story.id && j.kind === kind);
+  const pick = (v: string) => {
+    trAllLang.value = v;
+    localStorage.setItem('gb.trAllLang', v);
+  };
+  const run = async () => {
+    if (!settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
+    if (!mtReady.value) return toast(t('mtMissing'), 4000);
+    if (!have.length) return toast(t('trAllNone'), 4000);
+    const done = new Set<number>();
+    for (const c of have) if (await getText(story.id, c.idx, kind)) done.add(c.idx);
+    const todo = have.filter((c) => c.number && !done.has(c.idx));
+    if (!todo.length) return toast(t('trAllDone', { l: langInfo(lang).native }));
+    if (!(await confirmBox(t('trAllConfirm', { n: todo.length, l: langInfo(lang).native })))) return;
+    enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind, user: true })));
+    void bgHint();
+    toast(t('trAllQueued', { n: todo.length, l: langInfo(lang).native }), 3500);
+    // đọc bằng ngôn ngữ khác: hỏi đổi ngôn ngữ đọc để xem bản dịch
+    if (readingLang() !== lang && (await confirmBox(t('trAllSwitch', { l: langInfo(lang).native }), { okText: t('trAllSwitchOk') }))) patchSettings({ readLang: lang });
+  };
+  return (
+    <div class={`action pipe tr-all${busy ? ' busy' : ''}`} data-tr-all={`${lang} ${n}/${have.length}`}>
+      <span class="pipe-head">
+        <span class="act-ic">
+          <Icon name="globe" size={20} />
+        </span>
+        <span class="act-body">
+          <span class="act-label">{t('trAll')}</span>
+          <small class="pipe-sub">{t('trAllSub')}</small>
+        </span>
+        {busy && <span class="pipe-live" aria-hidden="true" />}
+      </span>
+      <div class="tr-all-row">
+        <div class="grow">
+          <Select
+            value={lang}
+            title={t('trAllLang')}
+            options={READ_LANGS.filter((l) => l.code !== 'vi').map((l) => ({ v: l.code, label: l.native, sub: l.name !== l.native ? l.name : undefined }))}
+            onChange={pick}
+          />
+        </div>
+        <button class="btn btn-primary btn-sm" onClick={run} data-tr-all-run>
+          <Icon name="globe" size={16} /> {t('trAllRun')}
+        </button>
+      </div>
+      <PipeMeters rows={[{ key: 'tr', a: Math.min(n, have.length), b: have.length, label: trLabel(lang) }]} busy={busy} />
+    </div>
   );
 }

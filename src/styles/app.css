@@ -2273,16 +2273,21 @@ input[type='range'] {
   min-width: 74px;
   text-align: right;
   font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-3);
+  font-weight: 700;
+  color: var(--accent); /* dấu "/" xanh navy; số đã xong vàng, tổng đỏ */
   font-variant-numeric: tabular-nums;
 }
 .act-num b {
-  color: var(--ink);
+  color: var(--gold);
+  font-weight: 800;
+}
+/* tổng số chương: đỏ */
+.act-num em {
+  font-style: normal;
+  color: var(--danger);
   font-weight: 750;
 }
-.pipe-row.full > .icon,
-.pipe-row.full .act-num b {
+.pipe-row.full > .icon {
   color: var(--gold);
 }
 .pipe-row.full .act-bar i {
@@ -4727,4 +4732,28 @@ input[type='range'] {
 .dl-open .act-num b {
   display: inline;
   font-size: inherit;
+}
+/* Dịch cả truyện: chọn ngôn ngữ + nút Dịch */
+.action.pipe.tr-all {
+  cursor: default;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 14%, var(--surface)) 0%, var(--surface) 70%);
+}
+.tr-all .act-ic {
+  background: var(--gold);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--gold) 30%, transparent);
+}
+.tr-all-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tr-all-row .sel {
+  width: 100%;
+}
+.tr-all-row .btn {
+  flex: none;
+  gap: 6px;
+}
+.tr-all-row .btn .icon {
+  color: #fff;
 }

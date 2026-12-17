@@ -86,7 +86,10 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   thì chỉ phân tích Names. Giới hạn gói theo logic Tải xuống (lượt tải/ngày, số truyện cùng lúc); bước Names/biên tập không có giới hạn riêng.
   Trang truyện chỉ còn MỘT nút (truyện online "Tải xuống", truyện nhập từ máy "Biên tập cả truyện") với tiến độ x/y từng bước (`Pipeline.tsx`:
   `usePipeCounts`, `PipeMeters`, số chương đã phân tích = kết quả LAC lưu `ner3:` (`nerAnalyzedCount`)); menu thanh trên chỉ còn mục "Tải xuống"
-  (`Downloads.tsx`) gồm cả 3 bước (không còn mục Biên tập / Phân tích Names riêng). Tên bỏ qua khi tự lưu (dính chữ / trùng từ thường) được gom
+  (`Downloads.tsx`) gồm cả 3 bước (không còn mục Biên tập / Phân tích Names riêng). Số x/y: số đã xong màu vàng, dấu "/" xanh navy (`--accent`), tổng màu đỏ.
+  Giao diện không phải tiếng Việt: thêm thẻ "Dịch cả truyện" (`TranslateAllCard` trong `Story.tsx`): chọn ngôn ngữ (nhớ `gb.trAllLang`, mặc định ngôn ngữ đọc),
+  xếp việc `tr:<mã>` cho các chương đã có trên máy (cần API key Gemini, chương chưa biên tập thì biên tập trước), x/y số chương đã dịch (`textCount`),
+  dịch sang ngôn ngữ khác ngôn ngữ đọc thì hỏi đổi ngôn ngữ đọc. Tên bỏ qua khi tự lưu (dính chữ / trùng từ thường) được gom
   theo truyện (kv `ner:skip:<id>`, `getSkipped`/`addSkipped` trong `analyze.ts`) và xem / tự thêm ở Từ điển riêng của truyện → "tên bỏ qua" (`SkippedNames.tsx`).
 - Tab Bản dịch, và tab Biên tập của truyện không phải tiếng Trung (`needsGemini` trong `settings.ts`), bắt buộc có API key Gemini: chưa có thì không vào tab, chuyển thẳng đến ô nhập key
   trong Cài đặt (`route settings focus: 'gemini'`) sau hộp thoại giải thích (`askGeminiKey` trong `kit.tsx`, nút "Nhập API key" / Huỷ).

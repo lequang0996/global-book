@@ -185,6 +185,12 @@ export async function textHeads(storyId: string, kind: TextKind): Promise<Map<nu
   }
   return out;
 }
+/** Số chương đã có văn bản loại kind (chỉ đọc khoá, nhanh): tiến độ "Dịch cả truyện". */
+export async function textCount(storyId: string, kind: TextKind): Promise<number> {
+  const keys = await (await db()).getAllKeys('texts', IDBKeyRange.bound(`${storyId}|`, `${storyId}|\uffff`));
+  const tail = `|${kind}`;
+  return keys.filter((k) => String(k).endsWith(tail)).length;
+}
 export async function deleteText(storyId: string, idx: number, kind: TextKind) {
   await (await db()).delete('texts', textKey(storyId, idx, kind));
 }
