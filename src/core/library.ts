@@ -129,7 +129,8 @@ export async function repairNumbers(story: Story, chs: Chapter[], fromToc = fals
   const fixed = new Set<Chapter>();
   // bản cũ lưu tên chương mà mất số ("不怪她" thay vì "第1章 不怪她"): đọc lại mục lục trang nguồn MỘT lần và lấy số theo link chương
   // (mục lục là chuẩn: sửa cả số đã đoán sai theo vị trí). Chỉ khi người dùng mở trang truyện (fromToc), không chạy ở việc nền.
-  const lost = chs.some((c) => !c.number && !isNoticeTitle(c.title) && !isSideTitle(c.title));
+  // còn chương không số (kể cả tên giống thông báo: "請假了" có thể là chương thật) -> số các chương khác cũng có thể đã bị đoán sai
+  const lost = chs.some((c) => !c.number);
   const flag = `tocfix1:${story.id}`;
   if (fromToc && lost && !(await kvGet(flag, false))) {
     try {
