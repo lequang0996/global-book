@@ -121,6 +121,71 @@ export function cleanLines(lines: string[]): string[] {
   return out;
 }
 
+/**
+ * Tiền tố quyển / tập trước số chương ("第一卷 第3章 …", "卷二 12.…", "Quyển 2 Chương 5"): bỏ đi rồi mới đọc số chương.
+ */
+const VOL_PREFIX =
+  /^(?:第\s*[0-9０-９零〇一二三四五六七八九十百千万萬两兩]+\s*[卷部集篇]|卷\s*[0-9０-９零〇一二三四五六七八九十百千万萬两兩]+|(?:quyển|tập|volume|vol\.?|book)\s*\d+)(?:\s*[㐀-鿿]{1,20}(?=\s))?\s*[:：、.\-–—]*\s+/i;
+export const stripVolume = (s: string) => {
+  const r = s.replace(VOL_PREFIX, '');
+  return r !== s && r.trim() ? r.trim() : s;
+};
+/** Số Ả Rập đứng đầu + dấu ngăn ("1.齊彧", "12、聚首", "3 - 標題"): chỉ dùng cho mục lục trang nguồn / dòng đầu nội dung. */
+export const LEAD_NUM = /^\s*([0-9０-９]{1,5})\s*[.．、:：\-–—_)）]\s*(.+)$/;
+export const halfDigits = (s: string) => s.replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0));
+
+/** Chương thông báo của tác giả (cảm tạ, xin nghỉ, lên kệ, sách mới…): không đánh số, không biên tập. */
+const NOTICE =
+  /感言|請假|请假|公告|通知|說明|说明|上架|單章|单章|新書|新书|推薦|推荐|月票|求票|致謝|致谢|聲明|声明|作者的話|作者的话|作者有話|作者有话|休息|斷更|断更|lời cảm tạ|thông báo|xin nghỉ|cảm nghĩ/i;
+/** Ghi chú của tác giả ở cuối tên chương: "（4.1K字-求訂閱）", "(感謝盟主xx！)", "【求月票】". */
+const AUTHOR_NOTE = /\s*[（(【\[][^）)】\]]*(?:字|求|感謝|感谢|月票|訂閱|订阅|加更|盟主|打賞|打赏)[^）)】\]]*[）)】\]]\s*$/;
+export const cleanTocTitle = (title: string) => {
+  const s = (title || '').replace(AUTHOR_NOTE, '').trim();
+  return s || (title || '').trim();
+};
+export const isNoticeTitle = (title: string) => NOTICE.test(cleanTocTitle(title));
+/** Chương phụ có nội dung truyện nhưng không mang số (mở đầu, ngoại truyện, vĩ thanh…): biên tập được, không đánh số theo vị trí. */
+const SIDE = /^(?:序|楔子|引子|番外|外傳|外传|尾聲|尾声|後記|后记|終章|终章|大結局|大结局|prologue|epilogue|extra|side story)/i;
+export const isSideTitle = (title: string) => SIDE.test((title || '').trim());
+/** Chương được biên tập khi người dùng bấm (Tải xuống / Biên tập cả truyện / Dịch cả truyện): mọi chương trừ thông báo. */
+export const userEditable = (c: { number: string; title: string }) => !!c.number || !isNoticeTitle(c.title);
+
+/**
+ * Nguồn hay lặp tiêu đề ở đầu nội dung chương ("第1章 齊彧", "1.齊彧", "Chương 1", hoặc chỉ tên chương): bỏ tối đa 2 dòng đầu
+ * trùng số chương / trùng tên chương, để mọi tab (Convert, biên tập, dịch, EPUB) chỉ còn một tiêu đề chuẩn "Chương X: Tên".
+ */
+export function dropRepeatHeading(body: string[], num: string, title: string): string[] {
+  const n = chapterNumberInt(num);
+  const norm = (x: string) => x.replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+  const tt = norm(title || '');
+  let i = 0;
+  let seen = 0;
+  while (i < body.length && seen < 2) {
+    const l = (body[i] || '').trim();
+    if (!l) {
+      i++; // dòng trống trước tiêu đề lặp
+      continue;
+    }
+    seen++;
+    if (l.length > 80) {
+      while (i > 0 && (body[i - 1] || '').trim() === '') i--;
+      break;
+    }
+    const h = parseHeading(l);
+    const lead = l.length <= 40 ? LEAD_NUM.exec(l) : null;
+    const ln = h ? h.num : lead ? chapterNumberInt(halfDigits(lead[1])) : null;
+    // chỉ trùng tên (không có số): dòng không được kết thúc như một câu ("兇殺！" là nội dung)
+    const sameTitle = tt.length >= 2 && norm(l) === tt && !/[。！？!?…」”"']$/.test(l);
+    if (!((n !== null && ln === n) || sameTitle)) {
+      while (i > 0 && (body[i - 1] || '').trim() === '') i--; // chỉ bỏ các dòng tiêu đề lặp phía trước
+      break;
+    }
+    i++;
+  }
+  if (i) while (i < body.length && !(body[i] || '').trim()) i++;
+  return i ? body.slice(i) : body;
+}
+
 export class ChapterSplitter {
   private patterns: RegExp[] = [];
   constructor(patterns: ChapterPattern[] = DEFAULT_CHAPTER_PATTERNS) {
@@ -136,11 +201,15 @@ export class ChapterSplitter {
   }
 
   matchHeading(line: string): [string, string] | null {
-    const s = line.replace(/^﻿/, '').replace(/　/g, ' ').trim();
-    if (!s || s.length > MAX_HEADING_LEN) return null;
-    for (const rx of this.patterns) {
-      const m = rx.exec(s);
-      if (m) return [m[1] || '', (m[2] || '').trim()];
+    const s0 = line.replace(/^﻿/, '').replace(/　/g, ' ').trim();
+    if (!s0 || s0.length > MAX_HEADING_LEN) return null;
+    // thử nguyên dòng, rồi bỏ tiền tố quyển ("第一卷 第3章 …")
+    for (const s of [s0, stripVolume(s0)]) {
+      for (const rx of this.patterns) {
+        const m = rx.exec(s);
+        if (m) return [m[1] || '', (m[2] || '').trim()];
+      }
+      if (s === stripVolume(s0) && s === s0) break;
     }
     return null;
   }
@@ -201,7 +270,7 @@ const HEADING_RES: RegExp[] = [
 ];
 
 export function parseHeading(line: string): { num: number; title: string } | null {
-  const s = (line || '').replace(/　/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = stripVolume((line || '').replace(/　/g, ' ').replace(/\s+/g, ' ').trim());
   if (!s || s.length > 160) return null;
   for (const rx of HEADING_RES) {
     const m = rx.exec(s);

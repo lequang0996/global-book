@@ -4,7 +4,7 @@ import {
   getText, listChapters, listStories, putChapters, putStory, putText, getStory, type Chapter, type Story, type Lang,
 } from './db';
 import { appConfig } from './config';
-import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines } from './text';
+import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines, dropRepeatHeading, stripVolume, LEAD_NUM, halfDigits, isNoticeTitle, isSideTitle, cleanTocTitle } from './text';
 import { parseEpub } from './epub';
 import { siteFor, webBookKey, stripFilter } from './web/site';
 import { settings } from './settings';
@@ -41,33 +41,91 @@ function newStory(p: Partial<Story> & Pick<Story, 'name' | 'lang' | 'kind'>): St
 }
 
 /**
- * Tiêu đề trong mục lục trang nguồn: mẫu chương của cấu hình (第X章…), không khớp thì số Ả Rập đứng đầu + dấu ngăn
- * ("1.齊彧", "12、聚首", "3 - 標題"): mỗi mục của mục lục là một chương nên số đứng đầu chính là số chương.
+ * Tiêu đề trong mục lục trang nguồn: mẫu chương của cấu hình (第X章…, kể cả có tiền tố quyển "第一卷 第3章"), không khớp thì
+ * số Ả Rập đứng đầu + dấu ngăn ("1.齊彧", "12、聚首", "3 - 標題"): mỗi mục của mục lục là một chương nên số đứng đầu là số chương.
+ * Chương phụ (序章, 楔子, 番外…) không có số: giữ nguyên tên.
  */
-const LEAD_NUM = /^\s*([0-9０-９]{1,5})\s*[.．、:：\-–—_)）]\s*(.+)$/;
+const NO_ZHANG = /^第\s*([0-9０-９]{1,5})\s*[\s.．、:：]\s*(.+)$/; // "第354 没什么不可能" (thiếu chữ 章)
 export function tocHeading(splitter: ChapterSplitter, title: string): [string, string] | null {
-  const h = splitter.matchHeading(title);
-  if (h) return [h[0], h[1]];
-  const m = LEAD_NUM.exec(title || '');
-  return m ? [m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)), m[2].trim()] : null;
+  let h: [string, string] | null = splitter.matchHeading(title);
+  if (!h) {
+    const s = stripVolume(title || '');
+    const m = LEAD_NUM.exec(s) || NO_ZHANG.exec(s);
+    if (m) h = [halfDigits(m[1]), m[2].trim()];
+  }
+  if (!h) return null;
+  return [h[0], dropLeadNum(h[1], h[0])];
 }
-/** Chương của truyện online lưu từ bản cũ chưa nhận ra số ("1.齊彧" -> number rỗng): sửa lại số + tên (lưu trên máy). */
+/** Tên chương lặp lại số ("第161章 161.一碟一碟"): bỏ số lặp. */
+function dropLeadNum(title: string, num: string): string {
+  const m = LEAD_NUM.exec(title);
+  return m && chapterNumberInt(halfDigits(m[1])) === chapterNumberInt(num) ? m[2].trim() : title;
+}
+
+/**
+ * Mục lục trang nguồn có chương không ghi số (tác giả bỏ đánh số giữa chừng, hoặc cả truyện chỉ có tên): mỗi mục của mục lục là
+ * một chương, nên đánh số theo vị trí = số của chương trước + 1 (cả truyện không có số thì từ 1). Không đánh số chương thông báo
+ * (cảm tạ, xin nghỉ…) và chương phụ (序章, 楔子, 番外…). `prev`: các chương đã có trước đó (thêm chương mới vào cuối).
+ * Trả về các chương đã đổi.
+ */
+export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
+  const all = [...prev, ...chs];
+  const anyNum = all.some((c) => c.number && chapterNumberInt(c.number) !== null);
+  let last: number | null = anyNum ? null : 0;
+  for (const c of prev) {
+    const n = chapterNumberInt(c.number);
+    if (n !== null) last = n;
+  }
+  const out = new Set<Chapter>();
+  for (const c of chs) {
+    const ct = cleanTocTitle(c.title); // bỏ ghi chú của tác giả cuối tên ("（4.1K字-求訂閱）")
+    if (ct !== c.title) {
+      c.title = ct;
+      c.viTitle = '';
+      out.add(c);
+    }
+    const n = chapterNumberInt(c.number);
+    if (n !== null) {
+      last = n;
+      continue;
+    }
+    if (c.number || last === null || isNoticeTitle(c.title) || isSideTitle(c.title)) continue;
+    last += 1;
+    c.number = String(last);
+    out.add(c);
+  }
+  return [...out];
+}
+
+/**
+ * Truyện online lưu từ bản cũ: nhận lại số chương ("1.齊彧", "第354 …", số lặp trong tên, chương không ghi số đánh theo vị trí),
+ * lưu trên máy. Chạy lại không đổi gì (chỉ sửa chương chưa có số / tên còn số lặp).
+ */
 export async function repairNumbers(story: Story, chs: Chapter[]): Promise<Chapter[]> {
   if (story.kind !== 'web') return [];
-  const fixed: Chapter[] = [];
+  const fixed = new Set<Chapter>();
   for (const c of chs) {
-    if (c.number) continue;
-    const m = LEAD_NUM.exec(c.title || '');
-    if (!m) continue;
-    const n = chapterNumberInt(m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0)));
-    if (n === null) continue;
+    if (c.number) {
+      const t2 = dropLeadNum(c.title, c.number);
+      if (t2 !== c.title) {
+        c.title = t2;
+        c.viTitle = '';
+        fixed.add(c);
+      }
+      continue;
+    }
+    const s = stripVolume(c.title || '');
+    const m = LEAD_NUM.exec(s) || NO_ZHANG.exec(s);
+    const n = m ? chapterNumberInt(halfDigits(m[1])) : null;
+    if (!m || n === null) continue;
     c.number = String(n);
     c.title = m[2].trim();
     c.viTitle = '';
-    fixed.push(c);
+    fixed.add(c);
   }
-  if (fixed.length) await putChapters(fixed);
-  return fixed;
+  for (const c of numberToc(chs)) fixed.add(c);
+  if (fixed.size) await putChapters([...fixed]);
+  return [...fixed];
 }
 
 function chapterFrom(storyId: string, idx: number, num: string, title: string, url = '', hasSource = true): Chapter {
@@ -198,6 +256,7 @@ export async function importUrl(url: string): Promise<Story> {
     const h = tocHeading(splitter, t.title);
     return chapterFrom(story.id, i, h ? h[0] : '', h ? h[1] : t.title, t.url, false);
   });
+  numberToc(chs);
   story.chapterCount = chs.length;
   story.viName = await viOf(story.name);
   if (story.author) story.viAuthor = (await viOf(story.author)) || undefined;
@@ -264,6 +323,7 @@ export async function addTocItems(story: Story, items: { u: string; t: string }[
     const h = tocHeading(splitter, it.t);
     add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : it.t, it.u, false));
   }
+  numberToc(add, chs);
   if (add.length) {
     await putChapters(add);
     story.chapterCount = chs.length + add.length;
@@ -291,6 +351,7 @@ export async function checkNewChapters(story: Story): Promise<number> {
     const h = tocHeading(splitter, t.title);
     add.push(chapterFrom(story.id, idx++, h ? h[0] : '', h ? h[1] : t.title, t.url, false));
   }
+  numberToc(add, chs);
   if (add.length) {
     await putChapters(add);
     story.chapterCount = chs.length + add.length;
@@ -392,7 +453,7 @@ export function sourceHeading(story: Story, ch: Chapter): string {
 export const reorderOn = (story: Story) => story.reorder ?? settings.value.qtReorder !== false;
 
 export async function convertChapter(story: Story, ch: Chapter): Promise<LineResult[]> {
-  const body = junk().apply(await ensureSource(story, ch));
+  const body = dropRepeatHeading(junk().apply(await ensureSource(story, ch)), ch.number, ch.title);
   if (story.lang !== 'zh') {
     const head = formatHeading(ch.number, ch.title);
     return [head, ...body].map((t) => ({ src: t, text: t, tokens: [] }));
@@ -418,7 +479,7 @@ export async function convertChapter(story: Story, ch: Chapter): Promise<LineRes
  */
 async function convertMany(story: Story, items: { ch: Chapter; src: string[] }[]): Promise<string[][]> {
   const jc = junk();
-  const bodies = items.map((it) => jc.apply(it.src));
+  const bodies = items.map((it) => dropRepeatHeading(jc.apply(it.src), it.ch.number, it.ch.title));
   if (story.lang !== 'zh') return items.map((it, k) => [formatHeading(it.ch.number, it.ch.title), ...bodies[k]]);
   const names = await dictStore.storyNames(story.id);
   const all: string[] = [];

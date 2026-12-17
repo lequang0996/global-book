@@ -23,6 +23,12 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
 - Không commit keystore, mật khẩu, `.env*`, `keystore.properties`.
 - CI chỉ trả 2 artifact: `globalbook-release-aab` (AdMob thật) và `globalbook-release-apk` (AdMob test).
 - Mọi chương sau convert/biên tập phải có tiêu đề dạng `Chương X: Tên` (`normalizeHeading`/`ensureHeading` trong `src/core/text.ts`).
+  Số chương: mục lục trang nguồn đọc bằng `tocHeading` (`library.ts`: mẫu chương của cấu hình, bỏ tiền tố quyển `stripVolume` ("第一卷 第3章"),
+  "1.Tên", "第354 Tên", bỏ số lặp trong tên "第161章 161.Tên"); chương không ghi số đánh theo vị trí (`numberToc`: số chương trước + 1, trừ thông báo
+  `isNoticeTitle` và chương phụ 序章/楔子/番外… `isSideTitle`); bỏ ghi chú tác giả cuối tên ("（4.1K字-求訂閱）", `cleanTocTitle`); truyện đã lưu được sửa
+  bằng `repairNumbers` (mở trang truyện / Tải xuống). Bấm Tải xuống / Biên tập cả truyện / Dịch cả truyện biên tập mọi chương trừ thông báo (`userEditable`).
+  Tiêu đề lặp ở đầu nội dung (cùng số chương hoặc cùng tên) bị bỏ ở mọi bản (`dropRepeatHeading`: convert, biên tập, EPUB).
+  CI (`flow_check`, `tocCheck`) đọc mục lục thật của mỗi nguồn, cảnh báo khi < 80% chương có số.
 - Prompt biên tập không được chứa nội dung 18+ (`stripAdult` trong `src/core/config.ts`).
 - Ngôn ngữ đọc (Cài đặt, và trong trình đọc: nút chọn bản → "Ngôn ngữ đọc"; `READ_LANGS` trong `src/core/langs.ts`; mặc định theo ngôn ngữ giao diện;
   giao diện tiếng Việt thì luôn đọc tiếng Việt và ẩn mọi phần chọn ngôn ngữ đọc/bản dịch, `canChooseReadLang`): tiếng Việt = bản biên tập; ngôn ngữ khác

@@ -422,7 +422,20 @@ async function main() {
         await ev(`${T}.goTab({name:'library'});return 1`);
         return warn('không có danh sách (trang chặn máy ảo hoặc Cloudflare đòi xác minh)');
       }
-      if (webId) return `${n} truyện`;
+      // số chương đọc được từ mục lục thật (第X章 / "1.Tên" / có quyển): thiếu nhiều thì trang đã đổi cách ghi tên chương
+      let numInfo = '';
+      let numWarn = '';
+      try {
+        const r = await ev(`return await ${T}.tocCheck('${url}')`, 120000);
+        if (r && r.total) {
+          numInfo = `, mục lục ${r.numbered}/${r.total} chương có số`;
+          if (r.numbered < r.total * 0.8) numWarn = `chỉ ${r.numbered}/${r.total} chương nhận ra số chương (${r.book}): ${r.miss.join(' | ')}`;
+        }
+      } catch (e) {
+        numInfo = `, không đọc được mục lục (${String(e).slice(0, 80)})`;
+      }
+      if (numWarn) return warn(`${n} truyện, ${numWarn}`);
+      if (webId) return `${n} truyện${numInfo}`;
       await ev(`document.querySelectorAll('.book')[0].click();return 1`);
       if (!(await waitFor(`return [...document.querySelectorAll('button')].some(b=>/Thêm vào thư viện/.test(b.textContent)&&!b.disabled)`, 60000))) return warn(`${n} truyện, nhưng không mở được thông tin truyện`);
       await clickText('/Thêm vào thư viện/');
@@ -431,7 +444,7 @@ async function main() {
       await ev(`${T}.go({name:'reader',id:'${webId}',idx:0});return 1`);
       if (!(await waitFor(`return document.querySelectorAll('.reader-body p[data-line]').length>3`, 90000, 2000))) return warn(`${n} truyện, đã thêm vào thư viện, nhưng chương 1 không tải được`);
       await ev(`${T}.back();return 1`);
-      return `${n} truyện, đã thêm 1 truyện và đọc chương 1`;
+      return `${n} truyện, đã thêm 1 truyện và đọc chương 1${numInfo}`;
     }, { soft: true });
   }
 

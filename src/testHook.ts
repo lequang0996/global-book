@@ -15,7 +15,10 @@ import { Preferences } from '@capacitor/preferences';
 import { integrity } from './core/guard';
 import { autoNames, getSkipped } from './core/ner/analyze';
 import { setTestTier } from './core/billing';
-import { Engine } from './core/web/site';
+import { Engine, siteFor } from './core/web/site';
+import { tocHeading, numberToc } from './core/library';
+import { ChapterSplitter } from './core/text';
+import { appConfig } from './core/config';
 import { installVoices, voiceError } from './core/voices';
 
 export function installTestHook() {
@@ -57,6 +60,25 @@ export function installTestHook() {
       return st ? autoNames(st, (await listChapters(id)).map((c) => c.idx)) : -1;
     },
     skipped: (id: string) => getSkipped(id),
+    // CI: mục lục thật của truyện đầu tiên trong danh sách của nguồn -> bao nhiêu chương nhận ra số chương (tocHeading)
+    tocCheck: async (url: string) => {
+      const site = siteFor(url);
+      if (!site) throw new Error('no adapter');
+      const tabs = await site.tabs();
+      const { items } = await site.list(tabs[0]?.input ?? '', 1);
+      if (!items.length) throw new Error('empty list');
+      const toc = await site.toc(items[0].link);
+      const sp = new ChapterSplitter(appConfig.value.chapterPatterns);
+      // như khi thêm truyện: số trong tên chương, rồi đánh số theo vị trí cho chương không ghi số (trừ thông báo / chương phụ)
+      const chs = toc.map((x, i) => {
+        const h = tocHeading(sp, x.title);
+        return { storyId: '', idx: i, number: h ? h[0] : '', title: h ? h[1] : x.title, viTitle: '', url: x.url, hasSource: false, edited: false, error: '' };
+      });
+      const fromTitle = chs.filter((c) => c.number).length;
+      numberToc(chs);
+      const miss = chs.filter((c) => !c.number);
+      return { book: items[0].name, total: toc.length, fromTitle, numbered: toc.length - miss.length, miss: miss.slice(0, 5).map((c) => c.title) };
+    },
     setTestTier,
     voiceStatus: () => Engine.voiceStatus(),
     /** tải model giọng AI (CI: từ kho cache của CI) và chờ xong; trả nguồn đã dùng */

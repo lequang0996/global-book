@@ -14,6 +14,7 @@ import type { CancelToken } from './gemini';
 import { dictStore } from './qt/dict';
 import { ensureSource, repairNumbers } from './library';
 import { autoNames, nerDone } from './ner/analyze';
+import { userEditable } from './text';
 
 export interface Job {
   storyId: string;
@@ -265,7 +266,7 @@ export async function afterDownload(storyId: string, idxs: number[]) {
   if (pipeCanEdit(story)) {
     const kind: Job['kind'] = translating() ? trKind() : 'edit';
     const jobs = chs
-      .filter((c) => c.number && !(kind === 'edit' && c.edited)) // chương không có số: không tự biên tập
+      .filter((c) => userEditable(c) && !(kind === 'edit' && c.edited)) // người dùng bấm: mọi chương trừ thông báo của tác giả
       .map((c): Job => ({ storyId, idx: c.idx, kind, user: true }))
       .filter((j) => !failedToday(j));
     enqueue(jobs);

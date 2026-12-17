@@ -12,7 +12,7 @@ import { getStory, listChapters, deleteStory, listNames, putNames, deleteName, t
 import { checkNewChapters, collectExport, refreshStories, fillViTitles, ensureIntro, repairNumbers } from '../core/library';
 import { buildEpub, bytesToBase64, compactCover } from '../core/epubWrite';
 import { enqueue, doneTick, dropStory, afterDownload, pipeCanEdit, editPending, cancelEdit, queue, active } from '../core/queue';
-import { formatHeading } from '../core/text';
+import { formatHeading, userEditable } from '../core/text';
 import { translating, trKind, readingLang, isPro, settings, canEdit, canChooseReadLang, patchSettings } from '../core/settings';
 import { mtReady } from '../core/resources';
 import { usePipeCounts, pipeRows, PipeMeters, trLabel } from './Pipeline';
@@ -82,7 +82,7 @@ export function StoryPage({ id }: { id: string }) {
     const missing = chs.filter((c) => !isDownloaded(c));
     const have = chs.filter((c) => isDownloaded(c));
     const editable = pipeCanEdit(story);
-    const todo = story.lang !== 'zh' ? [] : editable ? have.filter((c) => c.number && !c.edited) : have;
+    const todo = story.lang !== 'zh' ? [] : editable ? have.filter((c) => userEditable(c) && !c.edited) : have;
     if (!missing.length && !todo.length) return toast(t('pipeAllDone', { n: chs.length }));
     if (todo.length) await afterDownload(story.id, todo.map((c) => c.idx));
     if (missing.length) {
@@ -97,7 +97,7 @@ export function StoryPage({ id }: { id: string }) {
   const onEditAll = async () => {
     if (translating() && !settings.value.geminiKeys.some((k) => k.trim())) return void askGeminiKey(t('needGeminiKey'), t('enterGeminiKey'));
     if (!mtReady.value) return toast(t('mtMissing'), 4000);
-    const todo = chs.filter((c) => !c.edited && c.number);
+    const todo = chs.filter((c) => !c.edited && userEditable(c));
     if (!todo.length) return;
     if (!(await confirmBox(t('editAllConfirm', { n: todo.length })))) return;
     const kind = translating() ? trKind() : 'edit';
@@ -608,7 +608,7 @@ function TranslateAllCard({ story, chs }: { story: S; chs: Chapter[] }) {
     if (!have.length) return toast(t('trAllNone'), 4000);
     const done = new Set<number>();
     for (const c of have) if (await getText(story.id, c.idx, kind)) done.add(c.idx);
-    const todo = have.filter((c) => c.number && !done.has(c.idx));
+    const todo = have.filter((c) => userEditable(c) && !done.has(c.idx));
     if (!todo.length) return toast(t('trAllDone', { l: langInfo(lang).native }));
     if (!(await confirmBox(t('trAllConfirm', { n: todo.length, l: langInfo(lang).native })))) return;
     enqueue(todo.map((c) => ({ storyId: story.id, idx: c.idx, kind, user: true })));

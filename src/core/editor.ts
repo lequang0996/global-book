@@ -16,7 +16,7 @@ import { convertChapter, ensureSource, touchStory } from './library';
 import { tidyLines, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
 import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, truncation, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
-import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt } from './text';
+import { ensureHeading, normalizeHeading, formatHeading, parseHeading, chapterNumberInt, dropRepeatHeading } from './text';
 
 export type Log = (m: string) => void;
 
@@ -63,7 +63,7 @@ export async function editChapter(story: Story, ch: Chapter, cancel: CancelToken
     zhBody = conv.slice(1).map((r) => r.src);
     names = namesPattern(conv.flatMap((r) => r.tokens.filter((k) => k.kind === 'name' || k.kind === 'story').map((k) => r.text.slice(k.os, k.oe))));
   } else {
-    const body = new JunkCleaner(cfg).apply(src);
+    const body = dropRepeatHeading(new JunkCleaner(cfg).apply(src), ch.number, ch.title);
     lines = [heading(story, ch), ...body];
   }
   if (!lines.some((l) => l.trim())) throw new Error('EMPTY_CHAPTER');
