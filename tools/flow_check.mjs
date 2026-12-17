@@ -52,6 +52,8 @@ async function connect() {
   ws = null;
   for (let k = 0; k < 30; k++) {
     const pid = adb('shell', 'pidof', PKG).split(/\s+/)[0];
+    // máy ảo: hệ thống có thể giết app khi tiến trình Google Play Services chết (FontsProvider "dying proc"): mở lại
+    if (!pid && k % 5 === 4) adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
     if (pid) {
       adb('forward', '--remove', `tcp:${PORT}`);
       adb('forward', `tcp:${PORT}`, `localabstract:webview_devtools_remote_${pid}`);
