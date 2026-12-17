@@ -165,6 +165,8 @@ def check_voice(z: zipfile.ZipFile, manifest: str, prefix: str, what: str) -> No
     """Giọng đọc mới (ONNX Runtime + KorvaTTS) đóng thẳng trong app: phải có thư viện ONNX Runtime, manifest không khai báo
     bộ gửi thống kê (TelemetryInitializer) của nó."""
     data = z.read(manifest)
+    if b"splitcompat" in data.lower() or "splitcompat".encode("utf-16-le") in data.lower():
+        fail(f"{what}: manifest còn dùng SplitCompatApplication (thư viện Play Feature Delivery đã bỏ): app tắt ngay khi mở")
     if b"ai.onnxruntime" in data or "ai.onnxruntime".encode("utf-16-le") in data:
         fail(f"{what}: manifest khai báo thành phần ONNX Runtime (telemetry) chưa bỏ")
     elif any(n.startswith(prefix + "lib/") and "onnxruntime" in n for n in z.namelist()):
