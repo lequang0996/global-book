@@ -63,19 +63,15 @@ function dropLeadNum(title: string, num: string): string {
 }
 
 /**
- * Mục lục trang nguồn có chương không ghi số (tác giả bỏ đánh số giữa chừng, hoặc cả truyện chỉ có tên): mỗi mục của mục lục là
- * một chương, nên đánh số theo vị trí = số của chương trước + 1 (cả truyện không có số thì từ 1). Không đánh số chương thông báo
+ * Mục lục trang nguồn có chương không ghi số (tác giả bỏ đánh số giữa chừng, cả truyện chỉ có tên, hoặc bản cũ lưu tên không kèm số):
+ * mỗi mục của mục lục là một chương. Khoảng trống giữa hai chương có số khớp đúng vị trí (hoặc đoạn đầu mà chương có số đầu tiên
+ * mang đúng số thứ tự) thì đánh theo vị trí; còn lại = số của chương trước + 1 (cả truyện không có số thì từ 1), trừ chương thông báo
  * (cảm tạ, xin nghỉ…) và chương phụ (序章, 楔子, 番外…). `prev`: các chương đã có trước đó (thêm chương mới vào cuối).
  * Trả về các chương đã đổi.
  */
 export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
   const all = [...prev, ...chs];
-  const anyNum = all.some((c) => c.number && chapterNumberInt(c.number) !== null);
-  let last: number | null = anyNum ? null : 0;
-  for (const c of prev) {
-    const n = chapterNumberInt(c.number);
-    if (n !== null) last = n;
-  }
+  const mine = new Set(chs);
   const out = new Set<Chapter>();
   for (const c of chs) {
     const ct = cleanTocTitle(c.title); // bỏ ghi chú của tác giả cuối tên ("（4.1K字-求訂閱）")
@@ -84,15 +80,35 @@ export function numberToc(chs: Chapter[], prev: Chapter[] = []): Chapter[] {
       c.viTitle = '';
       out.add(c);
     }
+  }
+  const set = (c: Chapter, n: number) => {
+    if (!mine.has(c) || c.number) return;
+    c.number = String(n);
+    out.add(c);
+  };
+  // 1) khoảng trống khớp đúng vị trí: chương có số a ở vị trí i, b ở vị trí j, b - a = j - i -> các chương giữa là a+1…b-1
+  //    (đoạn đầu: chương đầu tiên có số b ở vị trí j, b = j + 1 -> các chương trước là 1…j). Khớp thì đánh cả chương tên giống thông báo.
+  let pi = -1;
+  let pa = 0;
+  all.forEach((c, j) => {
+    const b = chapterNumberInt(c.number);
+    if (b === null) return;
+    if (j - pi > 1 && b - pa === j - pi) for (let k = pi + 1; k < j; k++) set(all[k], pa + (k - pi));
+    pi = j;
+    pa = b;
+  });
+  // 2) còn lại: số của chương trước + 1 (cả truyện không có số thì từ 1), trừ thông báo / chương phụ
+  const anyNum = all.some((c) => chapterNumberInt(c.number) !== null);
+  let last: number | null = anyNum ? null : 0;
+  for (const c of all) {
     const n = chapterNumberInt(c.number);
     if (n !== null) {
       last = n;
       continue;
     }
-    if (c.number || last === null || isNoticeTitle(c.title) || isSideTitle(c.title)) continue;
+    if (c.number || last === null || !mine.has(c) || isNoticeTitle(c.title) || isSideTitle(c.title)) continue;
     last += 1;
-    c.number = String(last);
-    out.add(c);
+    set(c, last);
   }
   return [...out];
 }
