@@ -89,7 +89,7 @@ public class ReaderAudioPlugin extends Plugin {
             call.getBoolean("autoNext", true)
         );
         p.setNotifText(call.getString("text", ""));
-        p.setAi(call.getString("aiVoice", ""), call.getInt("aiSteps", 4));
+        p.setAi(call.getString("aiVoice", ""), call.getInt("aiSteps", 16));
     }
 
     @PluginMethod
@@ -115,9 +115,15 @@ public class ReaderAudioPlugin extends Plugin {
     // trạng thái thật của cửa sổ. Chỉ vài giây mỗi chương (không báo liên tục mỗi 3 giây như bản cũ, tốn pin).
     private static final long WAKE_MAX = 90_000;
     private long wakeUntil = 0;
+    /**
+     * Đang có việc biên tập / phân tích Names (JS báo qua keepAlive): giữ WebView chạy suốt tới khi hết việc. Đo trên Redmi: tắt màn hình
+     * ~1 phút là JS đứng, chương đã tải không được biên tập tới khi mở màn hình. Chỉ khi có việc; hết việc thì trả lại trạng thái thật.
+     */
+    private boolean hold = false;
     private final Runnable wakeTick = new Runnable() {
         @Override
         public void run() {
+            if (hold) wakeUntil = System.currentTimeMillis() + WAKE_MAX;
             if (System.currentTimeMillis() > wakeUntil) {
                 endWake();
                 return;
@@ -147,7 +153,7 @@ public class ReaderAudioPlugin extends Plugin {
     /** JS đã nạp xong (hoặc dừng nghe): trả lại trạng thái thật của cửa sổ WebView sau 1 giây. */
     void endWake() {
         ui.post(() -> {
-            if (wakeUntil == 0) return;
+            if (wakeUntil == 0 || hold) return;
             wakeUntil = 0;
             ui.removeCallbacks(wakeTick);
             ui.postDelayed(() -> {
@@ -202,8 +208,10 @@ public class ReaderAudioPlugin extends Plugin {
 
     @PluginMethod
     public void setSleep(PluginCall call) {
-        Double at = call.getDouble("at");
-        TtsPlayer.get(getContext()).setSleep(at == null ? 0 : at.longValue(), call.getBoolean("chapter", false));
+        // giờ hẹn là mốc thời gian (ms) lớn hơn int: JSON đọc thành Long, call.getDouble trả null (lỗi cũ: hẹn giờ không bao giờ chạy)
+        Object v = call.getData().opt("at");
+        long at = v instanceof Number ? ((Number) v).longValue() : 0;
+        TtsPlayer.get(getContext()).setSleep(at, call.getBoolean("chapter", false));
         call.resolve();
     }
 
@@ -306,7 +314,19 @@ public class ReaderAudioPlugin extends Plugin {
     public void keepAlive(PluginCall call) {
         workKeep = call.getBoolean("on", false);
         keepRenderer();
+        ui.post(() -> {
+            if (workKeep == hold) return;
+            hold = workKeep;
+            if (hold) wake("work");
+            else endWake();
+        });
         call.resolve();
+    }
+
+    /** Code Android vừa tải xong một chương (JS có thể đang đứng vì tắt màn hình): đánh thức để JS nhận chương rồi xếp Names + biên tập. */
+    static void wakeFor(String why) {
+        ReaderAudioPlugin p = instance;
+        if (p != null) p.wake(why);
     }
 
     private void askNotificationPermission() {

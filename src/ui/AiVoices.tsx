@@ -76,7 +76,7 @@ function AiVoiceExtras() {
     }
     setPlaying(true);
     try {
-      await Engine.voicePreview({ voice: s.ttsAi, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 4 });
+      await Engine.voicePreview({ voice: s.ttsAi, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 16 });
     } catch {
       /* dừng / lỗi */
     }
@@ -92,7 +92,7 @@ function AiVoiceExtras() {
       <div class="field">
         <label>{t('aiQuality')}</label>
         <Seg
-          value={String(s.ttsAiSteps || 4)}
+          value={String(s.ttsAiSteps || 16)}
           onChange={(v) => patchSettings({ ttsAiSteps: Number(v) })}
           options={[
             { v: '4', label: t('aiFast') },
@@ -100,6 +100,9 @@ function AiVoiceExtras() {
             { v: '16', label: t('aiBest') },
           ]}
         />
+        <div class="small muted" style={{ marginTop: '6px' }}>
+          {t('aiQualityHint')}
+        </div>
       </div>
       <div class="row" style={{ gap: '8px' }}>
         <button class="btn btn-soft grow" onClick={listen}>

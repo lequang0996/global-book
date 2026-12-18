@@ -71,6 +71,12 @@ public class TtsPlayer {
     private boolean playing = false;
     private boolean active = false; // đang có phiên nghe (đang đọc hoặc tạm dừng)
     private int token = 0;
+    /** số câu đã đọc xong (watchdog: không tiến thì báo kẹt) */
+    private int spoken = 0;
+    /** giọng của máy: câu kế đã xếp sẵn trong engine (QUEUE_ADD) để đọc liền, không có khoảng lặng chờ lệnh (tốc độ cao nghe rõ) */
+    private int qRun = -1;
+    private int qPos = -1;
+    private Chapter qCur;
     private String lang = "vi-VN";
     private float rate = 1f;
     private float pitch = 1f;
@@ -168,6 +174,10 @@ public class TtsPlayer {
     private void begin() {
         if (useAi()) main.post(this::speakCurrent);
         else ensureTts(this::speakCurrent);
+    }
+
+    private void speakCurrent() {
+        speakCurrent(false);
     }
 
     void setOptions(String lang, float rate, float pitch, int voice, boolean autoNext) {
@@ -274,6 +284,7 @@ public class TtsPlayer {
     }
 
     void setSleep(long at, boolean chapter) {
+        Log.i(TAG, "setSleep at=" + at + " (" + (at > 0 ? (at - System.currentTimeMillis()) / 1000 + "s" : "-") + ") chapter=" + chapter);
         sleepAt = at;
         stopAtEnd = chapter;
     }
@@ -304,7 +315,8 @@ public class TtsPlayer {
     }
 
     // ------------------------------------------------------------------ vòng đọc
-    private void speakCurrent() {
+    /** fromDone: gọi khi câu trước vừa đọc xong (câu này có thể đã được xếp sẵn trong engine). */
+    private void speakCurrent(boolean fromDone) {
         boolean aiOn = useAi();
         if (!active || !playing || (!aiOn && tts == null)) return;
         if (!aiOn && !ready) {
@@ -316,14 +328,17 @@ public class TtsPlayer {
             return;
         }
         if (pos % 25 == 0) Log.i(TAG, "speak " + cur.key + " " + pos + "/" + cur.texts.length + " ai=" + aiOn + " queue=" + queue.size());
-        watchdog(token + 1);
+        watchdog(spoken);
         if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt) {
+            // hết giờ hẹn: đọc nốt chương đang nghe rồi mới dừng
+            Log.i(TAG, "sleep due at " + cur.key + " pos=" + pos + "/" + cur.texts.length + ": stop at chapter end");
             sleepAt = 0;
             stopAtEnd = true;
             emit("sleep", new JSObject().put("chapter", true));
         }
-        int my = ++token;
         if (aiOn) {
+            int my = ++token;
+            qPos = -1;
             if (tts != null) tts.stop();
             if (ai == null) ai = VoiceModule.create(ctx);
             if (ai == null) {
@@ -334,9 +349,8 @@ public class TtsPlayer {
             }
             saveResume();
             emitSeg();
-            String next = pos + 1 < cur.texts.length ? cur.texts[pos + 1] : (!queue.isEmpty() && queue.get(0).texts.length > 0 ? queue.get(0).texts[0] : null);
             final String id = my + "#" + pos;
-            ai.speak(cur.texts[pos], next, aiVoice, rate, aiSteps, id, (doneId, ok) -> main.post(() -> {
+            ai.speak(cur.texts[pos], upcoming(AI_AHEAD), aiVoice, rate, aiSteps, id, (doneId, ok) -> main.post(() -> {
                 if (!ok) {
                     // lỗi tổng hợp: 3 lần liên tiếp thì đọc tiếp bằng giọng của máy
                     if (++aiFails >= 3) emit("error", new JSObject().put("message", "AI_VOICE"));
@@ -345,12 +359,47 @@ public class TtsPlayer {
             }));
             return;
         }
-        applyVoice();
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1f);
         saveResume();
         emitSeg();
-        tts.speak(cur.texts[pos], TextToSpeech.QUEUE_FLUSH, params, my + "#" + pos);
+        int my;
+        if (fromDone && qRun == token && qPos == pos && qCur == cur) {
+            my = token; // câu này đã nằm sẵn trong engine (đang đọc)
+        } else {
+            my = ++token;
+            applyVoice();
+            tts.speak(cur.texts[pos], TextToSpeech.QUEUE_FLUSH, params, my + "#" + pos);
+        }
+        // xếp sẵn câu sau trong cùng chương
+        if (pos + 1 < cur.texts.length) {
+            applyVoice();
+            tts.speak(cur.texts[pos + 1], TextToSpeech.QUEUE_ADD, params, my + "#" + (pos + 1));
+            qRun = my;
+            qPos = pos + 1;
+            qCur = cur;
+        } else qPos = -1;
+    }
+
+    /** Số câu kế tiếp tổng hợp sẵn cho giọng AI (đọc nhanh 2x máy vẫn kịp, không ngắt quãng giữa các câu). */
+    private static final int AI_AHEAD = 3;
+
+    /** Tối đa `n` câu sau câu đang đọc (sang cả chương nạp sẵn kế tiếp). */
+    private String[] upcoming(int n) {
+        ArrayList<String> out = new ArrayList<>();
+        Chapter c = cur;
+        int p = pos + 1;
+        int qi = 0;
+        while (out.size() < n) {
+            if (p < c.texts.length) {
+                if (!c.texts[p].isEmpty()) out.add(c.texts[p]);
+                p++;
+            } else if (qi < queue.size()) {
+                c = queue.get(qi++);
+                p = 0;
+            } else break;
+        }
+        return out.toArray(new String[0]);
     }
 
     private void onUtteranceEnd(String id) {
@@ -364,8 +413,16 @@ public class TtsPlayer {
             return;
         }
         if (my != token) return; // câu cũ (đã nhảy / tạm dừng)
+        int p;
+        try {
+            p = Integer.parseInt(id.substring(hash + 1));
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (p != pos) return;
+        spoken++;
         pos++;
-        speakCurrent();
+        speakCurrent(true);
     }
 
     private void chapterEnd() {
@@ -581,9 +638,9 @@ public class TtsPlayer {
     }
 
     /** Đo: câu đang đọc quá 90 giây chưa xong (giọng Google bị tắt / không gọi lại) thì ghi log. */
-    private void watchdog(final int my) {
+    private void watchdog(final int done) {
         main.postDelayed(() -> {
-            if (active && playing && token == my) Log.w(TAG, "stuck: no utterance end after 90s at " + (cur != null ? cur.key : "-") + " pos=" + pos);
+            if (active && playing && spoken == done) Log.w(TAG, "stuck: no utterance end after 90s at " + (cur != null ? cur.key : "-") + " pos=" + pos);
         }, 90000);
     }
 

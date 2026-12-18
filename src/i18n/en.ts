@@ -644,6 +644,7 @@ export const en: Record<keyof typeof vi, string> = {
   aiFast: 'Fast',
   aiGood: 'Balanced',
   aiBest: 'Best',
+  aiQualityHint: 'If the phone cannot keep up (fast speeds such as 2x), the app lowers quality a little so speech never stutters.',
   aiSample: 'Lâm Động ngẩng đầu nhìn trời, thầm nghĩ: con đường tu luyện này còn bao xa nữa?',
   voiceBaoKim: 'Bảo Kim (female)',
   voiceKhanhVy: 'Khánh Vy (female)',

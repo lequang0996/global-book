@@ -301,7 +301,7 @@ public class EnginePlugin extends Plugin {
             call.reject("MODULE_MISSING");
             return;
         }
-        preview.speak(call.getString("text", ""), null, call.getString("voice", "khanh_vy"), call.getFloat("rate", 1f), call.getInt("steps", 4), "preview",
+        preview.speak(call.getString("text", ""), (String[]) null, call.getString("voice", "khanh_vy"), call.getFloat("rate", 1f), call.getInt("steps", 4), "preview",
             (id, ok) -> {
                 if (ok) call.resolve();
                 else call.reject("AI_VOICE");

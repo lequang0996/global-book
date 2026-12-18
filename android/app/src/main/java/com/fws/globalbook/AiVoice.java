@@ -10,8 +10,8 @@ public interface AiVoice {
         void done(String id, boolean ok);
     }
 
-    /** Đọc thẳng ra loa (không tạo file âm thanh); `next` = câu kế tiếp để tổng hợp trước. */
-    void speak(String text, String next, String voice, float speed, int steps, String id, Done cb);
+    /** Đọc thẳng ra loa (không tạo file âm thanh); `next` = các câu kế tiếp (theo thứ tự, có thể null) để tổng hợp trước. */
+    void speak(String text, String[] next, String voice, float speed, int steps, String id, Done cb);
 
     void stop();
 

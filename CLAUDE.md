@@ -118,7 +118,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   tới khi JS gửi xong `setQueue`, tối đa 90 giây, rồi trả lại trạng thái thật; chỉ vài giây mỗi chương, không báo liên tục như mẹo cũ);
   hết chương nạp sẵn thì Android chờ JS tới 10 phút (`needNext`). Log đo việc nghe ở logcat thẻ `GbTts` (JS ghi qua `ReaderAudio.log`), Android tự đọc từng câu, tự sang chương, giữ audio focus + MediaSession (`androidx.media`, thông báo MediaStyle, nút tai nghe) + dịch vụ
   `ReaderAudioService` (mediaPlayback); JS chỉ nhận sự kiện (`seg`, `chapter`, `needNext`, `end`, `state`) để tô sáng. Lý do: HyperOS/MIUI (Greeze) đóng băng
-  app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
+  app chỉ có vòng đọc JS khi chạy nền dù có foreground service. Bản web vẫn dùng vòng đọc JS. Giọng của máy: câu kế được xếp sẵn trong engine (`QUEUE_ADD`) để đọc liền không có khoảng lặng giữa các câu (rõ ở tốc độ cao). Hẹn giờ tắt (`setSleep`): hết giờ thì đọc nốt chương đang nghe rồi dừng, do code Android tự làm (chạy cả khi tắt màn hình); mốc giờ là số ms lớn hơn int nên plugin đọc bằng `getData().opt` (`call.getDouble` trả null với Long: lỗi cũ làm hẹn giờ không chạy). Nhớ câu đang đọc sau MỖI câu (`remember`, localStorage `gb.ttsResume`,
   phía Android thêm SharedPreferences `gb_tts`) để app bị tắt khi đang nghe thì nghe tiếp đúng chỗ. Quyền gửi thông báo (Android 13+) chỉ xin khi bắt đầu nghe / tải / biên tập.
 - Đọc trang nguồn + tải chương theo cách vBook (chốt với chủ app): trên Android các SiteAdapter (TypeScript) chạy trong engine JS của code Android
   (QuickJS `wang.harlon.quickjs`, MIT; `ScriptEngine.java`, bundle `assets/engine.js` dựng bằng `scripts/build-engine.mjs` từ `src/engine/` với linkedom, KHÔNG commit;
@@ -128,7 +128,9 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   tải xong lượt đầu thì tự tải lại các chương lỗi MỘT lần. Gói Pro: `UpdateWorker` (WorkManager, mỗi giờ) kiểm tra chương mới mỗi truyện một lần/ngày ở phút ngẫu nhiên
   riêng của truyện (`slot`), có chương mới thì tự tải (`updates.ts` gửi danh sách truyện). Tải chương nào thì chương đó tự phân tích Names + biên tập (`afterDownload`).
 - Biên tập / phân tích tên khi chạy nền (`src/core/background.ts`): có việc thì bật `WorkService` (foreground service dataSync, chủ `dl`/`edit`, thông báo có icon app;
-  đang chạy thì chỉ cập nhật thông báo) và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
+  đang chạy thì chỉ cập nhật thông báo) và giữ ưu tiên WebView (`keepAlive`), hết việc thì tắt. Đo trên Redmi: tắt màn hình ~1 phút là JS đứng, chương đã tải không được biên tập;
+  nên khi `keepAlive` bật (còn việc biên tập) code Android giữ WebView chạy (`hold` trong `ReaderAudioPlugin.java`: báo cửa sổ đang hiện + resumeTimers mỗi 2 giây) tới khi hết việc,
+  và mỗi chương `Downloader` tải xong thì đánh thức JS (`wakeFor`) để nhận chương rồi xếp Names + biên tập. Máy Xiaomi/Redmi/POCO: lần đầu nghe / tải / biên tập cả truyện hỏi một lần rồi mở trang cài đặt pin
   của app (`bgHint.ts`, `openBatterySettings`); Cài đặt → Giọng đọc có nút "Cho phép chạy nền". Hướng dẫn sử dụng (cả hai bản) có mục Chạy nền.
 - Hẹn giờ trên đường chạy nền (vòng tải, chờ giữa các lần gọi, lưu cài đặt…) dùng `sleep` / `later` trong `platform.ts`: Android chờ bằng hẹn giờ
   của code Android (`ReaderAudio.sleep`, Handler.postDelayed; như vBook giữ nhịp ở code Android), KHÔNG dùng setTimeout: app ở nền và tắt màn hình thì
@@ -183,7 +185,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   Chính sách Play: KHÔNG tự tải mã chạy (.so/dex) từ nơi khác (model là dữ liệu). Manifest bỏ `ai.onnxruntime.TelemetryInitializer`; crash_check kiểm tra cả APK và AAB có ONNX Runtime,
   AAB giữ đủ armeabi-v7a; flow_check tải model, nạp, đọc thử (app tắt = build thất bại). APK thử (`-PslimApk=true`) chỉ arm64-v8a + x86_64, thư viện nén `useLegacyPackaging`.
   Gói Pro / Ultimate (giao diện tiếng Việt) TỰ tải không hỏi khi có Wi-Fi, sau khi có từ điển (`initAutoVoices`); chọn giọng mới khi chưa có thì tải luôn: model về `files/korva` (`VoiceStore.java`, `src/core/voices.ts`):
-  korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định 4 bước khử nhiễu;
+  korva.zip fp32 trong gói GitHub (nguồn chính), Hugging Face, Drive (dự phòng); KHÔNG dùng bản int8 (chậm ~10 lần). Mặc định chất lượng "Hay nhất" (16 bước khử nhiễu; máy đã cài đổi một lần, `ttsAiStepsV`); `AiSpeaker` tổng hợp sẵn 3 câu kế và tự giảm số bước (16 → 8 → 4 → 2) khi máy tổng hợp không kịp tốc độ đọc (đo thời gian tổng hợp / độ dài âm thanh, giữ ≤ 70%), log thẻ `GbAi` (`synth … rtf=`, `gap`), để đọc 2x không ngắt quãng;
   lỗi 3 lần liền thì quay về giọng của máy.
 - Thư viện: danh sách theo hàng (ảnh nhỏ, tên, tác giả, tình trạng, số chương), bộ lọc Tất cả / Đang ra / Đã full / Từ máy (`storyGroup`, `gb.libFilter`);
   tình trạng lấy từ trang nguồn (`status` của adapter), truyện đang ra kiểm tra lại mỗi 7 ngày (`fillStatuses`). Trang truyện: một nút Tải xuống (truyện nhập từ máy: Biên tập cả truyện) với số chương x/y của từng bước.

@@ -319,6 +319,7 @@ final class Downloader {
             try {
                 Staged.putChapter(app, job.id, ch.i, ch.u, lines);
                 ok = true;
+                ReaderAudioPlugin.wakeFor("dl"); // JS nhận chương -> phân tích Names -> biên tập (cả khi tắt màn hình)
             } catch (Exception e) {
                 Log.w(TAG, "stage failed", e);
             }

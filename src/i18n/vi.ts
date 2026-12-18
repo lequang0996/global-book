@@ -657,6 +657,7 @@ export const vi = {
   aiFast: 'Nhanh',
   aiGood: 'Cân bằng',
   aiBest: 'Hay nhất',
+  aiQualityHint: 'Máy đọc không kịp (đọc nhanh như 2x) thì app tự giảm chất lượng một chút để không bị ngắt quãng.',
   aiSample: 'Lâm Động ngẩng đầu nhìn trời, thầm nghĩ: con đường tu luyện này còn bao xa nữa?',
   voiceBaoKim: 'Bảo Kim (nữ)',
   voiceKhanhVy: 'Khánh Vy (nữ)',

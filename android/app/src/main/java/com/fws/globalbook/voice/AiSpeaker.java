@@ -3,9 +3,12 @@ package com.fws.globalbook.voice;
 import com.fws.globalbook.AiVoice;
 
 import android.content.Context;
+import android.util.Log;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -13,8 +16,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * Phát giọng đọc AI ({@link KorvaTts}) cho TtsPlayer: một luồng tổng hợp (tổng hợp sẵn câu kế tiếp trong lúc đọc câu hiện tại)
+ * Phát giọng đọc AI ({@link KorvaTts}) cho TtsPlayer: một luồng tổng hợp (tổng hợp sẵn vài câu kế tiếp trong lúc đọc câu hiện tại)
  * và một luồng phát (AudioTrack PCM float). Mỗi lệnh speak / stop tăng `gen`, câu cũ đang tổng hợp / phát bị bỏ.
+ * Chất lượng (số bước khử nhiễu) tự giảm khi máy tổng hợp không kịp tốc độ đọc (vd. 2x): đo thời gian tổng hợp / độ dài âm thanh
+ * của từng câu, chọn số bước lớn nhất (không quá mức người dùng chọn) mà máy vẫn tổng hợp nhanh hơn ~70% thời gian đọc,
+ * để không có khoảng lặng chờ giữa các câu.
  */
 public final class AiSpeaker implements AiVoice {
 
@@ -25,13 +31,18 @@ public final class AiSpeaker implements AiVoice {
         return t;
     });
     private final ExecutorService playExec = Executors.newSingleThreadExecutor(r -> new Thread(r, "gb-ai-play"));
-    /** câu đã / đang tổng hợp (khoá: giọng|tốc độ|bước|chữ), giữ tối đa 4 */
-    private final LinkedHashMap<String, Future<float[]>> cache = new LinkedHashMap<String, Future<float[]>>(8, 0.75f, true) {
+    private static final String TAG = "GbAi";
+    /** câu đã / đang tổng hợp (khoá: giọng|tốc độ|bước chọn|chữ), giữ tối đa 8 */
+    private final LinkedHashMap<String, Future<float[]>> cache = new LinkedHashMap<String, Future<float[]>>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Future<float[]>> e) {
-            return size() > 4;
+            return size() > 8;
         }
     };
+    /** thời gian tổng hợp / độ dài âm thanh cho MỖI bước (+2 bước cho phần cố định: độ dài, mã hoá chữ, vocoder), trung bình trượt */
+    private volatile float rtfPerStep = 0;
+    /** câu trước phát xong lúc nào (đo khoảng lặng chờ tổng hợp) */
+    private volatile long lastEnd = 0;
     private volatile int gen = 0;
     private AudioTrack track;
     private int trackRate = 0;
@@ -44,11 +55,33 @@ public final class AiSpeaker implements AiVoice {
         return voice + "|" + speed + "|" + steps + "|" + text;
     }
 
-    private synchronized Future<float[]> future(String text, String voice, float speed, int steps) {
-        String k = key(text, voice, speed, steps);
+    /** Số bước dùng cho câu sắp tổng hợp: lớn nhất trong {mức chọn, 8, 4, 2} mà máy tổng hợp kịp (≤ 70% thời gian đọc). */
+    private int effSteps(int want) {
+        float r = rtfPerStep;
+        if (r <= 0) return want;
+        int s = want;
+        while (s > 2 && r * (s + 2) > 0.7f) s = s > 8 ? 8 : s / 2;
+        return s;
+    }
+
+    private synchronized Future<float[]> future(String text, String voice, float speed, int want) {
+        String k = key(text, voice, speed, want);
         Future<float[]> f = cache.get(k);
         if (f == null) {
-            f = synthExec.submit(() -> KorvaTts.get(ctx).synth(text, voice, speed, steps));
+            f = synthExec.submit(() -> {
+                int steps = effSteps(want);
+                long t0 = System.currentTimeMillis();
+                float[] pcm = KorvaTts.get(ctx).synth(text, voice, speed, steps);
+                long ms = System.currentTimeMillis() - t0;
+                int rate = KorvaTts.get(ctx).sampleRate;
+                long audio = pcm.length * 1000L / Math.max(1, rate);
+                if (audio > 300) {
+                    float per = (float) ms / audio / (steps + 2);
+                    rtfPerStep = rtfPerStep <= 0 ? per : rtfPerStep * 0.7f + per * 0.3f;
+                }
+                Log.i(TAG, "synth steps=" + steps + "/" + want + " speed=" + speed + " chars=" + text.length() + " ms=" + ms + " audio=" + audio + " rtf=" + (audio > 0 ? String.format(java.util.Locale.US, "%.2f", (float) ms / audio) : "-"));
+                return pcm;
+            });
             cache.put(k, f);
         }
         return f;
@@ -56,7 +89,7 @@ public final class AiSpeaker implements AiVoice {
 
     /** Đọc `text`; `next` (có thể null) được tổng hợp sẵn ngay sau đó. */
     @Override
-    public void speak(String text, String next, String voice, float speed, int steps, String id, Done cb) {
+    public void speak(String text, String[] next, String voice, float speed, int steps, String id, Done cb) {
         final int my = ++gen;
         AudioTrack old = track;
         if (old != null) {
@@ -67,10 +100,27 @@ public final class AiSpeaker implements AiVoice {
             } catch (Exception ignored) {
             }
         }
-        final Future<float[]> f = future(text, voice, speed, steps);
-        if (next != null && !next.isEmpty()) future(next, voice, speed, steps);
+        final Future<float[]> f;
+        synchronized (this) {
+            // nhảy câu / đổi chương: bỏ các câu xếp sẵn không còn cần (chưa chạy thì không tổng hợp nữa)
+            HashSet<String> want = new HashSet<>();
+            want.add(key(text, voice, speed, steps));
+            if (next != null) for (String n : next) if (n != null && !n.isEmpty()) want.add(key(n, voice, speed, steps));
+            Iterator<Map.Entry<String, Future<float[]>>> it = cache.entrySet().iterator();
+            while (it.hasNext()) {
+                Map.Entry<String, Future<float[]>> e = it.next();
+                if (!want.contains(e.getKey()) && !e.getValue().isDone()) {
+                    e.getValue().cancel(false);
+                    it.remove();
+                }
+            }
+            f = future(text, voice, speed, steps);
+            if (next != null) for (String n : next) if (n != null && !n.isEmpty()) future(n, voice, speed, steps);
+        }
+        final boolean seq = lastEnd > 0 && System.currentTimeMillis() - lastEnd < 1000; // câu liền sau câu vừa đọc
         playExec.submit(() -> {
             float[] pcm;
+            long w0 = System.currentTimeMillis();
             try {
                 pcm = f.get();
             } catch (Exception e) {
@@ -79,7 +129,10 @@ public final class AiSpeaker implements AiVoice {
                 return;
             }
             if (my != gen) return;
+            long wait = System.currentTimeMillis() - w0;
+            if (seq && wait > 150) Log.w(TAG, "gap " + wait + "ms (synth slower than speech)");
             play(pcm, my);
+            lastEnd = System.currentTimeMillis();
             if (my == gen) cb.done(id, true);
         });
     }
@@ -139,6 +192,7 @@ public final class AiSpeaker implements AiVoice {
     @Override
     public void stop() {
         gen++;
+        lastEnd = 0;
         AudioTrack t = track;
         if (t != null) {
             try {
