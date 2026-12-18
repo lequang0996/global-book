@@ -39,8 +39,12 @@ public final class AiSpeaker implements AiVoice {
             return size() > 8;
         }
     };
-    /** thời gian tổng hợp / độ dài âm thanh cho MỖI bước (+2 bước cho phần cố định: độ dài, mã hoá chữ, vocoder), trung bình trượt */
-    private volatile float rtfPerStep = 0;
+    /**
+     * thời gian tổng hợp / độ dài âm thanh cho MỖI bước (+2 bước cho phần cố định: độ dài, mã hoá chữ, vocoder), trung bình trượt.
+     * Lưu lại trên máy (SharedPreferences gb_ai): lần sau câu đầu đã chọn đúng số bước. Đo trên Redmi: 16 bước = 1,8 lần thời gian đọc
+     * (không kịp cả ở 1x), 4 bước ≈ 0,5: chưa có số đo thì câu đầu dùng tối đa 4 bước (không phải chờ ~20 giây mới có tiếng).
+     */
+    private static volatile float rtfPerStep = -1;
     /** câu trước phát xong lúc nào (đo khoảng lặng chờ tổng hợp) */
     private volatile long lastEnd = 0;
     private volatile int gen = 0;
@@ -57,8 +61,9 @@ public final class AiSpeaker implements AiVoice {
 
     /** Số bước dùng cho câu sắp tổng hợp: lớn nhất trong {mức chọn, 8, 4, 2} mà máy tổng hợp kịp (≤ 70% thời gian đọc). */
     private int effSteps(int want) {
+        if (rtfPerStep < 0) rtfPerStep = ctx.getSharedPreferences("gb_ai", Context.MODE_PRIVATE).getFloat("rtf", 0);
         float r = rtfPerStep;
-        if (r <= 0) return want;
+        if (r <= 0) return Math.min(want, 4);
         int s = want;
         while (s > 2 && r * (s + 2) > 0.7f) s = s > 8 ? 8 : s / 2;
         return s;
@@ -78,6 +83,7 @@ public final class AiSpeaker implements AiVoice {
                 if (audio > 300) {
                     float per = (float) ms / audio / (steps + 2);
                     rtfPerStep = rtfPerStep <= 0 ? per : rtfPerStep * 0.7f + per * 0.3f;
+                    ctx.getSharedPreferences("gb_ai", Context.MODE_PRIVATE).edit().putFloat("rtf", rtfPerStep).apply();
                 }
                 Log.i(TAG, "synth steps=" + steps + "/" + want + " speed=" + speed + " chars=" + text.length() + " ms=" + ms + " audio=" + audio + " rtf=" + (audio > 0 ? String.format(java.util.Locale.US, "%.2f", (float) ms / audio) : "-"));
                 return pcm;

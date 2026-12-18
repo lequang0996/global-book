@@ -50,7 +50,7 @@ Global Book là tủ sách thông minh dành cho người mê đọc truyện: n
 
 💎 KIM CƯƠNG VÀ GÓI PREMIUM
 • Xem quảng cáo tặng thưởng (tuỳ chọn) để nhận kim cương, tối đa 10 lần mỗi ngày.
-• Premium Plus: bỏ toàn bộ quảng cáo, giao diện tối, tải 500 chương mỗi ngày, sao lưu và khôi phục dữ liệu, xuất EPUB / danh sách tên 5 lần mỗi tháng.
+• Premium Plus: bỏ toàn bộ quảng cáo, giao diện tối, tải 250 chương mỗi ngày, sao lưu và khôi phục dữ liệu, xuất EPUB / danh sách tên 5 lần mỗi tháng.
 • Premium Pro: mọi quyền lợi Plus, tải chương không giới hạn (3 truyện cùng lúc), xuất EPUB / danh sách tên 30 lần mỗi tháng.
 • Gói đăng ký theo tháng, tự gia hạn, huỷ bất cứ lúc nào trong Google Play.
 
@@ -109,7 +109,7 @@ Global Book is a smart bookshelf for story lovers: import files, read online, co
 
 💎 SPIRIT STONES & PREMIUM
 • Watch optional rewarded ads to earn diamonds, up to 10 times a day.
-• Premium Plus: no ads, dark mode, 500 chapter downloads a day, back up and restore your data, 5 EPUB / name-list exports a month.
+• Premium Plus: no ads, dark mode, 250 chapter downloads a day, back up and restore your data, 5 EPUB / name-list exports a month.
 • Premium Pro: everything in Plus, unlimited chapter downloads (3 books at a time), 30 EPUB / name-list exports a month.
 • Monthly auto-renewing subscriptions; cancel any time in Google Play.
 

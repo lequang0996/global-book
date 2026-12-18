@@ -2,7 +2,7 @@
  * Tải nguyên văn chương (truyện online) để đọc offline / xuất EPUB / phân tích tên — chỉ khi người dùng bấm "Tải xuống".
  * Hàng tải theo truyện: gói miễn phí / Plus tải 1 truyện một lúc (truyện khác chờ), Pro 3 truyện cùng lúc.
  * Mỗi truyện 1 luồng, 1 chương mỗi 3–5 giây (ngẫu nhiên); chương lỗi thử lại một lượt ở cuối, vẫn lỗi thì bỏ qua.
- * Lượt tải mỗi ngày: miễn phí 100 chương, Plus 500, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương
+ * Lượt tải mỗi ngày: miễn phí 100 chương, Plus 250, Pro không giới hạn; Free/Plus mua thêm 1 kim cương = 1 chương
  * (lượt mua giữ tới khi dùng hết). Hết lượt thì các truyện tạm dừng, mua thêm / sang ngày mới thì tải tiếp.
  * Danh sách truyện đang tải lưu trên máy (kv `dl:queue`), mở lại app thì tải tiếp.
  *
@@ -47,7 +47,7 @@ export const dlJobs = signal<Record<string, DlJob>>({});
 export const dlDone = signal<Record<string, Set<number>>>({});
 
 /** Số chương được tải mỗi ngày theo gói. */
-export const DL_LIMIT = { free: 100, plus: 500, pro: Infinity } as const;
+export const DL_LIMIT = { free: 100, plus: 250, pro: Infinity } as const;
 /** Số truyện tải cùng lúc theo gói. */
 export const dlParallel = () => (isPro() ? 3 : 1);
 
