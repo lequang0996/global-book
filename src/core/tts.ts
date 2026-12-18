@@ -135,7 +135,7 @@ function nativeOpts(): NativeOpts {
   const st = settings.value;
   // giọng AI chỉ đọc tiếng Việt, chỉ gói Pro
   const aiVoice = isPro() && st.uiLang === 'vi' && st.ttsAi && /^vi/i.test(lang) ? st.ttsAi : ''; // giọng mới chỉ ở giao diện tiếng Việt
-  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: devVoice(), autoNext: !!st.ttsAutoNext, text: notifText(), aiVoice, aiSteps: st.ttsAiSteps || 16 };
+  return { lang, rate: st.ttsRate, pitch: st.ttsPitch, voice: devVoice(), autoNext: !!st.ttsAutoNext, text: notifText(), aiVoice, aiSteps: st.ttsAiSteps || 8 };
 }
 const toNative = (ch: { key: string; title: string }, ss: Seg[]): NativeChapter => ({
   key: ch.key,

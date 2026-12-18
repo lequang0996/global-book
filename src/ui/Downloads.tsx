@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { t } from '../i18n';
 import { stories } from '../core/library';
 import { settings, isPro, isPremium } from '../core/settings';
-import { dlJobs, dlQuota, dlParallel, dlWaiting, buyDownloads, cancelDownload, dlStory, clearFinished, dlEta, type DlJob } from '../core/download';
+import { dlJobs, dlQuota, dlWaiting, buyDownloads, cancelDownload, dlStory, clearFinished, dlEta, type DlJob } from '../core/download';
 import { storyTitle } from './Library';
 import { translating } from '../core/settings';
 import { mtReady } from '../core/resources';
@@ -99,15 +99,7 @@ export function DownloadsSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose} title={t('dlNav')}>
       <DlQuotaCard />
-      <div class="pipe-note">
-        <Icon name="sparkles" size={16} />
-        <span>
-          {t('pipeNote')} {translating() ? t('edNoteGemini') : mtReady.value ? t('edNoteMt') : t('mtMissing')}
-        </span>
-      </div>
-      <div class="tiny faint" style={{ margin: '8px 2px 10px' }}>
-        {t('dlParallelNote', { n: dlParallel() })}
-      </div>
+      {!translating() && !mtReady.value && <div class="small" style={{ color: 'var(--danger)', margin: '0 2px 10px' }}>{t('mtMissing')}</div>}
       {lastError.value && <div class="small" style={{ color: 'var(--danger)', margin: '0 2px 10px' }}>{lastError.value}</div>}
       {ids.length === 0 ? (
         <div class="empty">{t('dlEmpty')}</div>

@@ -25,7 +25,7 @@ export interface Settings {
   ttsAi: string;
   /** số bước khử nhiễu của giọng AI (nhiều hơn = hay hơn nhưng chậm hơn) */
   ttsAiSteps: number;
-  /** đã đổi mặc định chất lượng giọng AI sang "Hay nhất" (16 bước) một lần */
+  /** đã đổi mặc định chất lượng giọng AI sang "Cân bằng" (8 bước) một lần */
   ttsAiStepsV: number;
   introSeen: boolean;
   launches: number;
@@ -68,9 +68,9 @@ export const DEFAULTS: Settings = {
   ttsVoice: -1,
   ttsAutoNext: true,
   ttsAi: '',
-  // mặc định "Hay nhất": máy không tổng hợp kịp tốc độ đọc (vd. 2x) thì AiSpeaker tự giảm số bước cho tới khi kịp, không ngắt quãng
-  ttsAiSteps: 16,
-  ttsAiStepsV: 2,
+  // mặc định "Cân bằng" (chủ app chọn): máy không tổng hợp kịp tốc độ đọc thì AiSpeaker tự giảm số bước cho tới khi kịp, không ngắt quãng
+  ttsAiSteps: 8,
+  ttsAiStepsV: 3,
   introSeen: false,
   launches: 0,
   lastAppOpen: 0,
@@ -118,10 +118,10 @@ export async function loadSettings(): Promise<void> {
       } else if (!(await walletMarked())) Object.assign(v, plain);
       delete v.autoEdit; // tuỳ chọn cũ (đã bỏ)
       v.ttsRate = Math.min(8, Math.max(0.5, Number(v.ttsRate) || 1));
-      if ((v.ttsAiStepsV || 0) < 2) {
-        // bản cũ mặc định 4 bước (Nhanh): đổi một lần sang Hay nhất
-        v.ttsAiSteps = 16;
-        v.ttsAiStepsV = 2;
+      if ((v.ttsAiStepsV || 0) < 3) {
+        // bản cũ mặc định 4 bước (Nhanh) / 16 (Hay nhất): đổi một lần sang Cân bằng
+        v.ttsAiSteps = 8;
+        v.ttsAiStepsV = 3;
       }
       settings.value = v;
     }

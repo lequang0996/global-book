@@ -75,8 +75,8 @@ public final class KorvaTts {
         indexer = new int[idx.length()];
         for (int i = 0; i < indexer.length; i++) indexer[i] = idx.getInt(i);
         OrtSession.SessionOptions so = new OrtSession.SessionOptions();
-        // 2 luồng: đủ nhanh hơn thời gian đọc mà không chiếm hết CPU (pin)
-        so.setIntraOpNumThreads(2);
+        // 4 luồng (chủ app chọn): nhanh hơn để mức Cân bằng (8 bước) kịp tốc độ đọc; máy ít hơn 4 nhân thì dùng số nhân của máy
+        so.setIntraOpNumThreads(Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors())));
         so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);
         for (String m : MODELS) sessions.put(m, env.createSession(new File(onnx, m + ".onnx").getPath(), so));
     }

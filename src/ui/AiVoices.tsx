@@ -76,7 +76,7 @@ function AiVoiceExtras() {
     }
     setPlaying(true);
     try {
-      await Engine.voicePreview({ voice: s.ttsAi, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 16 });
+      await Engine.voicePreview({ voice: s.ttsAi, text: t('aiSample'), rate: s.ttsRate, steps: s.ttsAiSteps || 8 });
     } catch {
       /* dừng / lỗi */
     }
@@ -92,7 +92,7 @@ function AiVoiceExtras() {
       <div class="field">
         <label>{t('aiQuality')}</label>
         <Seg
-          value={String(s.ttsAiSteps || 16)}
+          value={String(s.ttsAiSteps || 8)}
           onChange={(v) => patchSettings({ ttsAiSteps: Number(v) })}
           options={[
             { v: '4', label: t('aiFast') },
