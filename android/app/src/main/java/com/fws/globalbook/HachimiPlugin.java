@@ -35,6 +35,7 @@ public class HachimiPlugin extends Plugin {
     private final ExecutorService exec = Executors.newSingleThreadExecutor((r) -> new Thread(r, "gb-mt"));
     private final Handler main = new Handler(Looper.getMainLooper());
     private MtCore core;
+    private int coreThreads;
     private final Runnable idle = () -> exec.execute(this::releaseNow);
 
     private File dir() {
@@ -124,6 +125,9 @@ public class HachimiPlugin extends Plugin {
                 int pad = call.getInt("pad", 0), eos = call.getInt("eos", 0), heads = call.getInt("heads", 8), dim = call.getInt("dim", 64);
                 int layers = call.getInt("layers", 6), maxOut = call.getInt("maxOut", 256), batch = Math.max(1, call.getInt("batch", 8));
                 int id = call.getInt("id", 0);
+                // số luồng: mặc định THREADS; `threads` chỉ dùng khi đo thử (DevTools)
+                int th = Math.max(1, Math.min(8, call.getInt("threads", THREADS)));
+                if (core != null && coreThreads != th) releaseNow();
                 int n = arr.length();
                 long[][] ids = new long[n][];
                 for (int i = 0; i < n; i++) {
@@ -133,8 +137,9 @@ public class HachimiPlugin extends Plugin {
                 }
                 if (core == null) {
                     long t0 = System.currentTimeMillis();
-                    core = new MtCore(new File(dir(), "encoder.onnx").getPath(), new File(dir(), "decoder.onnx").getPath(), THREADS);
-                    Log.i(TAG, "load " + (System.currentTimeMillis() - t0) + "ms threads=" + THREADS);
+                    core = new MtCore(new File(dir(), "encoder.onnx").getPath(), new File(dir(), "decoder.onnx").getPath(), th);
+                    coreThreads = th;
+                    Log.i(TAG, "load " + (System.currentTimeMillis() - t0) + "ms threads=" + th);
                 }
                 Integer[] order = new Integer[n];
                 for (int i = 0; i < n; i++) order[i] = i;
@@ -142,6 +147,7 @@ public class HachimiPlugin extends Plugin {
                 Arrays.sort(order, (a, b) -> Integer.compare(src[a].length, src[b].length));
                 long[][] res = new long[n][];
                 long t0 = System.currentTimeMillis();
+                long cpu0 = cpuMs();
                 for (int i = 0; i < n; i += batch) {
                     int m = Math.min(batch, n - i);
                     long[][] b = new long[m][];
@@ -153,7 +159,8 @@ public class HachimiPlugin extends Plugin {
                     p.put("p", (double) (i + m) / n);
                     notifyListeners("progress", p);
                 }
-                Log.i(TAG, "translate " + n + " segs " + (System.currentTimeMillis() - t0) + "ms");
+                // cpu = thời gian CPU của cả app trong lượt dịch (cộng mọi nhân): gần đúng lượng pin tiêu
+                Log.i(TAG, "translate " + n + " segs " + (System.currentTimeMillis() - t0) + "ms cpu=" + (cpuMs() - cpu0) + "ms threads=" + coreThreads);
                 JSArray out = new JSArray();
                 for (long[] o : res) {
                     JSONArray row = new JSONArray();
@@ -179,6 +186,18 @@ public class HachimiPlugin extends Plugin {
             releaseNow();
             call.resolve();
         });
+    }
+
+    /** thời gian CPU (user + system) của tiến trình app, ms */
+    private static long cpuMs() {
+        try {
+            String s = new String(java.nio.file.Files.readAllBytes(new File("/proc/self/stat").toPath()), StandardCharsets.US_ASCII);
+            String[] f = s.substring(s.lastIndexOf(')') + 2).split(" ");
+            long ticks = Long.parseLong(f[11]) + Long.parseLong(f[12]); // utime, stime (trường 14, 15)
+            return ticks * 10; // USER_HZ = 100
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private void releaseNow() {
