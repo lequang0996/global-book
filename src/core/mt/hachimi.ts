@@ -7,7 +7,7 @@ import MtWorker from '../../workers/mt.worker?worker';
 import { registerPlugin } from '@capacitor/core';
 import { toSimplified } from '../qt/engine';
 import { isNative } from '../platform';
-import { blobGet, type StoryName } from '../db';
+import { blobGet, db, kvSet, type StoryName } from '../db';
 import { unsealBin, unsealText } from '../vault';
 import { MarianTokenizer, type TokJson } from './tokenizer';
 
@@ -91,9 +91,9 @@ function send(type: 'translate' | 'warm', segs: string[], progress?: (p: number)
 
 // ---------------------------------------------------------------- Android: ONNX Runtime gốc (`HachimiPlugin.java`, `MtCore.java`)
 /**
- * Trên Android HachimiMT chạy bằng ONNX Runtime gốc thay cho onnxruntime-web WASM 1 luồng trong WebView: cùng model, cùng cách
- * giải mã (kết quả giống hệt), đo trên máy tính nhanh ~4–5 lần (2 luồng, tắt quay chờ của luồng phụ) nên mỗi chương xong sớm,
- * CPU nghỉ sớm = đỡ hao pin. Model chép một lần từ IndexedDB sang `files/mt` (dấu `ver` theo lúc lưu blob). Lỗi thì quay về WASM.
+ * Trên Android HachimiMT CHỈ chạy bằng ONNX Runtime gốc (không còn WASM trong WebView): cùng model, cùng cách giải mã (kết quả
+ * giống hệt), đo trên Redmi ~8 giây/chương thay vì ~50 giây. Model chỉ có MỘT bản: file trong `files/mt` của app (chủ app chọn);
+ * IndexedDB chỉ giữ `mt:tok` (bộ tách từ, chạy ở JS). Bản cũ còn mt:enc/mt:dec trong IndexedDB thì chép sang một lần rồi xoá.
  */
 interface HachimiNative {
   status(): Promise<{ ver: string; threads: number }>;
@@ -104,8 +104,40 @@ interface HachimiNative {
   addListener(ev: 'progress', fn: (d: { id: number; p: number }) => void): Promise<{ remove: () => Promise<void> }>;
 }
 const Hachimi = registerPlugin<HachimiNative>('Hachimi');
-let nativeOff = !isNative;
 let nativeTok: Promise<MarianTokenizer> | null = null;
+
+/** Dấu phiên bản model của code Android ('' = chưa có). */
+export async function nativeModelVer(): Promise<string> {
+  if (!isNative) return '';
+  try {
+    return (await Hachimi.status()).ver || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Chép model (encoder/decoder.onnx đã giải nén) sang code Android, từng phần base64. */
+export async function putNativeModel(files: { enc: Uint8Array; dec: Uint8Array }, ver: string, onP?: (p: number) => void) {
+  const CH = 768 * 1024;
+  const total = files.enc.length + files.dec.length;
+  let sent = 0;
+  for (const [name, u] of [['encoder.onnx', files.enc], ['decoder.onnx', files.dec]] as const) {
+    for (let i = 0; i < u.length; i += CH) {
+      const part = u.subarray(i, i + CH);
+      await Hachimi.put({ name, b64: toB64(part), append: i > 0 });
+      sent += part.length;
+      onP?.(sent / total);
+    }
+  }
+  await Hachimi.commit({ ver });
+  nativeTok = null;
+}
+
+/** Bản cũ: model còn trong IndexedDB -> xoá (đã có bản file của code Android). */
+async function dropIdbModel() {
+  const d = await db();
+  for (const k of ['mt:enc', 'mt:dec', 'mt:wasm']) await d.delete('blobs', k).catch(() => {});
+}
 
 function toB64(u: Uint8Array): string {
   let s = '';
@@ -114,19 +146,20 @@ function toB64(u: Uint8Array): string {
 }
 
 async function nativeLoad(): Promise<MarianTokenizer> {
-  const [e, d, t] = await Promise.all([blobGet('mt:enc'), blobGet('mt:dec'), blobGet('mt:tok')]);
-  if (!e || !d || !t) throw new Error('MT_MISSING');
-  const ver = `v1:${e.at}:${d.at}`;
-  if ((await Hachimi.status()).ver !== ver) {
-    for (const [name, b] of [['encoder.onnx', e], ['decoder.onnx', d]] as const) {
-      const bin = await unsealBin(b.data);
-      if (!bin) throw new Error('MT_MISSING');
-      const u = new Uint8Array(bin);
-      const CH = 768 * 1024;
-      for (let i = 0; i < u.length; i += CH) await Hachimi.put({ name, b64: toB64(u.subarray(i, i + CH)), append: i > 0 });
+  const t = await blobGet('mt:tok');
+  if (!t) throw new Error('MT_MISSING');
+  if (!(await nativeModelVer())) {
+    // bản cũ: model trong IndexedDB -> chép sang code Android một lần
+    const [e, d] = await Promise.all([blobGet('mt:enc'), blobGet('mt:dec')]);
+    const eb = e && (await unsealBin(e.data));
+    const db2 = d && (await unsealBin(d.data));
+    if (!eb || !db2) {
+      await kvSet('res:mt', ''); // lần đồng bộ tài nguyên kế tải lại hachimi.zip
+      throw new Error('MT_MISSING');
     }
-    await Hachimi.commit({ ver });
+    await putNativeModel({ enc: new Uint8Array(eb), dec: new Uint8Array(db2) }, `v1:${e!.at}:${d!.at}`);
   }
+  await dropIdbModel(); // chỉ giữ một bản (file của code Android)
   return new MarianTokenizer(JSON.parse(await unsealText(t.data)) as TokJson);
 }
 
@@ -147,21 +180,14 @@ async function nativeCall(segs: string[], progress?: (p: number) => void): Promi
 }
 
 async function call(segs: string[], progress?: (p: number) => void): Promise<string[]> {
-  if (!nativeOff && segs.length) {
-    try {
-      return await nativeCall(segs, progress);
-    } catch (err) {
-      if ((err as Error).message === 'MT_MISSING') throw err;
-      nativeOff = true; // máy không chạy được bản gốc: dùng WASM trong WebView như cũ
-      console.warn('HachimiMT native failed, using WASM', err);
-    }
-  }
+  if (!segs.length) return [];
+  if (isNative) return nativeCall(segs, progress); // Android: chỉ ONNX Runtime gốc
   return send('translate', segs, progress);
 }
 
-/** Nạp model sẵn (lần đầu mất vài giây; Android: chép model sang code Android một lần). */
+/** Nạp model sẵn (lần đầu mất vài giây). */
 export function warmMt(): Promise<unknown> {
-  if (!nativeOff) return (nativeTok ??= nativeLoad().catch((err) => ((nativeTok = null), Promise.reject(err)))).catch(() => send('warm', []));
+  if (isNative) return (nativeTok ??= nativeLoad().catch((err) => ((nativeTok = null), Promise.reject(err))));
   return send('warm', []);
 }
 

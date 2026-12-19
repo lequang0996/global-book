@@ -11,7 +11,9 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileTransfer } from '@capacitor/file-transfer';
 import { blobGet, blobSet, db, kvGet, kvSet } from './db';
-import { unseal } from './vault';
+import { unseal, seal } from './vault';
+import { unzipSync, strFromU8 } from 'fflate';
+import { nativeModelVer, putNativeModel } from './mt/hachimi';
 import { remote, driveDownloadUrl, dlMirrorUrl, type RemoteFile, type Manifest } from './remote';
 import { fetchPackManifest, openPart, PACK_BASES } from './pack';
 import { saveConfigFiles, CONFIG_FILES, type ConfigFile } from './config';
@@ -106,7 +108,8 @@ export async function refreshReadyFlags() {
   }
   dictReady.value = ok || !!(await blobGet('dict:meta'));
   lacReady.value = !!(await blobGet('lac:weights'));
-  mtReady.value = !!(await blobGet('mt:tok'));
+  // Android: model chỉ là file của code Android (bản cũ còn trong IndexedDB thì chép sang khi biên tập lần đầu)
+  mtReady.value = !!(await blobGet('mt:tok')) && (!isNative || !!(await nativeModelVer()) || !!(await blobGet('mt:enc')));
   // giọng đọc Piper của bản cũ (đã bỏ tính năng): xoá để giải phóng bộ nhớ
   void db().then((d) => d.delete('blobs', IDBKeyRange.bound('voice:', 'voice:￿'))).catch(() => {});
 }
@@ -342,7 +345,12 @@ export async function syncResources(force = false): Promise<void> {
     const needLac = !!lac && (force || lacMeta !== lac.version || !(await blobGet('lac:weights')));
     // HachimiMT: hachimi.zip trong thư mục NER, tải cùng lượt đầu tiên (không bắt buộc để mở app)
     const mt = man.ner.find((f) => /^hachimi\.zip$/i.test(f.name));
-    const needMt = !!mt && (force || (await kvGet<string>('res:mt', '')) !== mt.updated || !(await blobGet('mt:tok')));
+    const needMt =
+      !!mt &&
+      (force ||
+        (await kvGet<string>('res:mt', '')) !== mt.updated ||
+        !(await blobGet('mt:tok')) ||
+        (isNative && !(await nativeModelVer()) && !(await blobGet('mt:enc'))));
     const total = todo.length + (needLac ? 1 : 0) + (needMt ? 1 : 0);
     if (!total) {
       await kvSet('res:vault', VAULT_VER);
@@ -392,7 +400,17 @@ export async function syncResources(force = false): Promise<void> {
     if (needMt && mt) {
       setStatus({ step: 'HachimiMT', progress: 0, done });
       const buf = await bufs[jobs.length - 1];
-      await runWorker({ type: 'mt', buf }, [buf], (p) => setStatus({ progress: p }));
+      if (isNative) {
+        // Android: model chỉ một bản, file của code Android (ONNX Runtime gốc); IndexedDB chỉ giữ bộ tách từ
+        const files = unzipSync(new Uint8Array(buf));
+        for (const n of ['encoder.onnx', 'decoder.onnx', 'tok.json']) if (!files[n]) throw new Error(`HachimiMT thiếu ${n}`);
+        await putNativeModel({ enc: files['encoder.onnx'], dec: files['decoder.onnx'] }, `r:${mt.updated}`, (p) => setStatus({ progress: p }));
+        await blobSet('mt:tok', await seal(strFromU8(files['tok.json'])));
+        const d = await db();
+        for (const k of ['mt:enc', 'mt:dec', 'mt:wasm']) await d.delete('blobs', k).catch(() => {});
+      } else {
+        await runWorker({ type: 'mt', buf }, [buf], (p) => setStatus({ progress: p }));
+      }
       await kvSet('res:mt', mt.updated);
       done++;
     }
