@@ -11,9 +11,12 @@ import { doneTick, nerTick, editPending } from '../core/queue';
 import { nerAnalyzedCount } from '../core/ner/analyze';
 import { canEdit, translating, trKind, readingLang } from '../core/settings';
 import { langInfo } from '../core/langs';
+import { userEditable } from '../core/text';
 
 export interface PipeCounts {
   total: number;
+  /** số chương biên tập / dịch được: mọi chương trừ thông báo không có số của tác giả (`userEditable`), khớp với hàng biên tập */
+  edTotal: number;
   dl: number;
   ner: number;
   ed: number;
@@ -34,7 +37,8 @@ export function usePipeCounts(storyId: string): PipeCounts | null {
       const chs = await listChapters(storyId);
       const ner = await nerAnalyzedCount(storyId);
       const tr = translating() ? await textCount(storyId, trKind()) : 0;
-      if (live) setC({ total: chs.length, dl: chs.filter((x) => isDownloaded(x)).length, ner, ed: chs.filter((x) => x.edited).length, tr });
+      const ok = chs.filter(userEditable);
+      if (live) setC({ total: chs.length, edTotal: ok.length, dl: chs.filter((x) => isDownloaded(x)).length, ner, ed: ok.filter((x) => x.edited).length, tr });
     };
     const h = setTimeout(() => void run(), c ? 300 : 0); // gộp nhiều sự kiện liền nhau thành một lần đếm
     return () => {
@@ -59,9 +63,9 @@ export function pipeRows(story: Story, c: PipeCounts, withTr = true): PipeRow[] 
   const rows: PipeRow[] = [];
   if (web) rows.push({ key: 'dl', a: c.dl, b: c.total });
   if (story.lang === 'zh') rows.push({ key: 'ner', a: Math.min(c.ner, web ? c.dl : c.total), b: web ? c.dl : c.total });
-  if (canEdit(story)) rows.push({ key: 'ed', a: c.ed, b: c.total });
+  if (canEdit(story)) rows.push({ key: 'ed', a: c.ed, b: c.edTotal });
   // đọc ngôn ngữ khác tiếng Việt: Tải xuống còn dịch bản biên tập sang ngôn ngữ đọc
-  if (withTr && canEdit(story) && translating()) rows.push({ key: 'tr', a: c.tr, b: c.total, label: trLabel(readingLang()) });
+  if (withTr && canEdit(story) && translating()) rows.push({ key: 'tr', a: Math.min(c.tr, c.edTotal), b: c.edTotal, label: trLabel(readingLang()) });
   return rows;
 }
 

@@ -174,7 +174,7 @@ export function StoryPage({ id }: { id: string }) {
                   class={`action pipe${pipeBusy ? ' busy' : ''}`}
                   onClick={story.kind === 'web' ? onDownload : onEditAll}
                   data-dl-count={`${pc?.dl ?? 0}/${chs.length}`}
-                  data-ed-count={`${pc?.ed ?? edited}/${chs.length}`}
+                  data-ed-count={`${pc?.ed ?? edited}/${pc?.edTotal ?? chs.length}`}
                 >
                   <span class="pipe-head">
                     <span class="act-ic">

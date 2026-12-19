@@ -94,7 +94,7 @@ biên tập tiếng Việt trên máy bằng HachimiMT, dịch sang ngôn ngữ 
   mục lục trang nguồn dạng "1.齊彧" nhận số chương bằng `tocHeading` (bản cũ đã lưu thì `repairNumbers` sửa khi mở trang truyện / khi tải), vì chương không có số không được tự biên tập; không biên tập được (chưa có AI chuyên dụng / bản dịch chưa có key)
   thì chỉ phân tích Names. Giới hạn gói theo logic Tải xuống (lượt tải/ngày, số truyện cùng lúc); bước Names/biên tập không có giới hạn riêng.
   Trang truyện chỉ còn MỘT nút (truyện online "Tải xuống", truyện nhập từ máy "Biên tập cả truyện") với tiến độ x/y từng bước (`Pipeline.tsx`:
-  `usePipeCounts`, `PipeMeters`, số chương đã phân tích = kết quả LAC lưu `ner3:` (`nerAnalyzedCount`)); menu thanh trên chỉ còn mục "Tải xuống"
+  `usePipeCounts`, `PipeMeters`, số chương đã phân tích = kết quả LAC lưu `ner3:` (`nerAnalyzedCount`); tổng của bước biên tập / dịch chỉ tính chương biên tập được (`userEditable`: bỏ thông báo không có số của tác giả), nên số còn lại khớp với hàng biên tập); menu thanh trên chỉ còn mục "Tải xuống"
   (`Downloads.tsx`) gồm cả 3 bước (không còn mục Biên tập / Phân tích Names riêng). Số x/y: số đã xong màu vàng, dấu "/" xanh navy (`--accent`), tổng màu đỏ.
   Giao diện không phải tiếng Việt: thêm thẻ "Dịch cả truyện" (`TranslateAllCard` trong `Story.tsx`): chọn ngôn ngữ (nhớ `gb.trAllLang`, mặc định ngôn ngữ đọc),
   xếp việc `tr:<mã>` cho các chương đã có trên máy (cần API key Gemini, chương chưa biên tập thì biên tập trước), x/y số chương đã dịch (`textCount`),
