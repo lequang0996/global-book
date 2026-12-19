@@ -47,7 +47,11 @@ export const bgPaused = (_url: string) => false;
 
 export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Document; url: string; closed: boolean }> {
   const interactive = callInteractive && o.interactive !== false;
-  const r = JSON.parse(host.page(JSON.stringify({ ...o, url, interactive, group: activeGroup || callGroup })));
+  const req = JSON.stringify({ ...o, url, interactive, group: activeGroup || callGroup });
+  let r = JSON.parse(host.page(req));
+  // trang gửi form (tìm kiếm 69shuba: POST) phải xác minh mới vào được: sau khi xác minh trang tải lại không kèm form nên ra trống
+  // -> gửi lại MỘT lần (cookie xác minh đã có)
+  if (!r.error && !r.challenge && r.shown && !r.closed && o.method === 'POST') r = JSON.parse(host.page(req));
   if (r.error) throw new Error(r.error);
   if (r.challenge) throw new ChallengeError();
   return { doc: new DOMParser().parseFromString(r.html || '', 'text/html'), url: r.url || url, closed: !!r.closed };

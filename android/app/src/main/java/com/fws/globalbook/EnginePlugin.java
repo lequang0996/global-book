@@ -40,6 +40,11 @@ public class EnginePlugin extends Plugin {
     }
 
     private static final LinkedBlockingDeque<Item> queue = new LinkedBlockingDeque<>();
+    /**
+     * việc nền (bg: tình trạng truyện, chương lấy cho biên tập / phân tích tên nền) chạy ở luồng riêng: trước đây chung 2 luồng với việc
+     * người dùng đang chờ, việc nền chiếm cả 2 luồng (vd. chờ trang WebView) thì mở chi tiết truyện quay mãi
+     */
+    private static final LinkedBlockingDeque<Item> bgQueue = new LinkedBlockingDeque<>();
     private static boolean started = false;
 
     private static volatile EnginePlugin active;
@@ -63,7 +68,9 @@ public class EnginePlugin extends Plugin {
     private static synchronized void startWorkers(android.content.Context app) {
         if (started) return;
         started = true;
-        for (int i = 0; i < THREADS; i++) {
+        for (int i = 0; i <= THREADS; i++) {
+            final boolean bg = i == THREADS;
+            final LinkedBlockingDeque<Item> q = bg ? bgQueue : queue;
             Thread t = new Thread(() -> {
                 ScriptEngine e;
                 try {
@@ -73,7 +80,7 @@ public class EnginePlugin extends Plugin {
                     // không dựng được: trả lỗi cho mọi lời gọi
                     while (true) {
                         try {
-                            Item it = queue.take();
+                            Item it = q.take();
                             it.call.reject("ENGINE_INIT");
                         } catch (InterruptedException ie) {
                             return;
@@ -83,7 +90,7 @@ public class EnginePlugin extends Plugin {
                 while (true) {
                     Item it;
                     try {
-                        it = queue.take();
+                        it = q.take();
                     } catch (InterruptedException ie) {
                         return;
                     }
@@ -94,7 +101,7 @@ public class EnginePlugin extends Plugin {
                     ret.put("res", res);
                     it.call.resolve(ret);
                 }
-            }, "gb-engine-ui-" + i);
+            }, bg ? "gb-engine-bg" : "gb-engine-ui-" + i);
             t.setDaemon(true);
             t.start();
         }
@@ -109,11 +116,14 @@ public class EnginePlugin extends Plugin {
             return;
         }
         String group = "";
+        boolean bg = false;
         try {
-            group = new JSONObject(req).optString("group", "");
+            JSONObject o = new JSONObject(req);
+            group = o.optString("group", "");
+            bg = o.optBoolean("bg", false);
         } catch (Exception ignored) {
         }
-        queue.add(new Item(call, req, group));
+        (bg ? bgQueue : queue).add(new Item(call, req, group));
     }
 
     /** Bỏ các lời gọi đang chờ của một nhóm (mở truyện khác, tìm từ khoá khác) + trang WebView của nhóm đó. */
@@ -121,13 +131,15 @@ public class EnginePlugin extends Plugin {
     public void cancel(PluginCall call) {
         String group = call.getString("group", "");
         if (!group.isEmpty()) {
-            Iterator<Item> it = queue.iterator();
-            while (it.hasNext()) {
-                Item x = it.next();
-                if (group.equals(x.group)) {
-                    x.cancelled = true;
-                    it.remove();
-                    x.call.reject("CANCELLED");
+            for (LinkedBlockingDeque<Item> q : java.util.Arrays.asList(queue, bgQueue)) {
+                Iterator<Item> it = q.iterator();
+                while (it.hasNext()) {
+                    Item x = it.next();
+                    if (group.equals(x.group)) {
+                        x.cancelled = true;
+                        it.remove();
+                        x.call.reject("CANCELLED");
+                    }
                 }
             }
             WebPagePlugin.cancelGroup(group);

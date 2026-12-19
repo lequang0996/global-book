@@ -171,9 +171,11 @@ function ResourceBanner() {
   );
 }
 
-const libFilter = signal<"all" | StoryGroup>(
-  (localStorage.getItem("gb.libFilter") as "all" | StoryGroup) || "all",
-);
+type EdState = "edited" | "unedited";
+type LibFilter = "all" | StoryGroup | EdState;
+const libFilter = signal<LibFilter>((localStorage.getItem("gb.libFilter") as LibFilter) || "all");
+/** trạng thái biên tập trong thư viện (chỉ truyện tiếng Trung mới biên tập được) */
+const edState = (s: Story): EdState | null => (s.lang !== "zh" ? null : s.editedCount > 0 ? "edited" : "unedited");
 const groupLabel = (g: StoryGroup) =>
   g === "full" ? t("libFull") : g === "local" ? t("libLocal") : t("libOngoing");
 
@@ -186,17 +188,21 @@ export function Library() {
   useEffect(() => {
     void fillStatuses();
   }, [list.length]);
-  const counts = { all: list.length, ongoing: 0, full: 0, local: 0 } as Record<"all" | StoryGroup, number>;
-  for (const s of list) counts[storyGroup(s)]++;
+  const counts = { all: list.length, ongoing: 0, full: 0, local: 0, edited: 0, unedited: 0 } as Record<LibFilter, number>;
+  for (const s of list) {
+    counts[storyGroup(s)]++;
+    const e = edState(s);
+    if (e) counts[e]++;
+  }
   const filtered = list.filter(
     (s) =>
-      (f === "all" || storyGroup(s) === f) &&
+      (f === "all" || storyGroup(s) === f || edState(s) === f) &&
       (!q.trim() ||
         (s.name + " " + s.viName + " " + s.author + " " + (s.viAuthor || ""))
           .toLowerCase()
           .includes(q.trim().toLowerCase())),
   );
-  const pickFilter = (v: "all" | StoryGroup) => {
+  const pickFilter = (v: LibFilter) => {
     libFilter.value = v;
     localStorage.setItem("gb.libFilter", v);
   };
@@ -262,7 +268,7 @@ export function Library() {
         </div>
         {list.length > 0 && (
           <div class="chips lib-filters" role="tablist">
-            {(["all", "ongoing", "full", "local"] as const).map((g) => (
+            {(["all", "ongoing", "full", "local", "edited", "unedited"] as const).map((g) => (g === "edited" || g === "unedited") && !counts[g] ? null : (
               <button
                 key={g}
                 role="tab"
@@ -271,7 +277,7 @@ export function Library() {
                 onClick={() => pickFilter(g)}
                 data-lib-filter={g}
               >
-                {g === "all" ? t("libAll") : groupLabel(g)} · {counts[g]}
+                {g === "all" ? t("libAll") : g === "edited" ? t("libEdited") : g === "unedited" ? t("libUnedited") : groupLabel(g)} · {counts[g]}
               </button>
             ))}
           </div>
@@ -308,6 +314,7 @@ export function Library() {
             )}
             {filtered.map((st) => {
               const g = storyGroup(st);
+              const e = edState(st);
               const author = st.author ? tx(st.author, st.viAuthor || st.author) : "";
               return (
                 <button
@@ -326,10 +333,8 @@ export function Library() {
                     {author && <span class="lib-author ellipsis">{author}</span>}
                     <span class="lib-meta">
                       <i class={`lib-st ${g}`}>{groupLabel(g)}</i>
+                      {e && <i class={`lib-st ${e}`}>{e === "edited" ? `${t("libEdited")} ${st.editedCount}` : t("libUnedited")}</i>}
                       <span>{t("chapters", { n: st.chapterCount })}</span>
-                      {st.editedCount > 0 && (
-                        <span>· {t("editedCount", { n: st.editedCount })}</span>
-                      )}
                     </span>
                   </span>
                 </button>

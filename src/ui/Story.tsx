@@ -144,8 +144,16 @@ export function StoryPage({ id }: { id: string }) {
             </div>
             {(story.viIntro || story.intro) && <Intro text={tx(story.intro, (story.lang === 'zh' && story.viIntro) || story.intro || '')} />}
             <button class="btn btn-primary btn-block" onClick={() => go({ name: 'reader', id: story.id, idx: story.lastChapter })}>
-              <Icon name="book" size={19} /> {story.lastChapter > 0 ? t('continueReading') : t('startReading')}
+              <Icon name="book" size={19} />{' '}
+              {story.lastChapter > 0
+                ? t('continueAt', { n: chs[story.lastChapter]?.number || String(story.lastChapter + 1) })
+                : t('startReading')}
             </button>
+            {story.lastChapter > 0 && chs[story.lastChapter] && (
+              <div class="small faint center" style={{ marginTop: '6px' }}>
+                {tx(chs[story.lastChapter].title, chs[story.lastChapter].viTitle || chs[story.lastChapter].title)}
+              </div>
+            )}
             <div class="stats">
               <div class="stat">
                 <b>{chs.length}</b>

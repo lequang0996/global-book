@@ -72,6 +72,8 @@ export function cancelPages(group: string) {
   // lời gọi đang chờ trong bộ chạy script của code Android (web/site.ts)
   void registerPlugin<{ cancel(o: { group: string }): Promise<void> }>('Engine').cancel({ group }).catch(() => {});
 }
+/** chương này đang được lấy cho việc nền (biên tập / phân tích tên), không phải người dùng đang chờ */
+export const isBackground = (url: string) => bgUrls.has(url);
 export function markBackground(url: string, on: boolean) {
   const n = (bgUrls.get(url) || 0) + (on ? 1 : -1);
   if (n > 0) bgUrls.set(url, n);
@@ -117,7 +119,10 @@ export async function loadPage(url: string, o: PageOpts = {}): Promise<{ doc: Do
   const interactive = o.interactive !== false;
   if (!interactive && (pausedUntil.get(host) || 0) > Date.now()) throw new ChallengeError();
   if (group) await WebPage.cancel({ group }).catch(() => {}); // trang cũ cùng nhóm: bỏ
-  const r = await WebPage.load({ ...o, interactive, background: bgUrls.has(url), group, url, hint: t('onlineVerifyHint'), close: t('close') });
+  const req = { ...o, interactive, background: bgUrls.has(url), group, url, hint: t('onlineVerifyHint'), close: t('close') };
+  let r = await WebPage.load(req);
+  // trang gửi form phải xác minh mới vào được: xác minh xong trang tải lại không kèm form (ra trống) -> gửi lại một lần
+  if (!r.challenge && r.shown && !r.closed && o.method === 'POST') r = await WebPage.load(req);
   // gặp xác minh khi chạy nền, hoặc người dùng không xác minh mà bấm Đóng -> 10 phút không chạy nền với trang này
   if (r.challenge || r.closed) pausedUntil.set(host, Date.now() + PAUSE_MS);
   else if (r.shown) pausedUntil.delete(host);

@@ -11,7 +11,7 @@ import { isNative } from '../platform';
 import { t } from '../../i18n';
 import { HttpError } from '../http';
 import { siteFor as localSite, webBookKey, type SiteAdapter } from './sites';
-import { ChallengeError, NeedAppError, currentGroup, notePaused } from './webpage';
+import { ChallengeError, NeedAppError, currentGroup, isBackground, notePaused } from './webpage';
 
 export { webBookKey };
 export type { SiteAdapter, SiteItem, SiteDetail, SiteTab } from './sites';
@@ -39,7 +39,9 @@ async function call<T>(method: string, url: string, args: unknown[] = [], intera
   if (group) await Engine.cancel({ group }).catch(() => {}); // trang cũ cùng nhóm (mở truyện khác, tìm từ khoá khác): bỏ
   let res: string;
   try {
-    ({ res } = await Engine.call({ req: JSON.stringify({ method, url, args, interactive, group }) }));
+    // việc nền chạy ở luồng riêng của bộ chạy (không chiếm luồng của việc người dùng đang chờ: mở chi tiết truyện, đọc chương)
+    const bg = method === 'status' || (method === 'chapter' && isBackground(url));
+    ({ res } = await Engine.call({ req: JSON.stringify({ method, url, args, interactive, group, bg }) }));
   } catch (e) {
     throw new Error(String((e as Error)?.message || e));
   }

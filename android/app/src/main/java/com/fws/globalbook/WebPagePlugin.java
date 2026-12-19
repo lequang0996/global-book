@@ -570,6 +570,13 @@ public class WebPagePlugin extends Plugin {
             ret.put("shown", shown);
             ret.put("closed", closedByUser);
             reply.ok(ret);
+            // người dùng vừa xác minh xong: hàng tải đang nghỉ vì trang này tải tiếp ngay
+            if (shown && !closedByUser) {
+                try {
+                    Downloader.resumeHost(android.net.Uri.parse(url).getHost());
+                } catch (Exception ignored) {
+                }
+            }
             end();
         }
 

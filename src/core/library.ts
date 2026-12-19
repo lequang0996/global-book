@@ -1,7 +1,7 @@
 /** Thư viện truyện: nhập TXT/EPUB/link truyện online (sto9, 69shuba…), tải chương, convert, xuất TXT. */
 import { signal } from '@preact/signals';
 import {
-  getText, listChapters, listStories, putChapters, putStory, putText, getStory, kvGet, kvSet, type Chapter, type Story, type Lang,
+  getText, listChapters, listStories, putChapters, putStory, putText, getStory, kvGet, kvSet, byRecent, type Chapter, type Story, type Lang,
 } from './db';
 import { appConfig } from './config';
 import { ChapterSplitter, decodeText, detectLanguage, chapterNumberInt, formatHeading, normalizeHeading, parseHeading, cleanLines, dropRepeatHeading, stripVolume, LEAD_NUM, halfDigits, isNoticeTitle, isSideTitle, cleanTocTitle } from './text';
@@ -32,6 +32,7 @@ function newStory(p: Partial<Story> & Pick<Story, 'name' | 'lang' | 'kind'>): St
     cover: '',
     createdAt: now,
     updatedAt: now,
+    readAt: now,
     lastChapter: 0,
     lastScroll: 0,
     chapterCount: 0,
@@ -571,7 +572,7 @@ export async function touchStory(story: Story, patch: Partial<Story>) {
   if (!s) return Object.assign({ ...story }, patch);
   Object.assign(s, patch, { updatedAt: Date.now() });
   await putStory(s);
-  stories.value = stories.value.map((x) => (x.id === s.id ? s : x)).sort((a, b) => b.updatedAt - a.updatedAt);
+  stories.value = stories.value.map((x) => (x.id === s.id ? s : x)).sort(byRecent);
   return s;
 }
 

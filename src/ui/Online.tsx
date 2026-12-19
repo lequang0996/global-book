@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { Icon } from './icons';
 import { Cover, PageHeader, Sheet, back, confirmBox, go, route, toast, TextInput } from './kit';
 import { HomeHeader, storyTitle } from './Library';
-import { isNative } from '../core/platform';
+import { isNative, sleep } from '../core/platform';
 import { siteFor, type SiteAdapter, type SiteDetail, type SiteItem, type SiteTab } from '../core/web/site';
 import { addSource, loadSources, removeSource, SourceError, webSources, type WebSource } from '../core/web/sources';
 import { viCached, viMany, zhQuery } from '../core/web/vi';
@@ -417,13 +417,21 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
   const [d, setD] = useState<ViDetail | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tries, setTries] = useState(0);
   const inLib = findWebStory(d?.url || item.link);
 
   useEffect(() => {
     let alive = true;
+    setErr('');
     void (async () => {
       try {
-        const x = await grouped('detail', () => site.detail(item.link));
+        // trang nguồn chậm / lỗi mạng thoáng qua: tự thử lại một lần trước khi báo lỗi
+        const x = await grouped('detail', () => site.detail(item.link)).catch(async (e) => {
+          if (!alive || /CANCELLED/.test(String((e as Error)?.message))) throw e;
+          await sleep(800);
+          if (!alive) throw e;
+          return grouped('detail', () => site.detail(item.link));
+        });
         const introLines = x.intro.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         const [viName, author, category, status, ...intro] = await viMany([x.name, x.author, x.category, x.status, ...introLines]);
         // mỗi dòng: [nhãn, chữ gốc, bản QT] — dịch sang ngôn ngữ đọc lúc hiển thị (tx)
@@ -441,7 +449,7 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
       alive = false;
       cancelPages('detail'); // đóng bảng / mở truyện khác: bỏ trang của truyện này
     };
-  }, [item.link]);
+  }, [item.link, tries]);
 
   const add = async () => {
     if (busy) return;
@@ -479,7 +487,16 @@ function BookSheet({ site, item, onClose }: { site: SiteAdapter; item: SiteItem;
           {!d && !err && <div class="spinner" style={{ marginTop: '8px' }} />}
         </div>
       </div>
-      {err && <div class="small" style={{ color: 'var(--danger)', marginTop: '12px' }}>{t('onlineError', { e: err })}</div>}
+      {err && (
+        <div class="row" style={{ marginTop: '12px', gap: '8px', alignItems: 'center' }}>
+          <div class="small grow" style={{ color: 'var(--danger)' }}>
+            {t('onlineError', { e: err })}
+          </div>
+          <button class="btn btn-soft btn-sm" onClick={() => setTries((n) => n + 1)}>
+            {t('retry')}
+          </button>
+        </div>
+      )}
       {d?.viIntro && <div class="small online-intro">{tx(d.intro, d.viIntro)}</div>}
       <button class="btn btn-primary btn-block" style={{ marginTop: '16px' }} disabled={busy || (!d && !inLib)} onClick={() => void add()}>
         {busy ? <div class="spinner" /> : <Icon name={inLib ? 'library' : 'plus'} size={18} />} {inLib ? t('onlineInLibrary') : t('onlineAddLib')}

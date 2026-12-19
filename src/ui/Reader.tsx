@@ -152,7 +152,7 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   useEffect(() => {
     if (!story || !ch) return;
     const loaded = loadChapter();
-    void touchStory(story, { lastChapter: ch.idx });
+    void touchStory(story, { lastChapter: ch.idx, readAt: Date.now() });
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
     setSel(null);

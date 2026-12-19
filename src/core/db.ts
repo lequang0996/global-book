@@ -17,6 +17,8 @@ export interface Story {
   viIntro?: string; // mô tả đã convert sang tiếng Việt (truyện Trung)
   createdAt: number;
   updatedAt: number;
+  /** lần mở đọc gần nhất (hoặc lúc thêm vào thư viện): thư viện xếp theo mốc này, việc nền (biên tập, chương mới) không làm truyện nhảy lên đầu */
+  readAt?: number;
   lastChapter: number;
   lastScroll: number;
   chapterCount: number;
@@ -87,8 +89,10 @@ export const textKey = (storyId: string, idx: number, kind: TextKind) => `${stor
 // ---------------------------------------------------------------- truyện
 export async function listStories(): Promise<Story[]> {
   const all = await (await db()).getAll('stories');
-  return all.sort((a, b) => b.updatedAt - a.updatedAt);
+  return all.sort(byRecent);
 }
+/** thứ tự thư viện: truyện đọc gần nhất trước (truyện cũ chưa có readAt dùng updatedAt tới lần mở đọc kế) */
+export const byRecent = (a: Story, b: Story) => (b.readAt ?? b.updatedAt) - (a.readAt ?? a.updatedAt);
 export async function getStory(id: string) {
   return (await db()).get('stories', id);
 }

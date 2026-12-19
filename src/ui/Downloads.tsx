@@ -111,7 +111,7 @@ export function DownloadsSheet({ onClose }: { onClose: () => void }) {
         </div>
       )}
       {finished && (
-        <button class="btn btn-ghost btn-block" style={{ marginTop: '12px' }} onClick={clear}>
+        <button class="btn btn-danger-solid btn-block" style={{ marginTop: '12px' }} onClick={clear}>
           {t('dlClear')}
         </button>
       )}

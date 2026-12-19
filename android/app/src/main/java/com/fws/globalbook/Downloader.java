@@ -167,6 +167,45 @@ final class Downloader {
         }
     }
 
+    /**
+     * Người dùng vừa xác minh xong một trang của `host` (mở chương trong trình đọc / duyệt trang nguồn): các truyện đang nghỉ vì trang đó
+     * đòi xác minh tải tiếp ngay (cookie xác minh đã có), không chờ hết 10 phút.
+     */
+    static void resumeHost(String host) {
+        Downloader d = inst;
+        if (d == null || host == null || host.isEmpty()) return;
+        String base = baseOf(host);
+        boolean any = false;
+        synchronized (d.lock) {
+            for (Job j : d.jobs.values()) {
+                if (!"paused".equals(j.state)) continue;
+                Ch c = j.items.peekFirst();
+                String h = c == null ? "" : android.net.Uri.parse(c.u).getHost();
+                if (h == null || !baseOf(h).equals(base)) continue;
+                j.state = "queued";
+                j.pauseUntil = 0;
+                j.nextAt = 0;
+                any = true;
+            }
+            if (any) {
+                d.dirty = true;
+                d.save(true);
+                d.lock.notifyAll();
+            }
+        }
+        if (any) {
+            Log.i(TAG, "resume after verify " + host);
+            d.emit();
+        }
+    }
+
+    /** tên miền gốc (www.69shuba.com và m.69shuba.com cùng là 69shuba.com) */
+    private static String baseOf(String host) {
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        String[] p = h.split("\\.");
+        return p.length <= 2 ? h : p[p.length - 2] + "." + p[p.length - 1];
+    }
+
     JSObject snapshot() {
         synchronized (lock) {
             JSObject o = new JSObject();
