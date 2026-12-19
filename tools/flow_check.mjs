@@ -519,7 +519,7 @@ async function main() {
     await sleep(1500);
     const ult = await ev(`return !!document.querySelector('.plan.ultimate')`);
     const sw = await ev(`return !!document.querySelector('[data-test-tier]')`);
-    await ev(`await ${T}.setTestTier('pro');${T}.back();return 1`);
+    await ev(`await ${T}.setTestTier('ultimate');${T}.back();return 1`);
     if (t1 !== 'ultimate') fail(`đổi sang ultimate không được (${t1})`);
     if (!ult) fail('không thấy thẻ gói Ultimate');
     return `ultimate ok, thẻ Ultimate ${ult ? 'có' : 'không'}, công tắc đổi gói ${sw ? 'có' : 'không'}`;

@@ -36,7 +36,7 @@ export async function initBilling(): Promise<void> {
     if (import.meta.env.DEV) await setTier(testTier());
     return;
   }
-  // bản APK thử (quảng cáo test, CI artifact globalbook-release-apk) luôn chạy gói Pro để thử mọi tính năng; bản AAB lên Play dùng gói thật
+  // bản APK (CI artifact globalbook-release-apk) giống hệt bản AAB, chỉ khác là mặc định gói Ultimate (không qua Google Play); bản AAB dùng gói thật
   if (ADS_TEST) {
     await setTier(testTier());
     return;
@@ -147,10 +147,14 @@ export async function restore(): Promise<Tier> {
 // ---------------------------------------------------------------- bản APK thử: đổi gói tuỳ ý
 const TEST_KEY = 'gb.testTier';
 const TIERS: Tier[] = ['free', 'plus', 'pro', 'ultimate'];
-/** Gói đang chọn của bản APK thử (mặc định Pro). */
+/** Gói đang chọn của bản APK (mặc định Ultimate; bản cũ đã lưu Pro mặc định thì đổi một lần sang Ultimate). */
 export function testTier(): Tier {
+  if (!localStorage.getItem('gb.testTierV2')) {
+    localStorage.setItem('gb.testTierV2', '1');
+    localStorage.removeItem(TEST_KEY);
+  }
   const v = localStorage.getItem(TEST_KEY) as Tier | null;
-  return v && TIERS.includes(v) ? v : 'pro';
+  return v && TIERS.includes(v) ? v : 'ultimate';
 }
 /** Bản APK thử (quảng cáo test) và bản web dev: chuyển gói ngay, không qua Google Play. */
 export async function setTestTier(t: Tier) {

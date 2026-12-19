@@ -10,7 +10,6 @@ import { registerPlugin } from '@capacitor/core';
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { isNative } from './platform';
-import { ADS_TEST } from './env';
 
 interface GuardApi {
   seal(o: { text: string }): Promise<{ data: string }>;
@@ -43,7 +42,6 @@ export async function checkIntegrity(): Promise<void> {
 
 /** Được nhận kim cương thưởng (điểm danh, quảng cáo) không. */
 export function rewardsAllowed(): boolean {
-  if (ADS_TEST) return true;
   const v = integrity.value;
   return !v || v.ok;
 }
@@ -60,8 +58,8 @@ export async function verifiedSubs(): Promise<string[] | null> {
 
 let secureCount = 0;
 function setSecure(on: boolean) {
-  // bản APK thử: không chặn chụp / quay màn hình (để quay video, chụp ảnh kiểm tra)
-  if (isNative && !ADS_TEST) void Guard.setSecure({ on }).catch(() => {});
+  // bản APK giống hệt bản AAB: cũng chặn chụp / quay màn hình ở trình đọc, bảng tên, từ điển
+  if (isNative) void Guard.setSecure({ on }).catch(() => {});
 }
 /** Chặn chụp / quay màn hình trong lúc component đang hiện. */
 export function useSecureScreen(active = true) {

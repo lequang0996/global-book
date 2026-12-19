@@ -5,7 +5,6 @@ import { Icon } from './icons';
 import { t } from '../i18n';
 import { settings, isPro, isPremium, isUltimate, patchSettings, type Theme } from '../core/settings';
 import { UNLOCK_COST, spendStones } from '../core/stones';
-import { ADS_TEST } from '../core/env';
 
 interface UnlockOpts {
   plan: 'plus' | 'pro';
@@ -29,8 +28,7 @@ const COUNTER = { epub: ['exportMonth', 'exportCount'], dict: ['dictMonth', 'dic
 export function exportsLeft(kind: ExportKind): { used: number; max: number } {
   const s = settings.value;
   const [mk, ck] = COUNTER[kind];
-  // bản APK thử: xuất không giới hạn
-  const max = ADS_TEST || isUltimate() ? Infinity : EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
+  const max = isUltimate() ? Infinity : EXPORT_LIMIT[isPro() ? 'pro' : isPremium() ? 'plus' : 'free'];
   return { used: s[mk] === month() ? s[ck] : 0, max };
 }
 
