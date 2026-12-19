@@ -11,6 +11,7 @@
 import { dictStore } from '../qt/dict';
 import { toSimplified } from '../qt/engine';
 import type { NameCandidate } from './analyze';
+import { idioms } from '../idioms';
 
 const MAX_CTX = 20;
 /** Chữ cuối thường là một phần của tên địa danh / tổ chức / danh xưng (坤宁宫, 三山会, 刘阁老): không tách. */
@@ -99,9 +100,11 @@ const FREQUENT = 200;
  * Tên trùng từ thông dụng (không tick sẵn, ghi `common`), nghĩa VP phải khác hẳn âm Hán Việt (bỏ dấu):
  * (a) cả tên là một từ thường trong VietPhrase (策马 = giục ngựa), không có hậu tố địa danh / tổ chức, không phải tên rất hay gặp;
  * (b) tên kết thúc bằng chữ dẫn thoại, phần trước là từ thường (朗声道 = cất cao giọng + 道);
- * (c) chữ cuối của tên gần như luôn ghép với chữ kế tiếp thành từ thường (陈大 + 人 = 大人, 劳烦帮 + 忙): ≥ 80% số chỗ, ≥ 2 chỗ.
+ * (c) chữ cuối của tên gần như luôn ghép với chữ kế tiếp thành từ thường (陈大 + 人 = 大人, 劳烦帮 + 忙): ≥ 80% số chỗ, ≥ 2 chỗ;
+ * (d) tên nằm trong một thành ngữ (`idioms.ts`) ở ít nhất một nửa số chỗ (獵心喜 trong 見獵心喜).
  */
 export async function markCommonWords(cands: NameCandidate[], lines: Map<string, string[]>): Promise<void> {
+  const id = await idioms().catch(() => null);
   for (const c of cands) {
     if (c.split) continue;
     const x = c.dictKey;
@@ -109,7 +112,22 @@ export async function markCommonWords(cands: NameCandidate[], lines: Map<string,
     if (ch.length < 2) continue;
     const vi = c.vi.split(/\s+/);
     let m: string | null = null;
-    if (c.count < FREQUENT && !SUFFIX.has(ch[ch.length - 1])) {
+    if (id) {
+      let seen = 0, inside = 0, word = '';
+      for (const l of (lines.get(x) || []).slice(0, MAX_CTX)) {
+        const spans = id.spans(l);
+        for (let at = l.indexOf(x); at >= 0; at = l.indexOf(x, at + x.length)) {
+          seen++;
+          const sp = spans.find(([a, b]) => a <= at && at + x.length <= b);
+          if (sp) {
+            inside++;
+            word = l.slice(sp[0], sp[1]);
+          }
+        }
+      }
+      if (seen && inside * 2 >= seen) m = word;
+    }
+    if (!m && c.count < FREQUENT && !SUFFIX.has(ch[ch.length - 1])) {
       const mx = await commonMeaning(x);
       if (mx && flat(mx) !== flat(c.vi)) m = mx;
     }

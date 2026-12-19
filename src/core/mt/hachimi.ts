@@ -6,6 +6,8 @@
 import MtWorker from '../../workers/mt.worker?worker';
 import { registerPlugin } from '@capacitor/core';
 import { toSimplified } from '../qt/engine';
+import { dictStore } from '../qt/dict';
+import { idioms, insideIdiom, plainIdioms } from '../idioms';
 import { isNative } from '../platform';
 import { blobGet, db, kvSet, type StoryName } from '../db';
 import { unsealBin, unsealText } from '../vault';
@@ -212,7 +214,7 @@ interface Masked {
   used: Map<string, [string, string]>; // tên (giản thể) -> [chữ giữ chỗ, đọc]
 }
 
-function maskSeg(seg: string, names: Map<string, string>, maxl: number, skip?: Set<string>): Masked {
+function maskSeg(seg: string, names: Map<string, string>, maxl: number, skip?: Set<string>, idiomSpans: [number, number][] = []): Masked {
   const pool = POOL.filter(([h]) => !seg.includes(h));
   const used = new Map<string, [string, string]>();
   let out = '';
@@ -221,7 +223,8 @@ function maskSeg(seg: string, names: Map<string, string>, maxl: number, skip?: S
     let hit = '';
     for (let L = Math.min(maxl, seg.length - i); L >= 2; L--) {
       const w = seg.slice(i, i + L);
-      if (names.has(w)) {
+      // tên nằm trọn trong thành ngữ (見獵心喜 ≠ tên 獵心喜): để AI dịch cả thành ngữ
+      if (names.has(w) && !insideIdiom(idiomSpans, i, i + L)) {
         hit = w;
         break;
       }
@@ -262,7 +265,9 @@ export async function hachimiLines(lines: string[], storyNames: Map<string, Stor
       owner.push(li);
     }
   });
-  const masked = segs.map((s) => maskSeg(s, names, maxl));
+  const id = await idioms().catch(() => null);
+  const spans = segs.map((s) => (id ? id.spans(s) : []));
+  const masked = segs.map((s, k) => maskSeg(s, names, maxl, undefined, spans[k]));
   const raw = await call(
     masked.map((m) => m.text),
     progress,
@@ -272,14 +277,20 @@ export async function hachimiLines(lines: string[], storyNames: Map<string, Stor
   masked.forEach((m, k) => {
     const lost = [...m.used].filter(([, [, ph]]) => !raw[k].toLowerCase().includes(ph.toLowerCase())).map(([w]) => w);
     if (!lost.length) return;
-    masked[k] = maskSeg(segs[k], names, maxl, new Set(lost));
+    masked[k] = maskSeg(segs[k], names, maxl, new Set(lost), spans[k]);
     retry.push(k);
   });
   if (retry.length) {
     const again = await call(retry.map((k) => masked[k].text));
     retry.forEach((k, j) => (raw[k] = again[j]));
   }
+  // thành ngữ AI để nguyên âm Hán Việt -> nghĩa thuần Việt (từ điển thành ngữ)
+  const pa = id ? await dictStore.phienAm().catch(() => null) : null;
   const out: string[][] = lines.map(() => []);
-  raw.forEach((o, k) => out[owner[k]].push(restore(o, masked[k], names)));
+  raw.forEach((o, k) => {
+    let v = restore(o, masked[k], names);
+    if (id && pa && spans[k].length) v = plainIdioms(v, segs[k], id, (c) => pa.get(c));
+    out[owner[k]].push(v);
+  });
   return out.map((p) => p.join(' '));
 }

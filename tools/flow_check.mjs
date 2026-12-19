@@ -281,6 +281,13 @@ async function main() {
       return `${((Date.now() - t0) / 1000).toFixed(1)} s: ${r.slice(0, 160)}`;
     }, { soft: true });
 
+    await step('Biên tập: tên riêng nằm trong thành ngữ không bị thay (見獵心喜 ≠ tên 獵心喜)', async () => {
+      if (!(await ev(`return ${T}.mtReady()`))) return warn('chưa có HachimiMT');
+      const out = await ev(`return (await ${T}.mtLines(['看到这么多宝物，他不由得見獵心喜，立刻出手。'], {'獵心喜':'Liệp Tâm Hỉ','林凡':'Lâm Phàm'}))[0]`, 120000);
+      if (/Liệp Tâm Hỉ/i.test(out)) fail('thành ngữ bị thay tên: ' + out);
+      return out;
+    }, { soft: true });
+
     await step('Sửa chữ riêng (bôi đen -> Sửa): áp cho bản biên tập', async () => {
       const out = await ev(`return await ${T}.fixTest()`);
       if (out !== 'x flow-fix-b y') fail('kết quả ' + out);
@@ -468,6 +475,18 @@ async function main() {
     const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/Lượt tải hôm nay|Gói Pro/.test(s.innerText)?s.innerText.slice(0,160):null`, 8000, 500);
     if (!txt) return warn('màn Tải xuống không hiện lượt tải');
     await ev(`document.querySelector('.sheet-x')?.click();return 1`);
+    return txt.replace(/\n/g, ' | ');
+  }, { soft: true });
+
+  await step('Menu Thống kê: thời gian đọc + số chương đã đọc (khoá gói Free)', async () => {
+    await ev(`${T}.goTab({name:'library'});return 1`);
+    await sleep(1000);
+    await ev(`document.querySelector('.hd-menu-btn')?.click();return 1`);
+    await sleep(600);
+    if (!(await clickText('/^Thống kê/'))) return warn('menu không có mục Thống kê');
+    const txt = await waitFor(`const s=document.querySelector('.sheet');return s&&/Tổng thời gian đọc|dành cho gói/.test(s.innerText)?s.innerText.slice(0,160):null`, 8000, 500);
+    await ev(`document.querySelector('.sheet-x')?.click();return 1`);
+    if (!txt) fail('màn Thống kê không hiện');
     return txt.replace(/\n/g, ' | ');
   }, { soft: true });
 

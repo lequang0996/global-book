@@ -42,7 +42,7 @@ export const GUIDE_VI: GuideSection[] = [
   {
     icon: 'userSearch',
     title: 'Tên riêng',
-    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Tải xuống" ở trang truyện làm cả 3 bước cho từng chương: tải về máy → phân tích Names (tự lưu tên mới vào từ điển riêng) → biên tập; chương đã tải thì chỉ phân tích Names và biên tập. Nút ghi số chương x/y của từng bước. Mỗi chương tải cách nhau 3–5 giây, tải xong lần đầu thì tự tải lại các chương lỗi một lần: gói miễn phí 100 chương/ngày, Plus 250, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Truyện nhập từ máy dùng nút "Biên tập cả truyện" (phân tích Names + biên tập). Tên có thể dính chữ hoặc trùng từ thường không được tự lưu: xem và tự thêm ở Từ điển riêng của truyện → "tên bỏ qua". Menu thanh trên → Tải xuống xem tiến độ cả 3 bước của các truyện (Pro tải 3 truyện cùng lúc). Gói Pro: mỗi truyện tự kiểm tra chương mới một lần mỗi ngày (mỗi truyện một giờ khác nhau), có chương mới thì tự tải.',
+    text: 'Tên riêng của chương đang đọc và chương sau được phân tích trên máy (Hán Việt + Pinyin). Nút 👤 trên trình đọc để xem tên của chương. Nút "Tải xuống" ở trang truyện làm cả 3 bước cho từng chương: tải về máy → phân tích Names (tự lưu tên mới vào từ điển riêng) → biên tập; chương đã tải thì chỉ phân tích Names và biên tập. Nút ghi số chương x/y của từng bước. Mỗi chương tải cách nhau 3–5 giây, tải xong lần đầu thì tự tải lại các chương lỗi một lần: gói miễn phí 100 chương/ngày, Plus 250, Pro không giới hạn; mua thêm 1 kim cương = 1 chương. Truyện nhập từ máy dùng nút "Biên tập cả truyện" (phân tích Names + biên tập). Tên có thể dính chữ hoặc trùng từ thường không được tự lưu: xem và tự thêm ở Từ điển riêng của truyện → "tên bỏ qua". Menu thanh trên → Tải xuống xem tiến độ cả 3 bước của các truyện (Pro tải 3 truyện cùng lúc). Gói Pro: mỗi truyện tự kiểm tra chương mới một lần mỗi ngày (mỗi truyện một giờ khác nhau), có chương mới thì tự tải. Menu thanh trên → Thống kê (gói Plus, Pro, Ultimate): tổng thời gian đọc và nghe của từng truyện, số chương đã đọc. Thành ngữ (見獵心喜…) được AI dịch cả cụm, không bị Names nhận nhầm là tên.',
   },
   {
     icon: 'speaker',
@@ -145,6 +145,7 @@ export const GUIDE_EN: GuideSection[] = [
       '"Translate whole story" on a story page: pick a language and Gemini translates the Vietnamese edit of every chapter you have on the device (chapters not edited yet are edited first). It needs your Gemini API key; the bar shows x/y chapters translated.',
       'Names that may be glued to a neighbouring word or that match a common word are not saved by themselves: open the story dictionary → "skipped names" to review them and add the right ones.',
       'Menu → Downloads shows all three steps for every story. Free and Plus download one story at a time (the others wait in order); Pro downloads three at once. Downloaded chapters can be read offline and exported as EPUB.',
+      'Menu → Statistics (Plus, Pro, Ultimate) shows how long you have read and listened to each story and how many chapters you have read. It is recorded on this device only, also before you upgrade.',
     ],
   },
   {

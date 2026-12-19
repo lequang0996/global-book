@@ -3,7 +3,8 @@ import { go, goTab, goHub, back, stack } from './ui/kit';
 import { settings, patchSettings } from './core/settings';
 import { stories, refreshStories, importText, importUrl } from './core/library';
 import { addSource, removeSource, webSources } from './core/web/sources';
-import { listChapters, getText } from './core/db';
+import { listChapters, getText, type StoryName } from './core/db';
+import { hachimiLines } from './core/mt/hachimi';
 import { enqueue, lastError } from './core/queue';
 import { addLocalFix, removeLocalFix, localFix, applyLocalFix } from './core/config';
 import { downloadChapters, cancelDownload, dlJobs, isDownloaded } from './core/download';
@@ -52,6 +53,11 @@ export function installTestHook() {
     tts: () => ttsState.value,
     mtReady: () => mtReady.value,
     editMt: (id: string, idx: number) => enqueue([{ storyId: id, idx, kind: 'edit', force: true }], true),
+    /** dịch thử bằng AI chuyên dụng với từ điển tên cho trước (kiểm tra thành ngữ không bị thay tên) */
+    mtLines: async (lines: string[], names: Record<string, string>) => {
+      const m = new Map(Object.entries(names).map(([han, vi]) => [han, { storyId: '', han, vi, pinyin: '', type: 'PER', count: 1 } as StoryName]));
+      return hachimiLines(lines, m);
+    },
     edited: (id: string, idx: number) => getText(id, idx, 'edit'),
     editError: () => lastError.value,
     // phân tích Names cả truyện (chương đã có) rồi xem danh sách tên bỏ qua (Từ điển riêng)

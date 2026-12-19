@@ -26,6 +26,8 @@ import { addLocalJunk, removeLocalJunk, appConfig, localJunk, localFix, addLocal
 import { junkPatternFor, compileJunk, JunkCleaner } from '../core/postprocess';
 import { bgHint } from './bgHint';
 import * as tts from '../core/tts';
+import { rawView, ttsChapterFor } from '../core/ttsChapters';
+import { markRead, setReading } from '../core/stats';
 import { Ring } from './TtsMini';
 import { reportTarget } from './Report';
 import type { Key } from '../i18n';
@@ -103,6 +105,11 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   const [word, setWord] = useState<{ src: string; meaning: string; kind?: Kind; line?: number; tok?: number } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const s = settings.value;
+  // thống kê: truyện đang mở ở trình đọc (đếm thời gian đọc)
+  useEffect(() => {
+    setReading(id);
+    return () => setReading(null);
+  }, [id]);
   const ch = chs.find((c) => c.idx === idx);
   const ttsKey = `${id}|${idx}|${tab}`;
   const seg = tts.ttsSeg.value;
@@ -152,7 +159,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   useEffect(() => {
     if (!story || !ch) return;
     const loaded = loadChapter();
-    void touchStory(story, { lastChapter: ch.idx, readAt: Date.now(), openedAt: Date.now() });
+    void touchStory(story, { lastChapter: ch.idx, lastNumber: ch.number, readAt: Date.now(), openedAt: Date.now() });
+    markRead(story.id, ch.idx);
     bodyRef.current?.scrollTo({ top: 0 });
     setScrollPct(0);
     setSel(null);
@@ -345,16 +353,8 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
   };
 
   /** Nội dung một chương để đọc tiếp bằng TTS (không cần giao diện). */
-  const chapterFor = async (d: number, from: number): Promise<tts.TtsChapter | null> => {
-    const pos = chs.findIndex((c) => c.idx === from);
-    const c = chs[pos + d];
-    if (!c || !story) return null;
-    // chương sau chưa biên tập -> đọc bản convert (key mang đúng chế độ xem để màn đọc mở theo)
-    const tb: Tab = tab === 'edit' && !(await getText(story.id, c.idx, 'edit'))?.length ? 'convert' : tab;
-    const ls = await chapterLines(story, c, tb);
-    if (!ls.length) return null;
-    return { key: `${id}|${c.idx}|${tb}`, lines: ls, title: (story.lang === 'zh' ? c.viTitle || c.title : c.title) || storyTitle(story) };
-  };
+  const chapterFor = async (d: number, from: number): Promise<tts.TtsChapter | null> =>
+    story ? ttsChapterFor(story, chs, from, d, tab, (c) => (story.lang === 'zh' ? c.viTitle || c.title : c.title) || storyTitle(story)) : null;
 
   const startTts = (fromLine: number) => {
     const ttsLang = tab === 'tr' ? readingLang() : 'vi';
@@ -1107,21 +1107,6 @@ export function Reader({ id, idx }: { id: string; idx: number }) {
       )}
     </div>
   );
-}
-
-/** Tab nguyên văn của truyện tiếng Trung luôn hiện chữ giản thể (nguồn phồn thể như twkan vẫn lưu nguyên trên máy). */
-const rawView = (story: Story, lines: string[]) => (story.lang === 'zh' ? lines.map(toSimplified) : lines);
-
-/** Nội dung một chương theo tab đang đọc (dùng cho TTS đọc tiếp, không cần giao diện). */
-async function chapterLines(story: Story, c: Chapter, tab: Tab): Promise<string[]> {
-  if (tab === 'tr') return (await getText(story.id, c.idx, trKind())) || (await getText(story.id, c.idx, 'edit')) || [];
-  if (tab === 'raw') return rawView(story, [sourceHeading(story, c), ...(await ensureSource(story, c))]);
-  if (tab === 'edit') {
-    const e = await getText(story.id, c.idx, 'edit');
-    if (e && e.length) return applyLocalFix(e);
-  }
-  if (story.lang === 'zh' && !dictReady.value) return [];
-  return (await convertChapter(story, c)).map((r) => r.text);
 }
 
 const SLEEP_OPTS = [15, 30, 45, 60, 90, 120];

@@ -228,6 +228,25 @@ public class WebPagePlugin extends Plugin {
                 return false;
             }
 
+            /** Tiến trình vẽ của WebView bị hệ thống giết (HyperOS khi tắt màn hình): bỏ WebView này, không để app bị tắt theo. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                main.post(() -> {
+                    if (web != view) return;
+                    Job cur = current;
+                    current = null;
+                    if (cur != null) cur.fail("CLOSED");
+                    try {
+                        detach();
+                        view.destroy();
+                    } catch (Exception ignored) {
+                    }
+                    web = null;
+                    next();
+                });
+                return true;
+            }
+
             /** Bỏ mọi tài nguyên bên thứ ba (quảng cáo, thống kê…): trang nhẹ hơn, không chạy script quảng cáo và không dựng quảng cáo
              *  động trong WebView ẩn (trên BlueStacks từng làm crash driver đồ hoạ). Trang chính, Cloudflare và các tên miền adapter
              *  cho phép (allow, vd. CDN jQuery của 69shuba cần cho bước xác minh ở trang tìm kiếm) vẫn tải. */

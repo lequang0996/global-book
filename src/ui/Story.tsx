@@ -62,6 +62,8 @@ export function StoryPage({ id }: { id: string }) {
   const pc = usePipeCounts(id);
   if (!story) return <div class="page" />;
   const title = storyTitle(story);
+  // chương đang đọc theo idx (không theo vị trí trong mảng)
+  const lastCh = chs.find((c) => c.idx === story.lastChapter);
   const edited = chs.filter((c) => c.edited).length;
   const dj = dlJobs.value[story.id];
   const pipeBusy = (!!dj && dj.state !== 'done' && dj.state !== 'stopped') || editPending(story.id) > 0;
@@ -147,12 +149,14 @@ export function StoryPage({ id }: { id: string }) {
             <button class="btn btn-primary btn-block" onClick={() => go({ name: 'reader', id: story.id, idx: story.lastChapter })}>
               <Icon name="book" size={19} />{' '}
               {story.lastChapter > 0
-                ? t('continueAt', { n: chs[story.lastChapter]?.number || String(story.lastChapter + 1) })
+                ? lastCh?.number
+                  ? t('continueAt', { n: lastCh.number })
+                  : t('continueReading')
                 : t('startReading')}
             </button>
-            {story.lastChapter > 0 && chs[story.lastChapter] && (
+            {story.lastChapter > 0 && lastCh && (
               <div class="small faint center" style={{ marginTop: '6px' }}>
-                {tx(chs[story.lastChapter].title, chs[story.lastChapter].viTitle || chs[story.lastChapter].title)}
+                {tx(lastCh.title, lastCh.viTitle || lastCh.title)}
               </div>
             )}
             <div class="stats">

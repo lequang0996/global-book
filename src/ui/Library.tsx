@@ -2,6 +2,7 @@ import { TierBadge } from "./TierBadge";
 import { tx } from "../core/metaTr";
 import { FeedbackSheet } from "./Feedback";
 import { DownloadsSheet, pipeActiveCount } from "./Downloads";
+import { StatsSheet } from "./Stats";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { t } from "../i18n";
@@ -14,7 +15,7 @@ import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
 import { webBookKey } from "../core/web/site";
 import { isNative } from "../core/platform";
 import { PLAY_LISTING_URL, DEVELOPER_URL } from "../core/env";
-import { openedAt, type Story } from "../core/db";
+import { openedAt, listChapters, type Story } from "../core/db";
 
 export const addOpen = signal(false);
 
@@ -42,6 +43,7 @@ export function HomeHeader() {
   }, [open]);
   const [fb, setFb] = useState(false);
   const [dl, setDl] = useState(false);
+  const [stat, setStat] = useState(false);
   const pick = (name: "stones" | "premium") => (setOpen(false), go({ name }));
   return (
     <>
@@ -93,6 +95,13 @@ export function HomeHeader() {
                 </span>
                 <span class="grow">{t("dlNav")}</span>
                 {pipeActiveCount() > 0 && <b class="hd-val">{pipeActiveCount()}</b>}
+              </button>
+              <button role="menuitem" onClick={() => (setOpen(false), setStat(true))}>
+                <span class="hd-ic">
+                  <Icon name="timer" size={18} />
+                </span>
+                <span class="grow">{t("statsNav")}</span>
+                {s.tier === "free" && <Icon name="lock" size={15} />}
               </button>
               <i class="hd-sep" />
               <button
@@ -146,6 +155,7 @@ export function HomeHeader() {
       </header>
       {fb && <FeedbackSheet onClose={() => setFb(false)} />}
       {dl && <DownloadsSheet onClose={() => setDl(false)} />}
+      {stat && <StatsSheet onClose={() => setStat(false)} />}
     </>
   );
 }
@@ -185,6 +195,14 @@ export function Library() {
   const [q, setQ] = useState("");
   // thẻ "Đọc tiếp": truyện mở trình đọc gần nhất (không phải truyện vừa thêm / vừa được biên tập nền)
   const last = list.reduce<Story | undefined>((m, s) => (openedAt(s) > (m ? openedAt(m) : 0) ? s : m), undefined);
+  // số chương thật của chương đang đọc (vị trí trong mục lục lệch số chương khi có chương thông báo); bản cũ chưa lưu thì đọc mục lục
+  const [lastNo, setLastNo] = useState<{ k: string; n: string }>({ k: "", n: "" });
+  const lastKey = last ? `${last.id}|${last.lastChapter}` : "";
+  useEffect(() => {
+    if (!last || last.lastNumber !== undefined) return;
+    void listChapters(last.id).then((chs) => setLastNo({ k: lastKey, n: chs.find((c) => c.idx === last.lastChapter)?.number || "" }));
+  }, [lastKey, last?.lastNumber]);
+  const lastNumber = last ? (last.lastNumber ?? (lastNo.k === lastKey ? lastNo.n : "")) : "";
   const f = libFilter.value;
   // tình trạng (đang ra / đã full) của truyện online chưa đọc: đọc nền, lần lượt
   useEffect(() => {
@@ -244,10 +262,9 @@ export function Library() {
                 <div class="kicker">{t("continueReading")}</div>
                 <h3>{storyTitle(last)}</h3>
                 <div class="small" style={{ opacity: 0.85 }}>
-                  {t("chapterOf", {
-                    a: last.lastChapter + 1,
-                    b: last.chapterCount,
-                  })}
+                  {lastNumber
+                    ? t("chapterOf", { a: lastNumber, b: last.chapterCount })
+                    : t("continueReading")}
                 </div>
                 <div class="progress" style={{ marginTop: "10px" }}>
                   <i

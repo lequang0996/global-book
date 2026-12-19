@@ -174,12 +174,16 @@ let ttsAdBusy = false;
  * hay tắt màn hình: chờ người dùng mở lại) thì tạm dừng giọng đọc, hiện quảng cáo xen kẽ, đóng xong đọc tiếp.
  */
 function startTtsAdClock() {
+  // app thật sự trên màn hình (Activity đang resume). KHÔNG dựa vào document.visibilityState: khi tắt màn hình, code Android
+  // báo WebView "đang hiện" vài giây mỗi lần sang chương để JS nạp chương kế -> trước đây có thể dừng giọng đọc để hiện quảng cáo lúc màn hình tắt
+  let fg = true;
+  void App.addListener('appStateChange', (s) => (fg = s.isActive)).catch(() => {});
   let last = Date.now();
   setInterval(() => {
     const now = Date.now();
     if (ttsState.value === 'playing') ttsListenMs += now - last;
     last = now;
-    if (document.visibilityState === 'visible') tryTtsAd();
+    if (fg && document.visibilityState === 'visible') tryTtsAd();
   }, 10_000);
 }
 

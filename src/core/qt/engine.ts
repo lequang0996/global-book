@@ -8,6 +8,7 @@
  * Kết quả giữ ánh xạ token (vị trí bản dịch <-> nguyên văn) để giao diện tra/sửa từ khi chạm vào chữ.
  */
 import { Converter } from 'opencc-js/t2cn';
+import { idioms, insideIdiom } from '../idioms';
 import { cnToArabic, NUM_CLASS } from '../text';
 import { dictStore, firstMeaning, splitEntry, LEX_CHARS } from './dict';
 import type { StoryName } from '../db';
@@ -163,15 +164,23 @@ export interface LineResult {
 
 type RawTok = [number, number, string, Kind, Cls];
 
-interface Lex {
-  story: Map<string, string>;
-  /** VP riêng của máy (từ người dùng sửa trong trình đọc): ưu tiên cùng tầng với tên riêng của truyện */
-  vpUser: Map<string, string>;
-  name: Map<string, string>;
-  pronoun: Map<string, string>;
-  vp: Map<string, string>;
-  phienam: Map<string, string>;
+/** Chỉ cần tra (get): bảng chung tra thẳng trong khối từ điển theo chữ đầu, không chép ra Map mới (đo trên Redmi: chép mỗi lần
+ *  convert chiếm ~40% CPU của JS khi biên tập nền, làm HyperOS giết WebView khi tắt màn hình). */
+interface Look {
+  get(k: string): string | undefined;
 }
+interface Lex {
+  story: Look;
+  /** VP riêng của máy (từ người dùng sửa trong trình đọc): ưu tiên cùng tầng với tên riêng của truyện */
+  vpUser: Look;
+  name: Look;
+  pronoun: Look;
+  vp: Look;
+  phienam: Look;
+}
+const NONE: Look = { get: () => undefined };
+const firstOf = (k: string) => String.fromCodePoint(k.codePointAt(0)!);
+
 
 export interface EngineOptions {
   maxPhraseLen?: number;
@@ -180,9 +189,18 @@ export interface EngineOptions {
 }
 
 let t2s: ((s: string) => string) | null = null;
+/** Nhớ kết quả cho chuỗi ngắn (tên riêng, tiêu đề): cùng tên được đổi lại ở mỗi chương khi biên tập. */
+const simpMemo = new Map<string, string>();
 export function toSimplified(s: string): string {
   if (!t2s) t2s = Converter({ from: 't', to: 'cn' });
-  return t2s(s);
+  if (s.length > 24) return t2s(s);
+  let v = simpMemo.get(s);
+  if (v === undefined) {
+    if (simpMemo.size > 50_000) simpMemo.clear();
+    v = t2s(s);
+    simpMemo.set(s, v);
+  }
+  return v;
 }
 
 const SURNAME = new Set([...'王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤楚萧柳慕云凌齐']);
@@ -213,39 +231,53 @@ export class QTEngine {
     const firsts = new Set<string>();
     for (const line of lines) for (const run of line.matchAll(LEX_RUN)) for (const ch of run[0]) firsts.add(ch);
     const overlay = await dictStore.loadOverlay();
-    const lex: Lex = { story: new Map(), vpUser: new Map(), name: new Map(), pronoun: new Map(), vp: new Map(), phienam: new Map() };
     // truyện: tên riêng CHỈ lấy từ từ điển riêng của truyện, không dùng Names chung (Names chung có nhiều mục sai như
     // 银子 = Ngân Tử, 齐家明 = Tề Gia Minh). Names chung chỉ dùng khi không có truyện (trang Đọc online).
-    const tables = storyNames ? (['pronoun', 'vp'] as const) : (['name', 'pronoun', 'vp'] as const);
-    for (const t of tables) {
+    const table = async (t: 'name' | 'pronoun' | 'vp'): Promise<Look> => {
       const bs = await dictStore.buckets(t, firsts);
-      const target = lex[t];
-      for (const b of bs.values()) for (const [k, v] of b) target.set(k, v);
-      for (const [k, v] of overlay.get(t)!) {
-        if (v === null) target.delete(k);
-        else if (t === 'vp') (lex.vpUser.set(k, v), target.delete(k));
-        else target.set(k, v);
-      }
-    }
+      const ov = overlay.get(t)!;
+      return {
+        get(k) {
+          if (ov.has(k)) {
+            const v = ov.get(k);
+            // VP riêng của máy nằm ở tầng vpUser; null = người dùng đã xoá
+            return v === null || t === 'vp' ? undefined : v;
+          }
+          return bs.get(firstOf(k))?.get(k);
+        },
+      };
+    };
+    const vpOv = overlay.get('vp')!;
+    const vpUser: Look = { get: (k) => vpOv.get(k) ?? undefined };
     const pa = await dictStore.phienAm();
-    for (const ch of firsts) {
-      const v = pa.get(ch);
-      if (v !== undefined) lex.phienam.set(ch, v);
+    const paOv = overlay.get('phienam')!;
+    const phienam: Look = { get: (k) => paOv.get(k) ?? pa.get(k) };
+    let story: Look = NONE;
+    if (storyNames) {
+      const m = new Map<string, string>();
+      for (const n of storyNames.values()) m.set(toSimplified(n.han), n.vi);
+      story = m;
     }
-    for (const [k, v] of overlay.get('phienam')!) if (v !== null) lex.phienam.set(k, v);
-    if (storyNames) for (const n of storyNames.values()) lex.story.set(toSimplified(n.han), n.vi);
-    return lex;
+    return {
+      story,
+      vpUser,
+      name: storyNames ? NONE : await table('name'),
+      pronoun: await table('pronoun'),
+      vp: await table('vp'),
+      phienam,
+    };
   }
 
   /**
    * Khớp dài nhất, cùng độ dài thì: tên riêng của truyện > VP riêng của máy > đại từ > VP chung (Names chung chỉ khi không có truyện).
    * VP riêng thắng cả VP chung dài hơn (người dùng đã tự sửa); tên riêng ngắn không lấn cụm VP chung dài hơn (陈大人 ≠ 陈大 + 人).
    */
-  private best(line: string, i: number, maxL: number, lex: Lex): [number, string, Kind] | null {
+  private best(line: string, i: number, maxL: number, lex: Lex, idSp: [number, number][] = []): [number, string, Kind] | null {
     let general: [number, string, Kind] | null = null;
     for (let L = maxL; L > 0; L--) {
       const key = line.slice(i, i + L);
-      if (!general) {
+      // tên riêng của truyện nằm trong thành ngữ (見獵心喜 ≠ tên 獵心喜) thì không dùng
+      if (!general && !(idSp.length && insideIdiom(idSp, i, i + L))) {
         const v = lex.story.get(key);
         if (v !== undefined) return [L, v, 'story'];
       }
@@ -285,7 +317,7 @@ export class QTEngine {
     return null;
   }
 
-  private tokenize(line: string, lex: Lex, active: Rule[] | null): RawTok[] {
+  private tokenize(line: string, lex: Lex, active: Rule[] | null, idSp: [number, number][] = []): RawTok[] {
     const n = line.length;
     const spans = new Map<number, [number, string]>();
     if (active && active.length) for (const [s, e, out] of this.ruleSpans(line, lex, active)) spans.set(s, [e, out]);
@@ -311,7 +343,7 @@ export class QTEngine {
         }
         let j = i;
         while (j < n && j < limit && isLex(line[j])) j++;
-        const hit = this.best(line, i, Math.min(this.maxLen, j - i), lex);
+        const hit = this.best(line, i, Math.min(this.maxLen, j - i), lex, idSp);
         if (hit) {
           toks.push([i, i + hit[0], hit[1], hit[2], 'word']);
           i += hit[0];
@@ -431,6 +463,7 @@ export class QTEngine {
   async translateLines(lines: string[], storyNames?: Map<string, StoryName>, opts: { reorder?: boolean } = {}): Promise<LineResult[]> {
     const srcs = lines.map((l) => (this.simp ? toSimplified(l) : l));
     const lex = await this.buildLex(srcs, storyNames);
+    const id = storyNames ? await idioms().catch(() => null) : null;
     let active: Rule[] | null = null;
     if (this.useRules) active = (await this.ruleSet()).activeFor(srcs.join('\n'));
     const res: LineResult[] = [];
@@ -439,7 +472,7 @@ export class QTEngine {
         res.push({ src, text: '', tokens: [] });
         continue;
       }
-      let toks = this.tokenize(src, lex, active);
+      let toks = this.tokenize(src, lex, active, storyNames && id ? id.spans(src) : []);
       if (opts.reorder) toks = reorderLine(src, toks); // sắp lại trật tự câu (reorder.ts), chỉ cho nội dung chương
       const [text, tokens] = assemble(toks, true, true);
       res.push({ src, text, tokens });

@@ -20,7 +20,7 @@ import { back } from './ui/kit';
 import { autoBackup, autoRestore } from './core/backup';
 import { loadSettings, settings, patchSettings, isPremium } from './core/settings';
 import { loadCachedConfig } from './core/config';
-import { refreshStories } from './core/library';
+import { refreshStories, stories } from './core/library';
 import { refreshReadyFlags, syncResources, syncIfStale } from './core/resources';
 import { initAds } from './core/ads';
 import { initBilling } from './core/billing';
@@ -65,6 +65,12 @@ async function boot() {
   void import('./core/library').then((m) => m.fixEditedCounts()); // số "Đã biên tập" của bản cũ bị sai: đếm lại một lần
   void import('./core/download').then((m) => m.restoreDownloads()); // tải tiếp các truyện còn trong hàng
   void import('./core/queue').then((m) => m.restoreEdits()); // biên tập tiếp các chương người dùng đã xếp
+  void import('./core/stats').then(async (m) => {
+    m.startStats(); // thống kê: thời gian đọc / nghe, chương đã đọc
+    const { listChapters } = await import('./core/db');
+    await m.initStats(stories.value, async (id) => (await listChapters(id)).map((c) => c.idx));
+  });
+  void import('./core/ttsChapters').then((m) => m.reattachTts()); // phần Android vẫn đang đọc (giao diện vừa dựng lại): nối lại phiên nghe
   void import('./core/background').then((m) => m.initBackgroundWork()); // đang biên tập: dịch vụ nền giữ app chạy khi ở nền
   void import('./core/voices').then((m) => m.initAutoVoices()); // gói Pro / Ultimate: tự tải giọng đọc mới (Wi-Fi, không hỏi)
   void import('./core/updates').then((m) => m.initAutoUpdates()); // gói Pro: tự kiểm tra chương mới mỗi ngày (code Android)

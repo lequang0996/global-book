@@ -22,6 +22,9 @@ export interface Story {
   /** lần mở trình đọc gần nhất (chỉ trình đọc đặt): thẻ "Đọc tiếp" ở thư viện */
   openedAt?: number;
   lastChapter: number;
+  /** số chương (Chapter.number) của chương đang đọc: thẻ "Đọc tiếp" ghi đúng số chương, không phải vị trí trong mục lục
+   *  (mục lục có chương thông báo / chương phụ không số thì vị trí lệch với số chương) */
+  lastNumber?: string;
   lastScroll: number;
   chapterCount: number;
   editedCount: number;

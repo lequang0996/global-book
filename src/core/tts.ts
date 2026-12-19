@@ -50,7 +50,7 @@ interface NativeOpts {
   aiVoice?: string;
   aiSteps?: number;
 }
-interface NativeState {
+export interface NativeState {
   active: boolean;
   playing: boolean;
   key: string;
@@ -185,7 +185,17 @@ function ensureListener() {
     tlog(`event chapter ${d.key} state=${ttsState.value}`);
     if (ttsState.value === 'stopped') return;
     const i = ahead.findIndex((c) => c.key === d.key);
-    if (i < 0) return;
+    if (i < 0) {
+      // chương do phần Android nạp từ trước khi giao diện được dựng lại (JS không có trong danh sách): theo chương đó, nạp tiếp
+      if (key && d.key.split('|')[0] !== key.split('|')[0]) return;
+      key = d.key;
+      segs = [];
+      pos = 0;
+      ahead = [];
+      ttsChapter.value = { key, n: (ttsChapter.value?.n || 0) + 1 };
+      void fillAhead();
+      return;
+    }
     const ch = ahead[i];
     ahead = ahead.slice(i + 1);
     key = ch.key;
@@ -338,6 +348,27 @@ export function speak(k: string, lines: string[], startLine: number, language: s
   void TextToSpeech.stop().catch(() => {});
   ttsState.value = 'playing';
   void loop(token);
+}
+
+/**
+ * Nối lại phiên nghe mà phần Android vẫn đang đọc (giao diện vừa được dựng lại / mở lại app): không phát lại, chỉ nhận sự kiện,
+ * tô sáng câu đang đọc và nạp tiếp chương kế (`ttsChapters.reattachTts`).
+ */
+export function attach(st: NativeState, lines: string[], language: string, o: SpeakOpts) {
+  if (!NATIVE || bgOn) return;
+  token++;
+  key = st.key;
+  lang = langInfo(language).tts;
+  segs = splitSegments(lines);
+  pos = Math.min(Math.max(0, st.pos), Math.max(0, segs.length - 1));
+  opts = o;
+  ahead = [];
+  ensureListener();
+  bgOn = true;
+  ttsState.value = st.playing ? 'playing' : 'paused';
+  setSegFromPos();
+  tlog(`attach ${key} pos=${st.pos} lines=${lines.length}`);
+  void fillAhead();
 }
 
 /** Nhảy d câu (âm = lùi), giữ trạng thái đang đọc / tạm dừng. */

@@ -4758,3 +4758,69 @@ input[type='range'] {
 .tr-all-row .btn .icon {
   color: #fff;
 }
+
+/* Thống kê (menu thanh trên): thẻ tổng nền xanh navy chữ trắng, mỗi truyện một dòng như menu Tải xuống */
+.stats-total {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  color: #fff;
+  border: 1px solid rgba(232, 194, 122, 0.5);
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(232, 194, 122, 0.28), transparent 60%),
+    linear-gradient(150deg, #1c3462, #0c1830);
+}
+.stats-total small {
+  display: block;
+  opacity: 0.8;
+  font-size: 12.5px;
+}
+.stats-total b {
+  display: block;
+  font-size: 22px;
+  font-family: var(--font-display);
+  margin: 2px 0;
+}
+.stats-total-ic {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e8c27a;
+  flex: none;
+}
+.dl-open small.stats-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 0 5px;
+}
+.dl-open small.stats-line b {
+  display: inline;
+  font-size: 12.5px;
+  color: var(--accent);
+}
+.stats-lock {
+  text-align: center;
+  padding: 10px 6px 4px;
+}
+.stats-lock p {
+  color: var(--ink-2);
+  line-height: 1.55;
+  margin: 12px 4px 16px;
+}
+.stats-lock-ic {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
