@@ -30,8 +30,12 @@ import java.util.concurrent.Executors;
 public class HachimiPlugin extends Plugin {
     private static final String TAG = "GbMt";
     private static final long IDLE_MS = 3 * 60 * 1000L;
-    /** số luồng: 2 nhanh gần bằng 4 mà tốn ít pin hơn (đo: 1 luồng 3,7 lần, 2 luồng 4,8 lần nhanh hơn WASM 1 luồng) */
-    private static final int THREADS = Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors()));
+    /**
+     * 1 luồng: đo trên Redmi Note 13 Pro+ (Dimensity 7200 Ultra, 2 nhân A715 + 6 nhân A510), 80 câu lô 8:
+     * 1 luồng 1,6–1,7 s / CPU 2,3 s; 2 luồng 2,2–2,7 s / CPU 4,4–5,4 s; 3 luồng 2,1–2,3 s / 4,8–6 s; 4 luồng 2,3–2,5 s / 6–6,8 s.
+     * Decoder chạy từng bước rất nhỏ nên chia luồng chỉ thêm thời gian chờ đồng bộ: 1 luồng vừa nhanh nhất vừa tốn ít pin nhất.
+     */
+    private static final int THREADS = 1;
     private final ExecutorService exec = Executors.newSingleThreadExecutor((r) -> new Thread(r, "gb-mt"));
     private final Handler main = new Handler(Looper.getMainLooper());
     private MtCore core;
