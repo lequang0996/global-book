@@ -174,8 +174,9 @@ function ResourceBanner() {
 type EdState = "edited" | "unedited";
 type LibFilter = "all" | StoryGroup | EdState;
 const libFilter = signal<LibFilter>((localStorage.getItem("gb.libFilter") as LibFilter) || "all");
-/** trạng thái biên tập trong thư viện (chỉ truyện tiếng Trung mới biên tập được) */
-const edState = (s: Story): EdState | null => (s.lang !== "zh" ? null : s.editedCount > 0 ? "edited" : "unedited");
+/** trạng thái biên tập trong thư viện (chỉ truyện tiếng Trung mới biên tập được); "đã biên tập" = từ 20 chương trở lên (chủ app chọn) */
+const EDITED_MIN = 20;
+const edState = (s: Story): EdState | null => (s.lang !== "zh" ? null : s.editedCount >= EDITED_MIN ? "edited" : "unedited");
 const groupLabel = (g: StoryGroup) =>
   g === "full" ? t("libFull") : g === "local" ? t("libLocal") : t("libOngoing");
 
