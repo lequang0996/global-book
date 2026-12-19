@@ -3861,6 +3861,19 @@ input[type='range'] {
   color: #fff;
   box-shadow: 0 10px 22px rgba(208, 69, 91, 0.3);
 }
+/* cuối menu Tải xuống: "Dừng tất cả biên tập" và "Xoá truyện đã xong" cạnh nhau, cùng kiểu */
+.dl-foot {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.dl-foot .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  white-space: normal;
+  line-height: 1.25;
+}
 .sheet.tall {
   height: 88vh;
 }

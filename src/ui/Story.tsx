@@ -86,9 +86,10 @@ export function StoryPage({ id }: { id: string }) {
     const editable = pipeCanEdit(story);
     const todo = story.lang !== 'zh' ? [] : editable ? have.filter((c) => userEditable(c) && !c.edited) : have;
     if (!missing.length && !todo.length) return toast(t('pipeAllDone', { n: chs.length }));
-    if (todo.length) await afterDownload(story.id, todo.map((c) => c.idx));
-    if (missing.length) {
-      const r = downloadChapters(story, missing);
+    // xếp tải trước để biên tập biết truyện còn đang tải (biên tập chờ tải + Names xong hết)
+    const r = missing.length ? downloadChapters(story, missing) : null;
+    if (todo.length) void afterDownload(story.id, todo.map((c) => c.idx));
+    if (r) {
       if (!r.added && !todo.length) return toast(t('dlAlready'));
       if (dlQuota().left <= 0) toast(t('dlAddedLimit', { n: r.added }), 4000);
       else if (r.added) toast(t(r.waiting ? 'dlAddedQueue' : 'dlAddedStart', { n: r.added, s: chapterPace(story) }), 3500);

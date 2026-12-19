@@ -2,7 +2,7 @@
  * Tải xuống (menu thanh trên, mục duy nhất cho cả 3 bước): lượt tải trong ngày (mua thêm bằng kim cương) và các truyện đang
  * tải -> phân tích Names -> biên tập, tiến độ từng bước, thời gian còn lại, huỷ.
  */
-import { Sheet, Cover, go, toast } from './kit';
+import { Sheet, Cover, go, toast, confirmBox } from './kit';
 import { Icon } from './icons';
 import { t } from '../i18n';
 import { stories } from '../core/library';
@@ -11,7 +11,7 @@ import { dlJobs, dlQuota, dlWaiting, buyDownloads, cancelDownload, dlStory, clea
 import { storyTitle } from './Library';
 import { translating } from '../core/settings';
 import { mtReady } from '../core/resources';
-import { editStats, editPending, editEta, cancelEdit, clearEditFinished, active, lastError } from '../core/queue';
+import { editStats, editPending, editEta, cancelEdit, clearEditFinished, active, lastError, editHeld, stopAllEdits, dropEditStat, queue } from '../core/queue';
 import { usePipeCounts, pipeRows, PipeMeters } from './Pipeline';
 
 const dlLive = (j?: DlJob) => !!j && j.state !== 'done' && j.state !== 'stopped';
@@ -96,6 +96,12 @@ export function DownloadsSheet({ onClose }: { onClose: () => void }) {
     clearFinished();
     clearEditFinished();
   };
+  const editing = queue.value.length + active.value.length > 0;
+  const stopEdits = async () => {
+    if (!(await confirmBox(t('edStopAllConfirm'), { danger: true, okText: t('edStopAll') }))) return;
+    stopAllEdits();
+    toast(t('edStoppedAll'));
+  };
   return (
     <Sheet onClose={onClose} title={t('dlNav')}>
       <DlQuotaCard />
@@ -110,10 +116,19 @@ export function DownloadsSheet({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       )}
-      {finished && (
-        <button class="btn btn-danger-solid btn-block" style={{ marginTop: '12px' }} onClick={clear}>
-          {t('dlClear')}
-        </button>
+      {(finished || editing) && (
+        <div class="dl-foot">
+          {editing && (
+            <button class="btn btn-danger-solid" onClick={stopEdits}>
+              {t('edStopAll')}
+            </button>
+          )}
+          {finished && (
+            <button class="btn btn-danger-solid" onClick={clear}>
+              {t('dlClear')}
+            </button>
+          )}
+        </div>
       )}
     </Sheet>
   );
@@ -132,7 +147,7 @@ function PipeJobRow({ id, onClose }: { id: string; onClose: () => void }) {
   if (dlLive(j)) line = dlStateText(j!) + (j!.failed > 0 ? ` · ${t('dlFailed', { n: j!.failed })}` : '');
   else if (edLeft) {
     const eta = editEta(id);
-    line = t(edRun ? 'pipeEditing' : 'pipeEditWait', { n: edLeft }) + (eta != null ? ` · ${t('dlEta', { t: fmtDuration(eta) })}` : '');
+    line = t(edRun ? 'pipeEditing' : editHeld(id) ? 'pipeEditHeld' : 'pipeEditWait', { n: edLeft }) + (eta != null ? ` · ${t('dlEta', { t: fmtDuration(eta) })}` : '');
   } else if (j) line = dlStateText(j) + (j.failed > 0 ? ` · ${t('dlFailed', { n: j.failed })}` : '');
   else line = t('pipeDone');
   const r = editStats.value[id];
@@ -148,11 +163,14 @@ function PipeJobRow({ id, onClose }: { id: string; onClose: () => void }) {
           {st && c && <PipeMeters rows={pipeRows(st, c)} busy={live} />}
         </span>
       </button>
-      {live && (
-        <button class="icon-btn plain" onClick={() => (cancelDownload(id), cancelEdit(id))} aria-label={t('dlCancel')}>
-          <Icon name="close" size={18} />
-        </button>
-      )}
+      {/* đang chạy: huỷ tải + biên tập; đã xong: bỏ khỏi danh sách */}
+      <button
+        class="icon-btn plain"
+        onClick={() => (live ? (cancelDownload(id), cancelEdit(id)) : (cancelDownload(id), dropEditStat(id)))}
+        aria-label={live ? t('dlCancel') : t('dlRemove')}
+      >
+        <Icon name="close" size={18} />
+      </button>
     </div>
   );
 }

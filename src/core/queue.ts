@@ -48,6 +48,26 @@ export function editEta(id: string): number | null {
   const st = statOf(id);
   return left * (st.done ? st.ms / st.done : 30_000);
 }
+// ---------------------------------------------------------------- "Tải xuống": biên tập chờ tải + Names xong hết
+/**
+ * Chủ app chốt: biên tập của "Tải xuống" chỉ bắt đầu khi truyện đã tải xong hết (hoặc hết lượt tải theo gói, `limit`)
+ * và phân tích Names xong mọi chương đã tải. `dlBusy` do download.ts gắn vào (tránh import vòng); việc tự biên tập khi đọc
+ * (không phải `user`) không phải chờ.
+ */
+let dlBusy: (storyId: string) => boolean = () => false;
+export function setDlBusy(fn: (storyId: string) => boolean) {
+  dlBusy = fn;
+}
+/** số lượt phân tích Names còn chờ theo truyện */
+const nerBusy = new Map<string, number>();
+const held = (j: Job) => !!j.user && (dlBusy(j.storyId) || (nerBusy.get(j.storyId) || 0) > 0);
+/** truyện có chương biên tập đang chờ tải / Names xong */
+export const editHeld = (id: string) => queue.value.some((j) => j.storyId === id && held(j));
+/** Trạng thái tải / Names đổi: chạy các chương hết phải chờ. */
+export function kickEdits() {
+  if (queue.value.length) pump();
+}
+
 /** Bỏ các chương đang chờ của truyện (chương đang chạy dở vẫn làm xong). */
 export function cancelEdit(id: string) {
   queue.value = queue.value.filter((j) => j.storyId !== id);
@@ -140,6 +160,17 @@ export function stopAll() {
   cancel.cancelled = true;
   queue.value = [];
 }
+/** Menu Tải xuống → "Dừng tất cả biên tập": bỏ mọi chương đang chờ và dừng chương đang chạy (bấm Tải xuống ở trang truyện để làm tiếp). */
+export function stopAllEdits() {
+  stopAll();
+  persist();
+}
+/** Bỏ một truyện đã xong khỏi danh sách Tải xuống. */
+export function dropEditStat(id: string) {
+  const next = { ...editStats.value };
+  delete next[id];
+  editStats.value = next;
+}
 
 async function done(job: Job): Promise<boolean> {
   return !!(await getText(job.storyId, job.idx, job.kind));
@@ -165,10 +196,12 @@ async function work() {
   const my = cancel;
   while (queue.value.length && !my.cancelled) {
     // ưu tiên truyện chưa có chương nào đang chạy (nhiều luồng thì mỗi luồng một truyện, giống Tải xuống);
-    // chương người dùng đang đọc được xếp lên đầu hàng nên vẫn làm trước
+    // chương người dùng đang đọc được xếp lên đầu hàng nên vẫn làm trước; chương của truyện còn đang tải / phân tích Names thì chờ
     const busy = new Set(active.value.map((a) => a.storyId));
-    const free = queue.value.findIndex((j) => !busy.has(j.storyId));
-    const pickAt = !queue.value[0].user || free < 0 ? 0 : free; // chương đang đọc / tự biên tập nền (không phải user) luôn làm trước
+    const first = queue.value.findIndex((j) => !held(j));
+    if (first < 0) return; // mọi chương đang chờ tải / Names xong: `kickEdits` chạy lại sau
+    const free = queue.value.findIndex((j) => !held(j) && !busy.has(j.storyId));
+    const pickAt = !queue.value[first].user || free < 0 ? first : free; // chương đang đọc / tự biên tập nền (không phải user) luôn làm trước
     const job = queue.value[pickAt];
     queue.value = queue.value.filter((_, i) => i !== pickAt);
     if (!job.force && (await done(job))) continue;
@@ -251,28 +284,47 @@ export const pipeCanEdit = (story: Story) => canEdit(story) && mtReady.value && 
  * bước biên tập tự phân tích Names của chương trước (autoNames) để dùng đúng tên. Không biên tập được (chưa có AI chuyên dụng /
  * bản dịch chưa có API key) thì chỉ phân tích Names. Gọi khi chương tải xong (download.ts) và khi bấm Tải xuống với các chương đã có.
  */
+/** truyện đã gom một lần các chương cũ chưa phân tích Names / chưa biên tập (mỗi lần mở app) */
+const primed = new Set<string>();
 export async function afterDownload(storyId: string, idxs: number[]) {
   if (!idxs.length) return;
   const story = await getStory(storyId);
   if (!story || story.lang !== 'zh') return;
-  const want = new Set(idxs);
-  const all = await listChapters(storyId);
-  await repairNumbers(story, all); // mục lục kiểu "1.齊彧" của bản cũ: nhận lại số chương để biên tập
-  const chs = all.filter((c) => want.has(c.idx));
-  // phân tích Names chạy trước, riêng một hàng (nhanh, vài giây mỗi chương); bước biên tập (chậm hơn) dùng lại kết quả
-  nerChain = nerChain
-    .then(() => autoNames(story, chs.map((c) => c.idx)))
-    .then(
-      () => void nerTick.value++,
-      () => {},
-    );
-  if (pipeCanEdit(story)) {
+  nerBusy.set(storyId, (nerBusy.get(storyId) || 0) + 1); // biên tập của truyện chờ tới khi Names xong
+  try {
+    const all = await listChapters(storyId);
+    await repairNumbers(story, all); // mục lục kiểu "1.齊彧" của bản cũ: nhận lại số chương để biên tập
     const kind: Job['kind'] = translating() ? trKind() : 'edit';
-    const jobs = chs
-      .filter((c) => userEditable(c) && !(kind === 'edit' && c.edited)) // người dùng bấm: mọi chương trừ thông báo của tác giả
-      .map((c): Job => ({ storyId, idx: c.idx, kind, user: true }))
-      .filter((j) => !failedToday(j));
-    enqueue(jobs);
+    const canEd = pipeCanEdit(story);
+    // giống bấm "Tải xuống" ở trang truyện (cả khi tự tải chương mới): mọi chương đã tải chưa biên tập đều được phân tích Names + biên tập
+    const todo = all.filter((c) => c.hasSource && (canEd ? userEditable(c) && !(kind === 'edit' && c.edited) : true));
+    const want = new Set(idxs);
+    let names = all.filter((c) => want.has(c.idx));
+    if (!primed.has(storyId)) {
+      primed.add(storyId);
+      const extra: number[] = [];
+      for (const c of todo) if (!want.has(c.idx) && !(await nerDone(storyId, c.idx))) extra.push(c.idx);
+      if (extra.length) names = all.filter((c) => want.has(c.idx) || extra.includes(c.idx));
+    }
+    // phân tích Names chạy trước, riêng một hàng (nhanh, vài giây mỗi chương); bước biên tập (chậm hơn) dùng lại kết quả
+    nerChain = nerChain
+      .then(() => autoNames(story, names.map((c) => c.idx)))
+      .then(
+        () => void nerTick.value++,
+        () => {},
+      );
+    if (canEd) {
+      const jobs = todo
+        .map((c): Job => ({ storyId, idx: c.idx, kind, user: true }))
+        .filter((j) => !failedToday(j));
+      enqueue(jobs); // chờ tải xong hết (hoặc hết lượt) + Names xong mới chạy (`held`)
+    }
+    await nerChain.catch(() => {});
+  } finally {
+    const n = (nerBusy.get(storyId) || 1) - 1;
+    if (n > 0) nerBusy.set(storyId, n);
+    else nerBusy.delete(storyId);
+    kickEdits();
   }
 }
 

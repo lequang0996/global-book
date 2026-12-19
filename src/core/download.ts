@@ -21,7 +21,7 @@ import { todayKey, sleep, isNative, later } from './platform';
 import { appConfig } from './config';
 import { t } from '../i18n';
 import { spendStones } from './stones';
-import { afterDownload } from './queue';
+import { afterDownload, setDlBusy, kickEdits } from './queue';
 
 export type DlState = 'queued' | 'running' | 'limit' | 'done' | 'stopped' | 'paused';
 export interface DlJob {
@@ -134,7 +134,23 @@ function setJob(id: string, j: DlJob | null) {
   if (j) next[id] = j;
   else delete next[id];
   dlJobs.value = next;
+  kickEdits();
 }
+
+/** Android: truyện vừa bấm tải, code Android chưa nhận danh sách chương */
+const adding = new Set<string>();
+/** Android: đã đọc trạng thái hàng tải của code Android chưa (mở app) */
+let nativeKnown = !isNative;
+/**
+ * Truyện còn đang tải (đang chạy / chờ lượt / tạm nghỉ vì xác minh): biên tập của "Tải xuống" chờ tới khi tải xong hết
+ * hoặc hết lượt tải theo gói (`limit`) (chủ app chốt: tải + Names xong hết rồi mới biên tập).
+ */
+export function dlBusy(id: string): boolean {
+  if (!nativeKnown || adding.has(id)) return true;
+  const s = dlJobs.value[id]?.state;
+  return s === 'running' || s === 'queued' || s === 'paused';
+}
+setDlBusy(dlBusy);
 const patchJob = (id: string, p: Partial<DlJob>) => {
   const j = dlJobs.value[id];
   if (j) setJob(id, { ...j, ...p });
@@ -369,6 +385,7 @@ function applyState(st: { jobs?: NativeJob[] } | undefined) {
   }
   const prev = dlJobs.value;
   dlJobs.value = next;
+  kickEdits();
   // có chương mới tải xong: nhận vào thư viện (gộp nhiều sự kiện thành một lần)
   const grew = Object.values(next).some((j) => j.done !== prev[j.storyId]?.done || j.failed !== prev[j.storyId]?.failed);
   if (grew) scheduleIngest();
@@ -380,6 +397,7 @@ function nativeAdd(story: Story, chapters: Chapter[]): { added: number; waiting:
   storyOf.set(story.id, story);
   sendConfig();
   const runningN = Object.values(dlJobs.value).filter((j) => j.state === 'running' && j.storyId !== story.id).length;
+  adding.add(story.id);
   void (async () => {
     // chương đã tải xong nhưng chưa nhận vào thư viện: nhận trước để không tải lại
     await ingestStaged();
@@ -387,8 +405,14 @@ function nativeAdd(story: Story, chapters: Chapter[]): { added: number; waiting:
     const items = want.filter((c) => !have.has(c.idx)).map((c) => ({ i: c.idx, u: c.url!, t: c.title }));
     if (!items.length) return;
     const r = await Engine.dlAdd({ id: story.id, title: story.viName || story.name, delay: delayOf(story), items });
+    adding.delete(story.id);
     applyState(r?.state);
-  })().catch(() => {});
+  })()
+    .catch(() => {})
+    .finally(() => {
+      adding.delete(story.id);
+      kickEdits();
+    });
   return { added: want.length, waiting: runningN >= dlParallel() || dlQuota().left <= 0 };
 }
 
@@ -497,6 +521,8 @@ async function initNative() {
   } catch {
     /* plugin chưa sẵn sàng */
   }
+  nativeKnown = true;
+  kickEdits();
   await ingestStaged();
   // hàng tải của bản cũ (JS, kv dl:queue): chuyển sang hàng tải của code Android
   const ids = await kvGet<string[]>('dl:queue', []);
