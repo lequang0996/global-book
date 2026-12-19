@@ -62,6 +62,7 @@ async function boot() {
 
   await loadCachedConfig();
   await refreshStories();
+  void import('./core/library').then((m) => m.fixEditedCounts()); // số "Đã biên tập" của bản cũ bị sai: đếm lại một lần
   void import('./core/download').then((m) => m.restoreDownloads()); // tải tiếp các truyện còn trong hàng
   void import('./core/queue').then((m) => m.restoreEdits()); // biên tập tiếp các chương người dùng đã xếp
   void import('./core/background').then((m) => m.initBackgroundWork()); // đang biên tập: dịch vụ nền giữ app chạy khi ở nền

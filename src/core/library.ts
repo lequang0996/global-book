@@ -20,6 +20,28 @@ export async function refreshStories() {
   stories.value = await listStories();
 }
 
+/** Số chương đã biên tập đếm thật từ danh sách chương (`editedCount` cũ chỉ cộng dồn, không giảm khi bản biên tập bị xoá). */
+export async function recountEdited(storyId: string): Promise<number> {
+  return (await listChapters(storyId)).filter((c) => c.edited).length;
+}
+
+/** Sửa `editedCount` của mọi truyện MỘT lần (kv `edcount2`): bản cũ đếm sai (thư viện hiện "Đã biên tập 1294" khi không còn chương nào). */
+export async function fixEditedCounts() {
+  if (await kvGet<boolean>('edcount2', false)) return;
+  let changed = false;
+  for (const s of await listStories()) {
+    const n = await recountEdited(s.id);
+    if (n === (s.editedCount || 0)) continue;
+    const cur = await getStory(s.id);
+    if (!cur) continue;
+    cur.editedCount = n; // không đổi updatedAt / readAt: thứ tự thư viện giữ nguyên
+    await putStory(cur);
+    changed = true;
+  }
+  await kvSet('edcount2', true);
+  if (changed) await refreshStories();
+}
+
 const junk = () => new JunkCleaner(appConfig.value);
 
 function newStory(p: Partial<Story> & Pick<Story, 'name' | 'lang' | 'kind'>): Story {

@@ -12,7 +12,7 @@ import { getText, putText, putChapters, listNames, type Chapter, type Story } fr
 import { hachimiLines } from './mt/hachimi';
 import { mtReady } from './resources';
 import { dictStore } from './qt/dict';
-import { convertChapter, ensureSource, touchStory } from './library';
+import { convertChapter, ensureSource, recountEdited, touchStory } from './library';
 import { tidyLines, JunkCleaner, capitalizeSentences, fixCase, namesPattern, type NamesMatcher } from './postprocess';
 import { langInfo } from './langs';
 import { TRANSLATE_MODELS, untranslated, generate, processLines, leftoverKind, truncation, CHECK_PROMPT, translatePrompt, type CancelToken } from './gemini';
@@ -39,7 +39,7 @@ export async function saveEdited(story: Story, ch: Chapter, lines: string[]) {
     ch.edited = true;
     ch.error = '';
     await putChapters([ch]);
-    await touchStory(story, { editedCount: (story.editedCount || 0) + 1 });
+    await touchStory(story, { editedCount: await recountEdited(story.id) });
   }
   return fixed;
 }
