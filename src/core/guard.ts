@@ -9,6 +9,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { signal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
+import { ADS_TEST } from './env';
 import { isNative } from './platform';
 
 interface GuardApi {
@@ -58,8 +59,8 @@ export async function verifiedSubs(): Promise<string[] | null> {
 
 let secureCount = 0;
 function setSecure(on: boolean) {
-  // bản APK giống hệt bản AAB: cũng chặn chụp / quay màn hình ở trình đọc, bảng tên, từ điển
-  if (isNative) void Guard.setSecure({ on }).catch(() => {});
+  // bản APK: không chặn chụp / quay màn hình (chủ app chọn); bản AAB chặn ở trình đọc, bảng tên, từ điển
+  if (isNative && !ADS_TEST) void Guard.setSecure({ on }).catch(() => {});
 }
 /** Chặn chụp / quay màn hình trong lúc component đang hiện. */
 export function useSecureScreen(active = true) {
