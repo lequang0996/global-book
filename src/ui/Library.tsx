@@ -14,7 +14,7 @@ import { resStatus, dictReady, resPercent, fmtMB } from "../core/resources";
 import { webBookKey } from "../core/web/site";
 import { isNative } from "../core/platform";
 import { PLAY_LISTING_URL, DEVELOPER_URL } from "../core/env";
-import type { Story } from "../core/db";
+import { openedAt, type Story } from "../core/db";
 
 export const addOpen = signal(false);
 
@@ -183,7 +183,8 @@ const groupLabel = (g: StoryGroup) =>
 export function Library() {
   const list = stories.value;
   const [q, setQ] = useState("");
-  const last = list[0];
+  // thẻ "Đọc tiếp": truyện mở trình đọc gần nhất (không phải truyện vừa thêm / vừa được biên tập nền)
+  const last = list.reduce<Story | undefined>((m, s) => (openedAt(s) > (m ? openedAt(m) : 0) ? s : m), undefined);
   const f = libFilter.value;
   // tình trạng (đang ra / đã full) của truyện online chưa đọc: đọc nền, lần lượt
   useEffect(() => {

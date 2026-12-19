@@ -19,6 +19,8 @@ export interface Story {
   updatedAt: number;
   /** lần mở đọc gần nhất (hoặc lúc thêm vào thư viện): thư viện xếp theo mốc này, việc nền (biên tập, chương mới) không làm truyện nhảy lên đầu */
   readAt?: number;
+  /** lần mở trình đọc gần nhất (chỉ trình đọc đặt): thẻ "Đọc tiếp" ở thư viện */
+  openedAt?: number;
   lastChapter: number;
   lastScroll: number;
   chapterCount: number;
@@ -91,8 +93,13 @@ export async function listStories(): Promise<Story[]> {
   const all = await (await db()).getAll('stories');
   return all.sort(byRecent);
 }
-/** thứ tự thư viện: truyện đọc gần nhất trước (truyện cũ chưa có readAt dùng updatedAt tới lần mở đọc kế) */
-export const byRecent = (a: Story, b: Story) => (b.readAt ?? b.updatedAt) - (a.readAt ?? a.updatedAt);
+/**
+ * Thứ tự thư viện: truyện đọc gần nhất trước. Truyện cũ chưa có readAt xếp sau, theo lúc thêm vào thư viện
+ * (KHÔNG theo updatedAt: biên tập nền / chương mới đổi updatedAt làm truyện chưa đọc nhảy lên đầu, kể cả thẻ "Đọc tiếp").
+ */
+export const byRecent = (a: Story, b: Story) => (b.readAt ?? 0) - (a.readAt ?? 0) || b.createdAt - a.createdAt;
+/** lần mở trình đọc gần nhất; bản cũ chưa có openedAt: readAt khác lúc thêm truyện (thêm truyện cũng đặt readAt) */
+export const openedAt = (s: Story) => s.openedAt ?? (s.readAt && s.readAt - s.createdAt > 5000 ? s.readAt : 0);
 export async function getStory(id: string) {
   return (await db()).get('stories', id);
 }
