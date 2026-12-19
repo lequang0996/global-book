@@ -4,9 +4,12 @@
  * riêng; model dịch mất tên giữ chỗ thì dịch lại câu đó, để nguyên chữ Hán của tên bị mất.
  */
 import MtWorker from '../../workers/mt.worker?worker';
+import { registerPlugin } from '@capacitor/core';
 import { toSimplified } from '../qt/engine';
 import { isNative } from '../platform';
-import type { StoryName } from '../db';
+import { blobGet, type StoryName } from '../db';
+import { unsealBin, unsealText } from '../vault';
+import { MarianTokenizer, type TokJson } from './tokenizer';
 
 const POOL: [string, string][] = [
   ['张三', 'Trương Tam'],
@@ -86,10 +89,79 @@ function send(type: 'translate' | 'warm', segs: string[], progress?: (p: number)
   });
 }
 
-const call = (segs: string[], progress?: (p: number) => void) => send('translate', segs, progress);
+// ---------------------------------------------------------------- Android: ONNX Runtime gốc (`HachimiPlugin.java`, `MtCore.java`)
+/**
+ * Trên Android HachimiMT chạy bằng ONNX Runtime gốc thay cho onnxruntime-web WASM 1 luồng trong WebView: cùng model, cùng cách
+ * giải mã (kết quả giống hệt), đo trên máy tính nhanh ~4–5 lần (2 luồng, tắt quay chờ của luồng phụ) nên mỗi chương xong sớm,
+ * CPU nghỉ sớm = đỡ hao pin. Model chép một lần từ IndexedDB sang `files/mt` (dấu `ver` theo lúc lưu blob). Lỗi thì quay về WASM.
+ */
+interface HachimiNative {
+  status(): Promise<{ ver: string; threads: number }>;
+  put(o: { name: string; b64: string; append: boolean }): Promise<void>;
+  commit(o: { ver: string }): Promise<void>;
+  translate(o: { ids: number[][]; pad: number; eos: number; heads: number; dim: number; layers: number; batch: number; maxOut: number; id: number }): Promise<{ out: number[][] }>;
+  release(): Promise<void>;
+  addListener(ev: 'progress', fn: (d: { id: number; p: number }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+const Hachimi = registerPlugin<HachimiNative>('Hachimi');
+let nativeOff = !isNative;
+let nativeTok: Promise<MarianTokenizer> | null = null;
 
-/** Nạp model sẵn (lần đầu mất vài giây). */
+function toB64(u: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function nativeLoad(): Promise<MarianTokenizer> {
+  const [e, d, t] = await Promise.all([blobGet('mt:enc'), blobGet('mt:dec'), blobGet('mt:tok')]);
+  if (!e || !d || !t) throw new Error('MT_MISSING');
+  const ver = `v1:${e.at}:${d.at}`;
+  if ((await Hachimi.status()).ver !== ver) {
+    for (const [name, b] of [['encoder.onnx', e], ['decoder.onnx', d]] as const) {
+      const bin = await unsealBin(b.data);
+      if (!bin) throw new Error('MT_MISSING');
+      const u = new Uint8Array(bin);
+      const CH = 768 * 1024;
+      for (let i = 0; i < u.length; i += CH) await Hachimi.put({ name, b64: toB64(u.subarray(i, i + CH)), append: i > 0 });
+    }
+    await Hachimi.commit({ ver });
+  }
+  return new MarianTokenizer(JSON.parse(await unsealText(t.data)) as TokJson);
+}
+
+async function nativeCall(segs: string[], progress?: (p: number) => void): Promise<string[]> {
+  const tok = await (nativeTok ??= nativeLoad().catch((err) => {
+    nativeTok = null;
+    throw err;
+  }));
+  const id = ++seq;
+  const sub = progress ? await Hachimi.addListener('progress', (d) => d.id === id && progress(d.p)) : null;
+  try {
+    const J = tok.j;
+    const r = await Hachimi.translate({ ids: segs.map((s) => tok.encode(s)), pad: J.pad, eos: J.eos, heads: J.heads, dim: J.dim, layers: J.layers, batch: 8, maxOut: 256, id });
+    return r.out.map((o) => tok.decode(o));
+  } finally {
+    void sub?.remove();
+  }
+}
+
+async function call(segs: string[], progress?: (p: number) => void): Promise<string[]> {
+  if (!nativeOff && segs.length) {
+    try {
+      return await nativeCall(segs, progress);
+    } catch (err) {
+      if ((err as Error).message === 'MT_MISSING') throw err;
+      nativeOff = true; // máy không chạy được bản gốc: dùng WASM trong WebView như cũ
+      console.warn('HachimiMT native failed, using WASM', err);
+    }
+  }
+  return send('translate', segs, progress);
+}
+
+/** Nạp model sẵn (lần đầu mất vài giây; Android: chép model sang code Android một lần). */
 export function warmMt(): Promise<unknown> {
+  if (!nativeOff) return (nativeTok ??= nativeLoad().catch((err) => ((nativeTok = null), Promise.reject(err)))).catch(() => send('warm', []));
   return send('warm', []);
 }
 

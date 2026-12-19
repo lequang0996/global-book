@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebPagePlugin.class);
         registerPlugin(GuardPlugin.class);
         registerPlugin(EnginePlugin.class);
+        registerPlugin(HachimiPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // mọi thiết bị luôn màn hình dọc (chủ app chọn; cùng android:screenOrientation trong manifest).
